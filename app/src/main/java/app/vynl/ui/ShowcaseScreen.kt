@@ -26,6 +26,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -748,7 +751,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         if (interactive) {
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 CompositionLocalProvider(LocalContentColor provides onBg) {
-                    Box(Modifier.fillMaxSize().padding(16.dp)) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            // stay clear of the system swipe zones: touches there get eaten by the home/back gestures
+                            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.mandatorySystemGestures
+                                .only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom))
+                            .padding(16.dp),
+                    ) {
                         val g = GlassColors(dark = onBg == Color.White)
                         val pill = Modifier.glass(g)
                         // top right
@@ -764,7 +773,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 
                         // phones: the button row gets the whole width, play/pause sits above it
                         val narrow = with(density) { w.toDp() } < 600.dp
-                        Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.align(Alignment.BottomStart).then(if (narrow) Modifier.fillMaxWidth() else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             AnimatedContent(
                                 panel,
                                 transitionSpec = {
@@ -792,7 +801,47 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 }
                             }
                             if (fromArrange && panel != Panel.ARRANGE) LayoutChip("‹  Zurück zum Anordnen", true, g, Modifier.blockParentGestures().widthIn(max = 260.dp)) { poke++; panel = Panel.ARRANGE }
-                            if (panel != Panel.ARRANGE) Row(
+                            if (narrow && panel == Panel.NONE) Row(Modifier.align(Alignment.End).then(pill).blockParentGestures(), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
+                                IconButton(onClick = { poke++; MediaHub.playPause() }) {
+                                    Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
+                                }
+                                IconButton(onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
+                            }
+                            if (narrow && panel != Panel.ARRANGE) {
+                                // phones: every button visible at once, big tiles, no sideways scrolling
+                                fun toggle(p: Panel) { poke++; panel = if (panel == p) Panel.NONE else p }
+                                val tiles = buildList {
+                                    add(Triple(Icons.Rounded.Album, "Design", Panel.DESIGN))
+                                    add(Triple(Icons.Rounded.Palette, "Farben", Panel.EDIT))
+                                    if (!only) add(Triple(Icons.Rounded.OpenWith, "Anordnen", Panel.ARRANGE))
+                                    add(Triple(Icons.Rounded.Casino, "Zufall", Panel.NONE))
+                                    add(Triple(Icons.Rounded.Schedule, "Uhr", Panel.CLOCK))
+                                    add(Triple(Icons.Rounded.AutoAwesome, "Effekte", Panel.EFFECTS))
+                                    add(Triple(Icons.Rounded.Wallpaper, "Hintergrund", Panel.BACKGROUND))
+                                    if (settings.showLyrics) add(Triple(Icons.Rounded.TextFields, "Lyrics", Panel.LYRICS))
+                                    if (!only) add(Triple(Icons.Rounded.Dashboard, "Layout", Panel.LAYOUT))
+                                    add(Triple(Icons.Rounded.Speed, settings.rpmLabel(), Panel.SPEED))
+                                }
+                                val cols = (tiles.size + 1) / 2
+                                Column(Modifier.glass(g, RoundedCornerShape(24.dp)).fillMaxWidth().blockParentGestures().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    tiles.chunked(cols).forEach { row ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            row.forEach { (icon, label, target) ->
+                                                Tile(icon, label, target != Panel.NONE && target != Panel.ARRANGE && panel == target, g, Modifier.weight(1f)) {
+                                                    when (target) {
+                                                        Panel.NONE -> { poke++; surprise(art) }
+                                                        Panel.ARRANGE -> { poke++; panel = Panel.ARRANGE }
+                                                        else -> toggle(target)
+                                                    }
+                                                }
+                                            }
+                                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                            }
+                            if (!narrow && panel != Panel.ARRANGE) Row(
                                 pill.blockParentGestures().widthIn(max = with(density) { (w - (if (narrow) 32.dp else 200.dp).toPx()).coerceAtLeast(200f).toDp() })
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -832,7 +881,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             }
                         }
                         // bottom right: transport
-                        if (!narrow || panel == Panel.NONE) Row(Modifier.align(Alignment.BottomEnd).offset(y = if (narrow) (-66).dp else 0.dp).then(pill), verticalAlignment = Alignment.CenterVertically) {
+                        if (!narrow) Row(Modifier.align(Alignment.BottomEnd).then(pill), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
                             IconButton(onClick = { poke++; MediaHub.playPause() }) {
                                 Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
@@ -843,6 +892,24 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 }
             }
         }
+    }
+}
+
+/** Phone button: icon over a short label, big enough to hit with a thumb. */
+@Composable
+private fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) {
+    val c = g.content
+    val tint = if (active) (if (g.dark) Color.Black else Color.White) else c
+    Column(
+        modifier.heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (active) c else c.copy(alpha = 0.08f))
+            .tap(onClick).padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = tint)
+        Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, color = tint,
+            overflow = TextOverflow.Clip, modifier = Modifier.padding(top = 3.dp))
     }
 }
 
@@ -868,9 +935,15 @@ private fun SpeedPanel(rpm: Float, g: GlassColors, onInteract: () -> Unit) {
         Modifier.panelWidth(320.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(14.dp),
     ) {
         Text("Drehgeschwindigkeit: ${rpm.roundToInt()} U/min", style = MaterialTheme.typography.labelLarge)
-        GlassSlider(rpm, { v -> onInteract(); Prefs.update { it.copy(rpm = v) } }, MIN_RPM..MAX_RPM, g, Modifier.padding(vertical = 6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SpinSpeed.entries.forEach { s ->
+        // curved scale: the slow end gets most of the slider, so small steps around "Chill" are easy
+        val span = MAX_RPM - MIN_RPM
+        GlassSlider(
+            kotlin.math.sqrt(((rpm - MIN_RPM) / span).coerceIn(0f, 1f)),
+            { p -> onInteract(); Prefs.update { it.copy(rpm = MIN_RPM + span * p * p) } },
+            0f..1f, g, Modifier.padding(vertical = 6.dp),
+        )
+        SpinSpeed.entries.chunked(3).forEach { row -> Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { s ->
                 val sel = abs(s.rpm - rpm) < 0.5f
                 Text(
                     s.label,
@@ -882,7 +955,7 @@ private fun SpeedPanel(rpm: Float, g: GlassColors, onInteract: () -> Unit) {
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
-        }
+        } }
     }
 }
 

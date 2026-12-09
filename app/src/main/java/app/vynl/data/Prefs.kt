@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Speed presets shown as quick buttons next to the speed slider. */
 enum class SpinSpeed(val label: String, val rpm: Float) {
-    SLOW("Chill", 16f),
+    SLOWER("Sanft", 9f),
+    SLOW("Chill", 13f),
+    EASY("Locker", 20f),
     RPM33("33⅓", 33.333f),
     RPM45("45", 45f),
     RPM78("78", 78f),

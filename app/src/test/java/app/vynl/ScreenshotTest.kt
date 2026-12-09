@@ -500,7 +500,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Auto Blumen").performClick()
+        compose.onNodeWithText("Design").performClick()
         compose.mainClock.advanceTimeBy(900)
         Thread.sleep(1500); compose.mainClock.advanceTimeBy(600)
         shootRaw("design_picker")
@@ -698,7 +698,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2600)
         compose.onRoot().performTouchInput { click(Offset(200f, 300f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Auto Blumen").performClick()
+        compose.onNodeWithText("Design").performClick()
         compose.mainClock.advanceTimeBy(900)
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
         shootRaw("design_panel_phone")
