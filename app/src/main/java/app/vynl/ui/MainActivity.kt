@@ -1,5 +1,6 @@
 package app.vynl.ui
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -27,9 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vynl.data.Orientation
+import app.vynl.data.Prefs
+import app.vynl.data.StatsStore
 import app.vynl.music.MediaHub
 
 class MainActivity : ComponentActivity() {
@@ -37,7 +43,7 @@ class MainActivity : ComponentActivity() {
     private data class Tab(val label: String, val icon: ImageVector)
 
     private val tabs = listOf(
-        Tab("Spielt", Icons.Rounded.Album),
+        Tab("Player", Icons.Rounded.Album),
         Tab("Designs", Icons.Rounded.Palette),
         Tab("Statistik", Icons.Rounded.BarChart),
         Tab("Einstellungen", Icons.Rounded.Settings),
@@ -48,25 +54,35 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VynlTheme {
+                val settings by Prefs.settings.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                var fullscreen by rememberSaveable { mutableStateOf(false) }
+                var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart) }
+                val view = LocalView.current
 
-                LaunchedEffect(fullscreen) {
+                LaunchedEffect(showcase, settings.orientation, settings.keepScreenOn) {
                     val c = WindowCompat.getInsetsController(window, window.decorView)
-                    if (fullscreen) {
+                    if (showcase) {
                         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                         c.hide(WindowInsetsCompat.Type.systemBars())
                     } else {
                         c.show(WindowInsetsCompat.Type.systemBars())
                     }
+                    view.keepScreenOn = showcase || settings.keepScreenOn
+                    requestedOrientation = when {
+                        !showcase -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        settings.orientation == Orientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        settings.orientation == Orientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                    }
                 }
-                BackHandler(enabled = fullscreen) { fullscreen = false }
-                BackHandler(enabled = !fullscreen && tab != 0) { tab = 0 }
+                BackHandler(enabled = !showcase) { if (tab != 0) tab = 0 else showcase = true }
 
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    bottomBar = {
-                        if (!fullscreen) {
+                if (showcase) {
+                    ShowcaseScreen(onOpenMenu = { showcase = false })
+                } else {
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        bottomBar = {
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                                 tabs.forEachIndexed { i, t ->
                                     NavigationBarItem(
@@ -77,15 +93,15 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                        }
-                    },
-                ) { pad ->
-                    Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-                        when (if (fullscreen) 0 else tab) {
-                            0 -> NowPlayingScreen(fullscreen) { fullscreen = !fullscreen }
-                            1 -> DesignScreen()
-                            2 -> StatsScreen()
-                            else -> SettingsScreen()
+                        },
+                    ) { pad ->
+                        Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+                            when (tab) {
+                                0 -> NowPlayingScreen(false) { showcase = true }
+                                1 -> DesignScreen()
+                                2 -> StatsScreen()
+                                else -> SettingsScreen()
+                            }
                         }
                     }
                 }
@@ -100,6 +116,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        app.vynl.data.StatsStore.persist()
+        StatsStore.persist()
     }
 }

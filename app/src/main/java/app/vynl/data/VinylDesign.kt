@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpacity: Boolean) {
+    AUTO("Auto (Coverfarben)", false, false),
     CLASSIC("Klassisch", false, false),
     COLOR("Farbig", false, true),
     SPLATTER("Splatter", true, true),
@@ -13,7 +14,7 @@ enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpaci
     PICTURE("Bild-Vinyl", false, false),
 }
 
-enum class LabelMode(val label: String) { COVER("Albumcover"), COLOR("Farbiges Label") }
+enum class LabelMode(val label: String) { TEXT("Songtitel"), COVER("Albumcover"), COLOR("Farbiges Label") }
 
 data class VinylDesign(
     val id: String = UUID.randomUUID().toString(),
@@ -54,7 +55,13 @@ data class VinylDesign(
 
 object Presets {
     const val CLASSIC_ID = "preset_classic"
+    const val AUTO_ID = "preset_auto"
     val all = listOf(
+        VinylDesign(AUTO_ID, "Auto – passt sich dem Cover an", VinylStyle.AUTO, labelMode = LabelMode.TEXT,
+            labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt(), seed = 5, builtIn = true),
+        VinylDesign("preset_clear", "Klar mit Splatter", VinylStyle.SPLATTER, baseColor = 0xFFE6E6E6.toInt(),
+            accent1 = 0xFF111111.toInt(), accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f, labelMode = LabelMode.TEXT,
+            labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt(), seed = 3, builtIn = true),
         VinylDesign(CLASSIC_ID, "Klassisch Schwarz", VinylStyle.CLASSIC, builtIn = true),
         VinylDesign("preset_cherry", "Kirschrot", VinylStyle.COLOR, baseColor = 0xFFC8102E.toInt(), opacity = 0.82f, builtIn = true),
         VinylDesign("preset_neon", "Neon Splatter", VinylStyle.SPLATTER, baseColor = 0xFF111111.toInt(),

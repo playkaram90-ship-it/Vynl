@@ -33,4 +33,45 @@ object ColorUtil {
         hsv[2] = value
         return Color.HSVToColor(hsv)
     }
+
+    /** Up to [n] distinct prominent colours of the image, most prominent first. */
+    fun palette(bitmap: Bitmap?, n: Int = 3): List<Int> {
+        if (bitmap == null || bitmap.isRecycled) return emptyList()
+        return runCatching {
+            val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+            val hsv = FloatArray(3)
+            // buckets: 12 hues x 2 brightness + 3 greys
+            val counts = IntArray(27)
+            val sums = Array(27) { LongArray(3) }
+            for (y in 0 until 24) for (x in 0 until 24) {
+                val px = small.getPixel(x, y)
+                Color.colorToHSV(px, hsv)
+                val b = when {
+                    hsv[1] < 0.18f || hsv[2] < 0.12f -> 24 + when { hsv[2] < 0.35f -> 0; hsv[2] < 0.75f -> 1; else -> 2 }
+                    else -> ((hsv[0] / 30f).toInt() % 12) * 2 + if (hsv[2] < 0.55f) 0 else 1
+                }
+                counts[b]++
+                sums[b][0] += Color.red(px).toLong(); sums[b][1] += Color.green(px).toLong(); sums[b][2] += Color.blue(px).toLong()
+            }
+            counts.indices.filter { counts[it] > 8 }.sortedByDescending { counts[it] }.take(n).map { i ->
+                Color.rgb((sums[i][0] / counts[i]).toInt(), (sums[i][1] / counts[i]).toInt(), (sums[i][2] / counts[i]).toInt())
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saturation(color: Int): Float {
+        val hsv = FloatArray(3); Color.colorToHSV(color, hsv); return hsv[1]
+    }
+
+    /** Soft pastel version of a colour, used as a light backdrop. */
+    fun pastel(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[1] = (hsv[1] * 0.38f).coerceAtMost(0.32f)
+        hsv[2] = 0.9f
+        return Color.HSVToColor(hsv)
+    }
+
+    fun isLight(color: Int): Boolean =
+        (0.2126f * Color.red(color) + 0.7152f * Color.green(color) + 0.0722f * Color.blue(color)) / 255f > 0.6f
 }

@@ -36,7 +36,7 @@ object DesignStore {
 
     fun delete(id: String) {
         _designs.value = _designs.value.filterNot { it.id == id && !it.builtIn }
-        if (Prefs.settings.value.selectedDesignId == id) Prefs.update { it.copy(selectedDesignId = Presets.CLASSIC_ID) }
+        if (Prefs.settings.value.selectedDesignId == id) Prefs.update { it.copy(selectedDesignId = Presets.AUTO_ID) }
         persist()
     }
 

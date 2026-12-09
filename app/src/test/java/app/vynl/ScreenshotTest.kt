@@ -11,6 +11,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import app.vynl.data.Presets
 import app.vynl.data.Prefs
 import app.vynl.music.MediaHub
@@ -47,6 +49,73 @@ class ScreenshotTest {
         c.drawCircle(200f, 200f, 110f, p)
         return b
     }
+
+    private fun blueArt(): Bitmap {
+        val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(0xFF4FB3E8.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val r = java.util.Random(3)
+        repeat(40) {
+            p.color = listOf(0xFFE8412C, 0xFF1D3F8F, 0xFFF4C430, 0xFF2E9E6A, 0xFFFFFFFF)[it % 5].toInt()
+            c.drawCircle(r.nextFloat() * 400, 60 + r.nextFloat() * 300, 10 + r.nextFloat() * 40, p)
+        }
+        p.color = 0xFF1D3F8F.toInt(); p.textSize = 34f; p.isFakeBoldText = true
+        c.drawText("DIASPORA", 30f, 45f, p)
+        return b
+    }
+
+    private fun greyArt(): Bitmap {
+        val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(0xFFEDEBE6.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFF222222.toInt(); p.textSize = 44f; p.letterSpacing = 0.2f
+        c.drawText("EMAHOY", 40f, 120f, p); c.drawText("TSEGE", 40f, 175f, p); c.drawText("MARIAM", 40f, 230f, p)
+        p.color = 0xFF777777.toInt(); c.drawRect(250f, 40f, 360f, 170f, p)
+        return b
+    }
+
+    private fun playingWith(art: Bitmap, title: String, artist: String) {
+        MediaHub.setStateForTest(
+            PlayerState(
+                track = Track(title, artist, "", 240_000, art),
+                isPlaying = true, positionMs = 30_000, updateTime = SystemClock.elapsedRealtime(),
+                packageName = "x", appLabel = "YouTube Music", hasPermission = true, canSeek = true,
+            ),
+        )
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun showcaseTabletBlue() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_tablet_blue") { app.vynl.ui.ShowcaseScreen() } }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun showcaseTabletGrey() { playingWith(greyArt(), "The Homeless Wanderer", "Emahoy Tsege Mariam Gebru"); shoot("showcase_tablet_grey") { app.vynl.ui.ShowcaseScreen() } }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun showcaseTabletDarkTitle() {
+        playingWith(fakeArt(), "Midnight Drive", "The Neon Lights")
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.COVER_DARK, showTitle = true) }
+        shoot("showcase_tablet_dark") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun showcaseControls() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.activityRule.scenario.onActivity { a ->
+            val v = a.window.decorView
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b)); save(b, "showcase_controls")
+        }
+    }
+
+    @Test
+    fun showcasePhone() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_phone") { app.vynl.ui.ShowcaseScreen() } }
 
     private fun save(b: Bitmap, name: String) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
@@ -93,10 +162,10 @@ class ScreenshotTest {
         shoot("screen_stats") { StatsScreen() }
     }
     @Test fun widgets() {
-        playing()
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val dens = ctx.resources.displayMetrics.density
-        listOf(Triple(0, 160, 160), Triple(1, 340, 160), Triple(2, 340, 340)).forEach { (k, wdp, hdp) ->
+        listOf(Triple(0, 160, 160), Triple(1, 340, 160), Triple(2, 340, 340), Triple(3, 340, 175)).forEach { (k, wdp, hdp) ->
             val w = (wdp * dens).toInt(); val h = (hdp * dens).toInt()
             val parent = android.widget.FrameLayout(ctx)
             val v = app.vynl.widget.WidgetUpdater.buildPreview(ctx, k).apply(ctx, parent)

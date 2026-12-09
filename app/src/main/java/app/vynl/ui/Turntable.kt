@@ -48,11 +48,11 @@ import kotlin.math.roundToInt
 
 /** Renders a record bitmap off the main thread. */
 @Composable
-fun rememberDisc(sizePx: Int, design: VinylDesign, art: Bitmap?, labelTitle: String?): ImageBitmap? {
-    val state = produceState<ImageBitmap?>(null, sizePx, design, art, labelTitle) {
+fun rememberDisc(sizePx: Int, design: VinylDesign, art: Bitmap?, labelTitle: String?, labelArtist: String? = null): ImageBitmap? {
+    val state = produceState<ImageBitmap?>(null, sizePx, design, art, labelTitle, labelArtist) {
         if (sizePx <= 0) return@produceState
         value = withContext(Dispatchers.Default) {
-            VinylRenderer.renderDisc(sizePx, design, art, labelTitle).asImageBitmap()
+            VinylRenderer.renderDisc(sizePx, design, art, labelTitle, labelArtist).asImageBitmap()
         }
     }
     return state.value
@@ -70,11 +70,12 @@ fun Turntable(
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {},
     onSwipe: ((direction: Int) -> Unit)? = null,
+    labelArtist: String? = null,
 ) {
     BoxWithConstraints(modifier.aspectRatio(1f)) {
         val w = constraints.maxWidth
         val discPx = (w * if (showTonearm) 0.86f else 0.96f).roundToInt()
-        val disc = rememberDisc(discPx, design, art, labelTitle)
+        val disc = rememberDisc(discPx, design, art, labelTitle, labelArtist)
         val sheen = remember(discPx) { if (discPx > 0) VinylRenderer.renderSheen(discPx).asImageBitmap() else null }
 
         var angle by remember { mutableFloatStateOf(0f) }
@@ -95,7 +96,7 @@ fun Turntable(
             }
         }
 
-        val armTarget = if (isPlaying) 13f + 9f * progress.coerceIn(0f, 1f) else -3f
+        val armTarget = armAngle(isPlaying, progress)
         val arm by animateFloatAsState(armTarget, tween(1100), label = "arm")
 
         val swipeOffset = remember { Animatable(0f) }
@@ -143,36 +144,33 @@ fun Turntable(
                 drawCircle(Color(0xFF151515), r, Offset(cx, cy))
             }
             sheen?.let { drawImage(it, dstOffset = IntOffset((cx - r).roundToInt(), (cy - r).roundToInt()), dstSize = IntSize(discPx, discPx)) }
-            if (showTonearm) drawTonearm(arm)
+            if (showTonearm) drawTonearm(cx - swipeOffset.value, cy, r, arm)
         }
     }
 }
 
-private fun DrawScope.drawTonearm(theta: Float) {
-    val w = size.width
-    val pivot = Offset(w * 0.92f, w * 0.1f)
-    val len = w * 0.62f
-    val silver = Brush.linearGradient(listOf(Color(0xFFE6E6E6), Color(0xFF9A9A9A), Color(0xFFDADADA)))
-    // base plate
-    drawCircle(Color(0xFF1E1E22), w * 0.07f, pivot)
-    drawCircle(Color(0xFF3A3A40), w * 0.05f, pivot)
+fun DrawScope.drawTonearm(cx: Float, cy: Float, r: Float, theta: Float) {
+    val pivot = Offset(cx + r * 1.08f, cy - r * 0.9f)
+    val len = r * 1.55f
+    val silver = Brush.linearGradient(listOf(Color(0xFFF0F0F0), Color(0xFF9A9A9A), Color(0xFFE0E0E0)))
+    drawCircle(Color(0xFF2A2A2E), r * 0.15f, pivot)
+    drawCircle(Color(0xFF55555C), r * 0.1f, pivot)
     rotate(theta, pivot) {
-        // shadow
-        translate(w * 0.012f, w * 0.018f) {
-            drawLine(Color.Black.copy(alpha = 0.35f), pivot, Offset(pivot.x, pivot.y + len * 0.85f), w * 0.02f, StrokeCap.Round)
+        translate(r * 0.03f, r * 0.04f) {
+            drawLine(Color.Black.copy(alpha = 0.25f), pivot, Offset(pivot.x, pivot.y + len * 0.85f), r * 0.045f, StrokeCap.Round)
         }
-        // counterweight
-        drawRoundRect(Color(0xFF4A4A50), Offset(pivot.x - w * 0.035f, pivot.y - w * 0.11f), Size(w * 0.07f, w * 0.07f), CornerRadius(w * 0.012f))
-        // arm tube
+        drawRoundRect(Color(0xFF5A5A60), Offset(pivot.x - r * 0.08f, pivot.y - r * 0.26f), Size(r * 0.16f, r * 0.16f), CornerRadius(r * 0.03f))
         val elbow = Offset(pivot.x, pivot.y + len * 0.85f)
         val tip = Offset(pivot.x - len * 0.07f, pivot.y + len)
-        drawLine(silver, Offset(pivot.x, pivot.y - w * 0.05f), elbow, w * 0.017f, StrokeCap.Round)
-        drawLine(silver, elbow, tip, w * 0.017f, StrokeCap.Round)
-        // headshell
+        drawLine(silver, Offset(pivot.x, pivot.y - r * 0.1f), elbow, r * 0.04f, StrokeCap.Round)
+        drawLine(silver, elbow, tip, r * 0.04f, StrokeCap.Round)
         rotate(20f, tip) {
-            drawRoundRect(Color(0xFF26262A), Offset(tip.x - w * 0.028f, tip.y - w * 0.02f), Size(w * 0.056f, w * 0.085f), CornerRadius(w * 0.01f))
-            drawRoundRect(Color(0xFFFFB547), Offset(tip.x - w * 0.012f, tip.y + w * 0.045f), Size(w * 0.024f, w * 0.018f), CornerRadius(w * 0.004f))
+            drawRoundRect(Color(0xFF26262A), Offset(tip.x - r * 0.065f, tip.y - r * 0.045f), Size(r * 0.13f, r * 0.195f), CornerRadius(r * 0.02f))
+            drawRect(Color(0xFFFFB547), Offset(tip.x - r * 0.025f, tip.y + r * 0.1f), Size(r * 0.05f, r * 0.04f))
         }
     }
-    drawCircle(silver, w * 0.028f, pivot)
+    drawCircle(Color(0xFFD8D8D8), r * 0.06f, pivot)
 }
+
+/** Arm angle for a given play state / song progress. */
+fun armAngle(isPlaying: Boolean, progress: Float) = if (isPlaying) 18f + 12f * progress.coerceIn(0f, 1f) else -3f

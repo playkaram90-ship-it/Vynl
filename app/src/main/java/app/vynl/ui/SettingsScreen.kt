@@ -45,9 +45,15 @@ import app.vynl.data.Prefs
 import app.vynl.data.SpinSpeed
 import app.vynl.music.MediaHub
 import app.vynl.widget.VinylWidgetLarge
+import app.vynl.widget.VinylWidgetScene
+import app.vynl.data.BgMode
+import app.vynl.data.Orientation
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.vynl.widget.VinylWidgetMedium
 import app.vynl.widget.VinylWidgetSmall
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen() {
     val s by Prefs.settings.collectAsStateWithLifecycle()
@@ -75,6 +81,40 @@ fun SettingsScreen() {
             ) { requestBattery(context) }
         }
 
+        Group("Deko-Modus") {
+            Toggle("Beim Start im Deko-Modus", "App öffnet direkt die Platte im Vollbild", s.showcaseOnStart) { v -> Prefs.update { it.copy(showcaseOnStart = v) } }
+            Text("Hintergrund", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
+            FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BgMode.entries.forEach { m ->
+                    FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
+                }
+            }
+            Text("Ausrichtung", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Orientation.entries.forEach { o ->
+                    FilterChip(selected = s.orientation == o, onClick = { Prefs.update { it.copy(orientation = o) } }, label = { Text(o.label) })
+                }
+            }
+            Toggle("Songtitel einblenden", "Titel und Künstler unter der Platte", s.showTitle) { v -> Prefs.update { it.copy(showTitle = v) } }
+            Toggle("Einbrenn-Schutz", "Bild wandert langsam ein paar Pixel (gut für OLED)", s.burnInShift) { v -> Prefs.update { it.copy(burnInShift = v) } }
+            ListItem(
+                headlineContent = { Text("Als Bildschirmschoner") },
+                supportingContent = { Text("Zeigt die Platte beim Laden oder im Dock – unter Bildschirmschoner „Vynl Plattenspieler“ wählen") },
+                trailingContent = {
+                    OutlinedButton(onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) }
+                            .onFailure { Toast.makeText(context, "Auf diesem Gerät nicht verfügbar", Toast.LENGTH_SHORT).show() }
+                    }) { Text("Öffnen") }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+            Text(
+                "Tipp: Im Deko-Modus einmal tippen = Bedienelemente, doppelt tippen = Play/Pause, wischen = Song wechseln.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+
         Group("Plattenspieler") {
             Text("Drehgeschwindigkeit", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,12 +140,15 @@ fun SettingsScreen() {
                 OutlinedButton(onClick = { pinWidget(context, VinylWidgetMedium::class.java) }) { Text("Mittel") }
                 OutlinedButton(onClick = { pinWidget(context, VinylWidgetLarge::class.java) }) { Text("Groß") }
             }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                OutlinedButton(onClick = { pinWidget(context, VinylWidgetScene::class.java) }) { Text("Plattenhülle (Cover + Platte)") }
+            }
             Spacer(Modifier.height(8.dp))
         }
 
         Group("Über") {
             ListItem(
-                headlineContent = { Text("Vynl 1.0") },
+                headlineContent = { Text("Vynl 1.1") },
                 supportingContent = { Text("Dein Musik-Player als Plattenspieler. Funktioniert mit jeder Musik-App, komplett offline, ohne Werbung und Tracking.") },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )

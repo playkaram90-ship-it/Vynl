@@ -28,7 +28,8 @@ object VinylRenderer {
     const val LABEL_RATIO = 0.36f
 
     /** Renders the (unrotated) record. Rotate this bitmap to animate it. */
-    fun renderDisc(size: Int, design: VinylDesign, art: Bitmap?, labelTitle: String? = null): Bitmap {
+    fun renderDisc(size: Int, designIn: VinylDesign, art: Bitmap?, labelTitle: String? = null, labelArtist: String? = null): Bitmap {
+        val design = resolve(designIn, art)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val r = size / 2f
@@ -49,7 +50,7 @@ object VinylRenderer {
         }
 
         when (design.style) {
-            VinylStyle.CLASSIC -> fillBase(design.baseColor)
+            VinylStyle.CLASSIC, VinylStyle.AUTO -> fillBase(design.baseColor)
             VinylStyle.COLOR -> {
                 fillBase(design.baseColor)
                 // soft depth so translucent colours look like pressed vinyl
@@ -194,6 +195,37 @@ object VinylRenderer {
             c.clipPath(Path().apply { addCircle(cx, cy, labelR, Path.Direction.CW) })
             drawCenterCrop(c, art, RectF(cx - labelR, cy - labelR, cx + labelR, cy + labelR), p)
             c.restore()
+        } else if (design.labelMode == LabelMode.TEXT) {
+            p.reset(); p.isAntiAlias = true
+            p.color = design.labelColor
+            c.drawCircle(cx, cy, labelR, p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = maxOf(1f, r / 260f)
+            p.color = withAlpha(design.labelTextColor, 0.25f)
+            c.drawCircle(cx, cy, labelR * 0.93f, p)
+            c.drawCircle(cx, cy, labelR * 0.2f, p)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = design.labelTextColor
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                textSize = labelR * 0.15f
+            }
+            val maxW = labelR * 1.45f
+            val title = labelTitle?.takeIf { it.isNotBlank() } ?: "Vynl"
+            val lines = wrap(title, tp, maxW, 2)
+            var y = cy - labelR * 0.32f - (lines.size - 1) * tp.textSize * 0.6f
+            lines.forEach { c.drawText(it, cx, y, tp); y += tp.textSize * 1.15f }
+            if (!labelArtist.isNullOrBlank()) {
+                tp.typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                tp.textSize = labelR * 0.12f
+                tp.color = withAlpha(design.labelTextColor, 0.8f)
+                c.drawText(ellipsize(labelArtist, tp, maxW), cx, cy + labelR * 0.45f, tp)
+            }
+            tp.textSize = labelR * 0.08f
+            tp.letterSpacing = 0.3f
+            tp.typeface = Typeface.DEFAULT
+            tp.color = withAlpha(design.labelTextColor, 0.55f)
+            c.drawText("SIDE A · 33⅓", cx, cy + labelR * 0.7f, tp)
         } else {
             p.reset(); p.isAntiAlias = true
             p.color = design.labelColor
@@ -267,6 +299,112 @@ object VinylRenderer {
         return out
     }
 
+    /** Geometry of the sleeve + record composition, shared by app, widgets and share card. */
+    data class SceneLayout(val sleeve: RectF, val cx: Float, val cy: Float, val r: Float, val vertical: Boolean = false)
+
+    fun sceneLayout(w: Float, h: Float, slide: Float = 1f): SceneLayout {
+        if (h > w * 1.15f) {
+            // portrait: sleeve on top, record slides out downwards, tonearm mounted bottom-right
+            val s = minOf(w / 1.15f, h / 1.9f)
+            val cxs = w / 2f
+            val top = (h - s * 1.81f) / 2f
+            val left = cxs - s / 2f
+            return SceneLayout(RectF(left, top, left + s, top + s), cxs, top + s * 0.5f + s * 0.72f * slide, s * 0.48f, true)
+        }
+        val s = minOf(w / 1.92f, h * 0.84f)
+        val left = (w - s * 1.83f) / 2f
+        val top = (h - s) / 2f
+        return SceneLayout(RectF(left, top, left + s, top + s), left + s * 0.5f + s * 0.72f * slide, top + s / 2f, s * 0.48f)
+    }
+
+    /** Sleeve + spinning record as one bitmap (widgets, share card). */
+    fun renderScene(w: Int, h: Int, disc: Bitmap, art: Bitmap?, angle: Float, bgColor: Int?, arm: Float = 22f, corner: Float = 0f): Bitmap {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (bgColor != null) {
+            p.color = bgColor
+            c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), corner, corner, p)
+        }
+        val l = sceneLayout(w.toFloat(), h.toFloat())
+        val dst = RectF(l.cx - l.r, l.cy - l.r, l.cx + l.r, l.cy + l.r)
+        // record shadow
+        p.color = 0x33000000
+        c.drawCircle(l.cx + l.r * 0.02f, l.cy + l.r * 0.04f, l.r, p)
+        p.color = 0xFF000000.toInt()
+        c.save()
+        c.rotate(angle, l.cx, l.cy)
+        c.drawBitmap(disc, null, dst, p)
+        c.restore()
+        // sheen
+        p.shader = SweepGradient(l.cx, l.cy, intArrayOf(0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF),
+            floatArrayOf(0f, 0.1f, 0.22f, 0.5f, 0.6f, 0.72f))
+        c.drawCircle(l.cx, l.cy, l.r, p)
+        p.shader = null
+        drawSleeve(c, l.sleeve, art, p)
+        if (l.vertical) { c.save(); c.rotate(90f, l.cx, l.cy) }
+        drawTonearm(c, l.cx, l.cy, l.r, arm)
+        if (l.vertical) c.restore()
+        return out
+    }
+
+    fun drawSleeve(c: Canvas, rect: RectF, art: Bitmap?, p: Paint) {
+        val rad = rect.width() * 0.012f
+        p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+        p.color = 0x40000000
+        p.maskFilter = BlurMaskFilter(rect.width() * 0.035f, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(RectF(rect.left, rect.top + rect.height() * 0.02f, rect.right, rect.bottom + rect.height() * 0.025f), rad, rad, p)
+        p.maskFilter = null
+        p.color = 0xFF000000.toInt()
+        c.save()
+        c.clipPath(Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) })
+        if (art != null) drawCenterCrop(c, art, rect, p) else {
+            p.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFF2A2A2E.toInt(), 0xFF141416.toInt(), Shader.TileMode.CLAMP)
+            c.drawRect(rect, p)
+            p.shader = null
+        }
+        // paper edge highlight
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = rect.width() * 0.006f
+        p.color = 0x30FFFFFF
+        c.drawRoundRect(rect, rad, rad, p)
+        c.restore()
+        p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+    }
+
+    /** Tonearm whose pivot sits at the top right of the record. theta ~ -3 (rest) .. 30 (near label). */
+    fun drawTonearm(c: Canvas, cx: Float, cy: Float, r: Float, theta: Float) {
+        val px = cx + r * 1.08f
+        val py = cy - r * 0.9f
+        val len = r * 1.55f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFF2A2A2E.toInt(); c.drawCircle(px, py, r * 0.15f, p)
+        p.color = 0xFF55555C.toInt(); c.drawCircle(px, py, r * 0.1f, p)
+        c.save()
+        c.rotate(theta, px, py)
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = 0x33000000; p.strokeWidth = r * 0.045f
+        c.drawLine(px + r * 0.03f, py + r * 0.04f, px + r * 0.03f, py + len * 0.85f + r * 0.04f, p)
+        p.color = 0xFF5A5A60.toInt()
+        c.drawRoundRect(RectF(px - r * 0.08f, py - r * 0.26f, px + r * 0.08f, py - r * 0.1f), r * 0.03f, r * 0.03f, p)
+        p.shader = LinearGradient(px - r * 0.03f, 0f, px + r * 0.03f, 0f, intArrayOf(0xFFF0F0F0.toInt(), 0xFF9A9A9A.toInt(), 0xFFE0E0E0.toInt()), null, Shader.TileMode.CLAMP)
+        p.strokeWidth = r * 0.04f
+        val ex = px; val ey = py + len * 0.85f
+        val tx = px - len * 0.07f; val ty = py + len
+        c.drawLine(px, py - r * 0.1f, ex, ey, p)
+        c.drawLine(ex, ey, tx, ty, p)
+        p.shader = null
+        c.save()
+        c.rotate(20f, tx, ty)
+        p.color = 0xFF26262A.toInt()
+        c.drawRoundRect(RectF(tx - r * 0.065f, ty - r * 0.045f, tx + r * 0.065f, ty + r * 0.15f), r * 0.02f, r * 0.02f, p)
+        p.color = 0xFFFFB547.toInt()
+        c.drawRect(tx - r * 0.025f, ty + r * 0.1f, tx + r * 0.025f, ty + r * 0.14f, p)
+        c.restore()
+        c.restore()
+        p.color = 0xFFD8D8D8.toInt(); c.drawCircle(px, py, r * 0.06f, p)
+    }
+
     fun drawCenterCrop(c: Canvas, src: Bitmap, dst: RectF, p: Paint) {
         val sw = src.width.toFloat()
         val sh = src.height.toFloat()
@@ -276,6 +414,43 @@ object VinylRenderer {
         val l = (sw - w) / 2f
         val t = (sh - h) / 2f
         c.drawBitmap(src, Rect(l.toInt(), t.toInt(), (l + w).toInt(), (t + h).toInt()), dst, p)
+    }
+
+    /** Turns the AUTO style into concrete colours taken from the album art. */
+    fun resolve(d: VinylDesign, art: Bitmap?): VinylDesign {
+        if (d.style != VinylStyle.AUTO) return d
+        val pal = ColorUtil.palette(art)
+        if (pal.isEmpty()) return d.copy(style = VinylStyle.CLASSIC, baseColor = 0xFF151515.toInt())
+        val colorful = pal.firstOrNull { ColorUtil.saturation(it) > 0.28f && luminance(it) > 0.12f }
+        return if (colorful == null) {
+            // black & white cover -> clear vinyl with splatter
+            d.copy(style = VinylStyle.SPLATTER, baseColor = 0xFFDCDCDC.toInt(), accent1 = 0xFF151515.toInt(),
+                accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f, labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt())
+        } else {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(colorful, hsv)
+            val light = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.45f, minOf(1f, hsv[2] + 0.35f)))
+            val second = pal.firstOrNull { it != colorful } ?: light
+            d.copy(style = VinylStyle.MARBLE, baseColor = colorful, accent1 = light, accent2 = second, opacity = 0.88f,
+                labelColor = ColorUtil.darkTint(colorful, 0.16f), labelTextColor = 0xFFF2F2F2.toInt())
+        }
+    }
+
+    private fun wrap(text: String, p: Paint, max: Float, maxLines: Int): List<String> {
+        val words = text.split(" ")
+        val lines = mutableListOf<String>()
+        var cur = ""
+        for (w in words) {
+            val t = if (cur.isEmpty()) w else "$cur $w"
+            if (p.measureText(t) <= max || cur.isEmpty()) cur = t else { lines += cur; cur = w }
+        }
+        if (cur.isNotEmpty()) lines += cur
+        if (lines.size > maxLines) {
+            val keep = lines.take(maxLines).toMutableList()
+            keep[maxLines - 1] = ellipsize(lines.drop(maxLines - 1).joinToString(" "), p, max)
+            return keep
+        }
+        return lines.map { ellipsize(it, p, max) }
     }
 
     private fun ellipsize(text: String, p: Paint, max: Float): String {

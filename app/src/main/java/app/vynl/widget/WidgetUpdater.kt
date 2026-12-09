@@ -36,6 +36,7 @@ object WidgetUpdater {
         SMALL(VinylWidgetSmall::class.java, R.layout.widget_small),
         MEDIUM(VinylWidgetMedium::class.java, R.layout.widget_medium),
         LARGE(VinylWidgetLarge::class.java, R.layout.widget_large),
+        SCENE(VinylWidgetScene::class.java, R.layout.widget_scene),
     }
 
     fun requestUpdate(context: Context) {
@@ -57,7 +58,7 @@ object WidgetUpdater {
         val art = st.track?.art
         val key = Triple(design, art, st.track?.title)
         if (key != discKey || disc == null) {
-            disc = VinylRenderer.renderDisc(DISC_SIZE, design, art, st.track?.title)
+            disc = VinylRenderer.renderDisc(DISC_SIZE, design, art, st.track?.title, st.track?.artist)
             discKey = key
         }
         if (sheen == null) sheen = VinylRenderer.renderSheen(DISC_SIZE)
@@ -77,20 +78,30 @@ object WidgetUpdater {
     /** Builds the views of one widget size (0 = small, 1 = medium, 2 = large) without posting them. Used by tests. */
     fun buildPreview(ctx: Context, kindIndex: Int): RemoteViews {
         val st = MediaHub.state.value
-        val disc = VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title)
+        val disc = VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title, st.track?.artist)
         bgColor = st.track?.art?.let { ColorUtil.darkTint(ColorUtil.dominant(it)) } ?: 0xFF1A1A1E.toInt()
         return build(ctx, Kind.entries[kindIndex], VinylRenderer.renderFrame(disc, VinylRenderer.renderSheen(DISC_SIZE), 30f), st)
     }
 
     private fun build(ctx: Context, kind: Kind, frame: Bitmap, st: PlayerState): RemoteViews {
         val rv = RemoteViews(ctx.packageName, kind.layout)
-        rv.setImageViewBitmap(R.id.vinyl, frame)
-        rv.setInt(R.id.bg, "setColorFilter", bgColor)
-
         val openApp = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        if (kind == Kind.SCENE) {
+            val bg = app.vynl.ui.backdropColor(app.vynl.data.Prefs.settings.value.bgMode, st.track?.art)
+            val scene = VinylRenderer.renderScene(
+                640, 330, disc ?: VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title, st.track?.artist),
+                st.track?.art, MediaHub.widgetAngle, bg,
+                arm = app.vynl.ui.armAngle(st.isPlaying, st.progress()), corner = 44f,
+            )
+            rv.setImageViewBitmap(R.id.vinyl, scene)
+            rv.setOnClickPendingIntent(R.id.vinyl, openApp)
+            return rv
+        }
+        rv.setImageViewBitmap(R.id.vinyl, frame)
+        rv.setInt(R.id.bg, "setColorFilter", bgColor)
         if (kind == Kind.SMALL) {
             rv.setOnClickPendingIntent(R.id.vinyl, if (st.hasPermission) action(ctx, WidgetActionReceiver.ACTION_PLAY_PAUSE, 1) else openApp)
             return rv

@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
@@ -118,9 +117,10 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
                         Modifier.weight(1f).fillMaxSize(),
                         onTap = { MediaHub.playPause() },
                         onSwipe = if (settings.swipeToSkip) { d -> if (d > 0) MediaHub.next() else MediaHub.previous() } else null,
+                        labelArtist = track?.artist,
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        TopActions(fullscreen, onToggleFullscreen, onShare = { ShareUtil.shareNowPlaying(context, design, track) })
+                        TopActions(fullscreen, onToggleFullscreen, onShare = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) })
                         TrackInfo(st.appLabel, track?.title, track?.artist, track?.album) { MediaHub.openPlayer(context) }
                         Progress(pos, dur, st.canSeek)
                         Controls(st.isPlaying)
@@ -131,13 +131,14 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TopActions(fullscreen, onToggleFullscreen, onShare = { ShareUtil.shareNowPlaying(context, design, track) })
+                    TopActions(fullscreen, onToggleFullscreen, onShare = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) })
                     if (!st.hasPermission) PermissionCard()
                     Turntable(
                         design, track?.art, track?.title, st.isPlaying, progress, settings.speed.rpm, settings.showTonearm,
                         Modifier.fillMaxWidth().widthIn(max = 520.dp),
                         onTap = { MediaHub.playPause() },
                         onSwipe = if (settings.swipeToSkip) { d -> if (d > 0) MediaHub.next() else MediaHub.previous() } else null,
+                        labelArtist = track?.artist,
                     )
                     Spacer(Modifier.height(8.dp))
                     TrackInfo(st.appLabel, track?.title, track?.artist, track?.album) { MediaHub.openPlayer(context) }
@@ -165,8 +166,9 @@ private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onSh
         Text("Vynl", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Teilen") }
-        IconButton(onClick = onToggleFullscreen) {
-            Icon(if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Vollbild")
+        androidx.compose.material3.FilledTonalButton(onClick = onToggleFullscreen) {
+            Icon(Icons.Rounded.Fullscreen, null, Modifier.size(18.dp))
+            Text(" Deko-Modus")
         }
     }
 }
