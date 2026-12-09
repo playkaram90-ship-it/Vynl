@@ -390,11 +390,12 @@ class ScreenshotTest {
         val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
         val recs = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
             "Get Lucky" to "Daft Punk", "Purple Haze" to "Nova", "The Homeless Wanderer" to "Emahoy Tsege Mariam Gebru",
-            "Green Light" to "Lorde", "Sunset" to "Kavinsky", "قصاد عيني" to "عمرو دياب", "Diaspora" to "Unknown").map { app.vynl.ui.CrateRecord(it.first, it.second) }
+            "Green Light" to "Lorde", "Sunset" to "Kavinsky", "قصاد عيني" to "عمرو دياب", "Diaspora" to "Unknown").let { base ->
+                base + base.map { it.first + " II" to it.second } }.map { app.vynl.ui.CrateRecord(it.first, it.second) }
         compose.setContent {
             VynlTheme {
-                app.vynl.ui.CrateContent(recs, loader = { r -> arts[recs.indexOf(r)] }, onClose = {}, onSearch = {}, onPlay = { "" },
-                    startIndex = 3, pulledPreview = pulled)
+                app.vynl.ui.CrateContent(recs, loader = { r -> arts[recs.indexOf(r) % arts.size] }, onClose = {}, onSearch = {}, onPlay = { "" },
+                    startIndex = 7, pulledPreview = pulled)
             }
         }
         shootRaw(name)

@@ -4,11 +4,12 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.6.0.apk`](apk/Vynl-v1.6.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.6.1.apk`](apk/Vynl-v1.6.1.apk) (Android 8.0+)
 
 <p>
 <img src="docs/crate.png" width="560">
 <img src="docs/crate_pulled.png" width="560">
+<img src="docs/crate_phone.png" width="190">
 </p>
 <p>
 <img src="docs/auto_floral_smoke.png" width="760">
@@ -43,8 +44,8 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
-- **Plattenkiste (neu in 1.6)** – alle Songs, die du gehört hast, stehen als Plattenhüllen in einer Holzkiste,
-  echt in 3D (perspektivisch gedreht). Wischen = durchblättern (mit Schwung), Hülle antippen = die Platte rutscht
+- **Plattenkiste (neu in 1.6)** – alle Songs, die du gehört hast, stehen als hohe Plattenhüllen fast seitlich
+  nebeneinander, echt in 3D, auf einem glänzenden Boden mit **Spiegelung**. Wischen = durchblättern (mit Schwung), Hülle antippen = die Platte rutscht
   heraus und der Song startet in YouTube Music bzw. deiner Musik-App. Öffnen über das Plattenkisten-Symbol oben rechts.
   Vynl merkt sich dafür die Cover der gehörten Songs (nur auf dem Gerät).
 - **Auto-Blumen & Auto-Rauchglas (neu)** – Blumenplatten, deren Blüten automatisch die Farbe des Covers bekommen

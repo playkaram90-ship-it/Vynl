@@ -131,10 +131,10 @@ private class SleeveQuad(val index: Int, val pts: FloatArray, val dim: Float, va
 }
 
 /**
- * Projects a square sleeve of [size] centered at ([cx],[cy]) that is turned [deg] degrees around its vertical axis.
+ * Projects a square sleeve of [size] standing on [bottomY], centered at [cx], that is turned [deg] degrees around its vertical axis.
  * Returns corners TL, TR, BR, BL. Real perspective: the edge that comes towards you gets taller.
  */
-private fun project(cx: Float, cy: Float, size: Float, deg: Float, camera: Float): FloatArray {
+private fun project(cx: Float, bottomY: Float, size: Float, deg: Float, camera: Float): FloatArray {
     val h = size / 2f
     val rad = Math.toRadians(deg.toDouble())
     val cos = kotlin.math.cos(rad).toFloat()
@@ -146,7 +146,7 @@ private fun project(cx: Float, cy: Float, size: Float, deg: Float, camera: Float
         val z = -xs[k] * sin
         val f = camera / (camera + z)
         out[k * 2] = cx + xs[k] * cos * f
-        out[k * 2 + 1] = cy + ys[k] * f
+        out[k * 2 + 1] = bottomY + (ys[k] - h) * f // standing on the floor line
     }
     return out
 }
@@ -196,11 +196,11 @@ fun CrateContent(
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A1F19), Color(0xFF140F0C), Color(0xFF070505))))
+            .background(Color(0xFF060606))
             .drawWithContent {
-                val c = Offset(size.width / 2, size.height * 0.16f)
-                val rr = size.minDimension * 0.9f
-                drawCircle(Brush.radialGradient(listOf(Color(0x44FFC891), Color.Transparent), center = c, radius = rr), rr, c)
+                val c = Offset(size.width / 2, size.height * 0.3f)
+                val rr = size.maxDimension * 0.7f
+                drawCircle(Brush.radialGradient(listOf(Color(0x22FFFFFF), Color.Transparent), center = c, radius = rr), rr, c)
                 drawContent()
             },
     ) {
@@ -208,12 +208,11 @@ fun CrateContent(
             val wPx = constraints.maxWidth.toFloat()
             val hPx = constraints.maxHeight.toFloat()
             val portrait = wPx < hPx
-            val s = if (portrait) wPx * 0.58f else min(wPx * 0.36f, hPx * 0.5f)
-            val centerY = if (portrait) hPx * 0.42f else hPx * 0.44f
-            val crateTop = centerY + s * 0.26f
-            val crateH = s * 0.32f
-            val step = s * 0.42f
-            val camera = s * 2.6f
+            // tall sleeves standing almost edge-on, like records in a bin
+            val s = if (portrait) min(wPx * 0.6f, hPx * 0.36f) else hPx * 0.46f
+            val floorY = if (portrait) hPx * 0.62f else hPx * 0.72f
+            val step = s * 0.3f
+            val camera = s * 2.4f
             val density = LocalDensity.current
 
             if (n == 0) {
@@ -225,17 +224,21 @@ fun CrateContent(
             } else {
                 // compute every visible sleeve's 3D quad, far ones first
                 val p0 = pos.value
-                val quads = (0 until n).filter { abs(it - p0) < 8f }.sortedByDescending { abs(it - p0) }.map { i ->
+                val reach = if (portrait) 9f else 16f
+                val quads = (0 until n).filter { abs(it - p0) < reach }.sortedByDescending { abs(it - p0) }.map { i ->
                     val d = i - p0
                     val a = d.coerceIn(-1f, 1f)
                     val ad = abs(d)
-                    val x = if (ad <= 1f) d * s * 0.62f else sign(d) * (s * 0.62f + (ad - 1f) * s * 0.15f)
-                    val lift = (1f - abs(a)) * s * 0.09f
-                    val sc = 1f - 0.14f * abs(a)
+                    val near = if (portrait) 0.52f else 0.6f
+                    val far = if (portrait) 0.075f else 0.11f
+                    val x = if (ad <= 1f) d * s * near else sign(d) * (s * near + (ad - 1f) * s * far)
+                    val sc = 1f - 0.06f * abs(a)
                     val focus = i == focused && ad < 0.5f
-                    val shift = if (focus) -s * 0.2f * pull.value else 0f
-                    val dim = (abs(a) * 0.38f + (ad - 1f).coerceIn(0f, 5f) * 0.07f).coerceAtMost(0.75f)
-                    SleeveQuad(i, project(wPx / 2 + x + shift, centerY - lift, s * sc, a * 62f, camera), dim, focus)
+                    val shift = if (focus) -s * 0.22f * pull.value else 0f
+                    val dim = (abs(a) * 0.25f + (ad - 1f).coerceIn(0f, 10f) * 0.05f).coerceAtMost(0.7f)
+                    // keep every sleeve standing on the same floor line
+                    val size = s * sc
+                    SleeveQuad(i, project(wPx / 2 + x + shift, floorY, size, a * 74f, camera), dim, focus)
                 }
 
                 Canvas(
@@ -264,50 +267,72 @@ fun CrateContent(
                     val nc = drawContext.canvas.nativeCanvas
                     val m = android.graphics.Matrix()
                     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-                    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.BLACK; alpha = 120
-                        maskFilter = android.graphics.BlurMaskFilter(s * 0.03f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                    }
                     val dimPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                    quads.forEach { q ->
-                        val rec = records[q.index]
-                        val path = android.graphics.Path().apply {
-                            moveTo(q.pts[0], q.pts[1]); lineTo(q.pts[2], q.pts[3]); lineTo(q.pts[4], q.pts[5]); lineTo(q.pts[6], q.pts[7]); close()
-                        }
-                        // the record sliding out behind the focused sleeve
-                        if (q.focus && pull.value > 0.001f) {
-                            discs[rec.key]?.let { disc ->
-                                val cx = (q.pts[0] + q.pts[2]) / 2 + s * 0.62f * pull.value
-                                val cy = (q.pts[1] + q.pts[7]) / 2 - s * 0.02f
-                                nc.save()
-                                nc.rotate(pull.value * 150f, cx, cy)
-                                val dr = s * 0.48f
-                                nc.drawBitmap(disc, null, android.graphics.RectF(cx - dr, cy - dr, cx + dr, cy + dr), paint)
-                                nc.restore()
-                            }
-                        }
-                        nc.save(); nc.translate(s * 0.02f, s * 0.035f); nc.drawPath(path, shadow); nc.restore()
-                        val bmp = sleeves[rec.key]
+                    val edge = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.5f }
+                    fun quadPath(pts: FloatArray) = android.graphics.Path().apply {
+                        moveTo(pts[0], pts[1]); lineTo(pts[2], pts[3]); lineTo(pts[4], pts[5]); lineTo(pts[6], pts[7]); close()
+                    }
+                    fun drawSleeve(q: SleeveQuad, pts: FloatArray, flipped: Boolean, alpha: Int) {
+                        val bmp = sleeves[records[q.index].key]
+                        val path = quadPath(pts)
                         if (bmp != null) {
                             val w = bmp.width.toFloat(); val h = bmp.height.toFloat()
-                            m.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, q.pts, 0, 4)
+                            val src = if (flipped) floatArrayOf(0f, h, w, h, w, 0f, 0f, 0f) else floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h)
+                            m.setPolyToPoly(src, 0, pts, 0, 4)
+                            paint.alpha = alpha
                             nc.drawBitmap(bmp, m, paint)
+                            paint.alpha = 255
                         } else {
-                            dimPaint.color = android.graphics.Color.rgb(60, 48, 40); dimPaint.alpha = 255
+                            dimPaint.color = android.graphics.Color.rgb(40, 40, 44); dimPaint.alpha = alpha
                             nc.drawPath(path, dimPaint)
                         }
                         if (q.dim > 0.01f) {
-                            dimPaint.color = android.graphics.Color.BLACK; dimPaint.alpha = (q.dim * 255).toInt()
+                            dimPaint.color = android.graphics.Color.BLACK; dimPaint.alpha = (q.dim * alpha).toInt()
                             nc.drawPath(path, dimPaint)
                         }
                     }
-                    drawCrate(crateTop, crateH, s)
+                    fun mirror(p: FloatArray) = floatArrayOf(
+                        p[6], p[7], p[4], p[5],
+                        p[4], p[5] + (p[5] - p[3]), p[6], p[7] + (p[7] - p[1]),
+                    )
+                    fun drawDisc(q: SleeveQuad, reflect: Boolean) {
+                        if (!q.focus || pull.value <= 0.001f) return
+                        val disc = discs[records[q.index].key] ?: return
+                        val dr = s * 0.47f
+                        val cx = (q.pts[0] + q.pts[2]) / 2 + s * 0.6f * pull.value
+                        val cy = floorY - dr - s * 0.015f
+                        nc.save()
+                        if (reflect) { nc.scale(1f, -1f, cx, floorY); paint.alpha = 70 }
+                        nc.rotate(pull.value * 150f, cx, cy)
+                        nc.drawBitmap(disc, null, android.graphics.RectF(cx - dr, cy - dr, cx + dr, cy + dr), paint)
+                        nc.restore()
+                        paint.alpha = 255
+                    }
+
+                    // 1) mirrored sleeves on the glossy floor
+                    quads.forEach { q -> drawDisc(q, true); drawSleeve(q, mirror(q.pts), true, 80) }
+                    // fade the reflection into the floor
+                    val fadeH = s * 0.45f
+                    drawRect(
+                        Brush.verticalGradient(listOf(Color(0x66060606), Color(0xFF060606)), startY = floorY, endY = floorY + fadeH),
+                        topLeft = Offset(0f, floorY), size = Size(size.width, size.height - floorY),
+                    )
+                    // 2) the sleeves themselves
+                    quads.forEach { q ->
+                        drawDisc(q, false)
+                        drawSleeve(q, q.pts, false, 255)
+                        // bright cardboard rim on the edge facing you
+                        edge.color = android.graphics.Color.WHITE; edge.alpha = if (q.focus) 70 else 40
+                        nc.drawPath(quadPath(q.pts), edge)
+                    }
+                    // soft floor line
+                    drawLine(Color.White.copy(alpha = 0.06f), Offset(0f, floorY + 1f), Offset(size.width, floorY + 1f), strokeWidth = 1f)
                 }
 
-                // title of the focused record, under the crate
+                // title of the focused record
                 val cur = records[focused]
                 Column(
-                    Modifier.fillMaxWidth().offset { IntOffset(0, (crateTop + crateH + with(density) { 18.dp.toPx() }).roundToInt()) }.padding(horizontal = 32.dp),
+                    Modifier.fillMaxWidth().offset { IntOffset(0, (floorY + s * 0.12f + with(density) { 8.dp.toPx() }).roundToInt()) }.padding(horizontal = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AnimatedContent(cur, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "crateTitle") { r ->
@@ -418,6 +443,7 @@ private fun renderRecord(art: Bitmap?, rec: CrateRecord): Bitmap {
     if (art != null && !art.isRecycled) {
         val src = min(art.width, art.height)
         val sx = (art.width - src) / 2; val sy = (art.height - src) / 2
+        p.color = android.graphics.Color.BLACK // opaque, so the label isn't drawn with the groove alpha
         c.drawBitmap(art, android.graphics.Rect(sx, sy, sx + src, sy + src), android.graphics.RectF(cx - lr, cx - lr, cx + lr, cx + lr), p)
     } else {
         p.color = android.graphics.Color.HSVToColor(floatArrayOf(((rec.key.hashCode() and 0x7FFFFFFF) % 360).toFloat(), 0.5f, 0.85f))
@@ -426,39 +452,4 @@ private fun renderRecord(art: Bitmap?, rec: CrateRecord): Bitmap {
     c.restore()
     p.color = 0xFFDADADA.toInt(); c.drawCircle(cx, cx, r * 0.025f, p)
     return b
-}
-
-private fun DrawScope.drawCrate(top: Float, h: Float, s: Float) {
-    val w = size.width
-    val left = w * 0.04f
-    val right = w * 0.96f
-    val cw = right - left
-    // shadow onto the sleeves
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), startY = top - s * 0.12f, endY = top), topLeft = Offset(left, top - s * 0.12f), size = Size(cw, s * 0.12f))
-    val wood = Brush.verticalGradient(listOf(Color(0xFF8A5A34), Color(0xFF6A4123), Color(0xFF4A2C17)), startY = top, endY = top + h)
-    drawRoundRect(wood, topLeft = Offset(left, top), size = Size(cw, h), cornerRadius = CornerRadius(s * 0.03f))
-    // planks + grain
-    val plank = h / 2f
-    for (k in 1 until 2) drawLine(Color.Black.copy(alpha = 0.35f), Offset(left, top + plank * k), Offset(right, top + plank * k), strokeWidth = 2.5f)
-    val rnd = java.util.Random(7)
-    repeat(26) {
-        val y = top + rnd.nextFloat() * h
-        val x0 = left + rnd.nextFloat() * cw * 0.7f
-        drawLine(Color.Black.copy(alpha = 0.08f + rnd.nextFloat() * 0.08f), Offset(x0, y), Offset(x0 + cw * (0.15f + rnd.nextFloat() * 0.3f), y + (rnd.nextFloat() - 0.5f) * 4f), strokeWidth = 1.4f)
-    }
-    // top edge highlight
-    drawLine(Color(0x66FFD7A8), Offset(left + 6f, top + 2f), Offset(right - 6f, top + 2f), strokeWidth = 3f)
-    // hand hole
-    val hw = s * 0.42f
-    val hh = s * 0.075f
-    drawRoundRect(Color(0xFF1A0F08), topLeft = Offset(w / 2 - hw / 2, top + h * 0.2f), size = Size(hw, hh), cornerRadius = CornerRadius(hh / 2))
-    drawRoundRect(Color(0x33FFD7A8), topLeft = Offset(w / 2 - hw / 2, top + h * 0.2f + hh * 0.75f), size = Size(hw, hh * 0.25f), cornerRadius = CornerRadius(hh / 2))
-    // stencil text
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x55F3D3AE; textSize = s * 0.07f; textAlign = android.graphics.Paint.Align.CENTER; letterSpacing = 0.4f
-        typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
-    }
-    drawContext.canvas.nativeCanvas.drawText("VYNL · RECORDS", w / 2, top + h * 0.78f, p)
-    // floor below
-    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), startY = top + h, endY = top + h + s * 0.2f), topLeft = Offset(0f, top + h), size = Size(w, s * 0.2f))
 }
