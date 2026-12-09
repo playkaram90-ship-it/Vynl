@@ -373,37 +373,89 @@ object VinylRenderer {
         p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
     }
 
-    /** Tonearm whose pivot sits at the top right of the record. theta ~ -3 (rest) .. 30 (near label). */
+    /**
+     * Minimal white tonearm (pivot at the top right of the record): thin ring as bearing,
+     * slim straight arm, small headshell with finger lift. theta ~ -3 (rest) .. 30 (near the label).
+     */
     fun drawTonearm(c: Canvas, cx: Float, cy: Float, r: Float, theta: Float) {
         val px = cx + r * 1.08f
         val py = cy - r * 0.9f
         val len = r * 1.55f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = 0xFF2A2A2E.toInt(); c.drawCircle(px, py, r * 0.15f, p)
-        p.color = 0xFF55555C.toInt(); c.drawCircle(px, py, r * 0.1f, p)
+        val white = 0xFFFAFAFA.toInt()
+        val edge = 0x26000000
+
+        // bearing: soft shadow, frosted disc, thin rings
+        p.color = 0x1F000000
+        c.drawCircle(px + r * 0.02f, py + r * 0.035f, r * 0.2f, p)
+        p.color = 0xB3FFFFFF.toInt()
+        c.drawCircle(px, py, r * 0.2f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = r * 0.008f
+        p.color = edge
+        c.drawCircle(px, py, r * 0.2f, p)
+        p.color = 0x33000000
+        c.drawCircle(px, py, r * 0.13f, p)
+        p.style = Paint.Style.FILL
+
         c.save()
         c.rotate(theta, px, py)
+        val ex = px
+        val ey = py + len * 0.84f
+        val tx = px - len * 0.075f
+        val ty = py + len
+        // shadow of the arm
         p.strokeCap = Paint.Cap.ROUND
-        p.color = 0x33000000; p.strokeWidth = r * 0.045f
-        c.drawLine(px + r * 0.03f, py + r * 0.04f, px + r * 0.03f, py + len * 0.85f + r * 0.04f, p)
-        p.color = 0xFF5A5A60.toInt()
-        c.drawRoundRect(RectF(px - r * 0.08f, py - r * 0.26f, px + r * 0.08f, py - r * 0.1f), r * 0.03f, r * 0.03f, p)
-        p.shader = LinearGradient(px - r * 0.03f, 0f, px + r * 0.03f, 0f, intArrayOf(0xFFF0F0F0.toInt(), 0xFF9A9A9A.toInt(), 0xFFE0E0E0.toInt()), null, Shader.TileMode.CLAMP)
-        p.strokeWidth = r * 0.04f
-        val ex = px; val ey = py + len * 0.85f
-        val tx = px - len * 0.07f; val ty = py + len
+        p.style = Paint.Style.STROKE
+        p.color = 0x24000000
+        p.strokeWidth = r * 0.032f
+        val sx = r * 0.035f
+        val sy = r * 0.05f
+        c.drawLine(px + sx, py - r * 0.08f + sy, ex + sx, ey + sy, p)
+        c.drawLine(ex + sx, ey + sy, tx + sx, ty + sy, p)
+        // counterweight
+        p.style = Paint.Style.FILL
+        p.color = white
+        val cw = RectF(px - r * 0.055f, py - r * 0.3f, px + r * 0.055f, py - r * 0.12f)
+        c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
+        c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
+        // arm tube: outline first, then white
+        p.color = edge
+        p.strokeWidth = r * 0.03f
         c.drawLine(px, py - r * 0.1f, ex, ey, p)
         c.drawLine(ex, ey, tx, ty, p)
-        p.shader = null
+        p.color = white
+        p.strokeWidth = r * 0.022f
+        c.drawLine(px, py - r * 0.1f, ex, ey, p)
+        c.drawLine(ex, ey, tx, ty, p)
+        // headshell
         c.save()
-        c.rotate(20f, tx, ty)
-        p.color = 0xFF26262A.toInt()
-        c.drawRoundRect(RectF(tx - r * 0.065f, ty - r * 0.045f, tx + r * 0.065f, ty + r * 0.15f), r * 0.02f, r * 0.02f, p)
-        p.color = 0xFFFFB547.toInt()
-        c.drawRect(tx - r * 0.025f, ty + r * 0.1f, tx + r * 0.025f, ty + r * 0.14f, p)
+        c.rotate(22f, tx, ty)
+        val hs = RectF(tx - r * 0.06f, ty - r * 0.03f, tx + r * 0.06f, ty + r * 0.15f)
+        p.style = Paint.Style.FILL
+        p.color = 0x22000000
+        c.drawRoundRect(RectF(hs.left + sx * 0.6f, hs.top + sy * 0.6f, hs.right + sx * 0.6f, hs.bottom + sy * 0.6f), r * 0.025f, r * 0.025f, p)
+        p.color = white
+        c.drawRoundRect(hs, r * 0.025f, r * 0.025f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
+        c.drawRoundRect(hs, r * 0.025f, r * 0.025f, p)
+        // finger lift
+        p.strokeWidth = r * 0.014f
+        p.color = white
+        c.drawLine(hs.right - r * 0.01f, hs.top + r * 0.05f, hs.right + r * 0.07f, hs.top + r * 0.02f, p)
+        // stylus
+        p.style = Paint.Style.FILL
+        p.color = 0xFF3A3A3A.toInt()
+        c.drawRoundRect(RectF(tx - r * 0.02f, hs.bottom - r * 0.035f, tx + r * 0.02f, hs.bottom + r * 0.005f), r * 0.008f, r * 0.008f, p)
         c.restore()
         c.restore()
-        p.color = 0xFFD8D8D8.toInt(); c.drawCircle(px, py, r * 0.06f, p)
+        // pivot cap
+        p.style = Paint.Style.FILL
+        p.color = white
+        c.drawCircle(px, py, r * 0.07f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
+        c.drawCircle(px, py, r * 0.07f, p)
     }
 
     fun drawCenterCrop(c: Canvas, src: Bitmap, dst: RectF, p: Paint) {

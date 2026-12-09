@@ -246,43 +246,7 @@ private val swatches = listOf(
 
 @Composable
 fun ColorPicker(color: Int, onChange: (Int) -> Unit) {
-    val hsv = remember(color) { FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) } }
-    Column(Modifier.fillMaxWidth()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(swatches) { s ->
-                val sel = s == color
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(Color(s))
-                        .border(if (sel) 3.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f), CircleShape)
-                        .clickable { onChange(s) },
-                )
-            }
-        }
-        // hue slider with rainbow track
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 10.dp).clip(RoundedCornerShape(5.dp))
-                    .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 1f, 1f) })),
-            )
-            Slider(
-                value = hsv[0], valueRange = 0f..359f,
-                onValueChange = { h -> onChange(android.graphics.Color.HSVToColor(floatArrayOf(h, hsv[1].coerceAtLeast(0.35f), hsv[2].coerceAtLeast(0.35f)))) },
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Hell", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(40.dp))
-            Slider(
-                value = hsv[2], valueRange = 0.05f..1f, modifier = Modifier.weight(1f),
-                onValueChange = { v -> onChange(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], v))) },
-            )
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(color)))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Sätt.", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(40.dp))
-            Slider(
-                value = hsv[1], valueRange = 0f..1f, modifier = Modifier.weight(1f).padding(end = 28.dp),
-                onValueChange = { s -> onChange(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], s, hsv[2]))) },
-            )
-        }
-    }
+    val art = app.vynl.music.MediaHub.state.value.track?.art
+    val suggestions = remember(art) { (app.vynl.render.ColorUtil.palette(art, 5) + swatches).distinct() }
+    ColorPickerPro(color, onChange, suggestions, GlassColors(dark = true), Modifier.fillMaxWidth())
 }

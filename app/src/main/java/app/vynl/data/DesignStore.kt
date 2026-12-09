@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.io.File
 
@@ -38,6 +39,21 @@ object DesignStore {
         _designs.value = _designs.value.filterNot { it.id == id && !it.builtIn }
         if (Prefs.settings.value.selectedDesignId == id) Prefs.update { it.copy(selectedDesignId = Presets.AUTO_ID) }
         persist()
+    }
+
+    const val LIVE_ID = "custom_live"
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private var pendingPersist: kotlinx.coroutines.Job? = null
+
+    /** Fast update while the user drags a colour slider: state now, file write a moment later. */
+    fun saveLive(design: VinylDesign) {
+        val d = design.copy(builtIn = false)
+        val list = _designs.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == d.id }
+        if (idx >= 0) list[idx] = d else list.add(Presets.all.size, d)
+        _designs.value = list
+        pendingPersist?.cancel()
+        pendingPersist = scope.launch { kotlinx.coroutines.delay(600); persist() }
     }
 
     private fun persist() {

@@ -196,6 +196,52 @@ class ScreenshotTest {
         }
     }
 
+    private fun shootRaw(name: String) { Thread.sleep(400); compose.mainClock.advanceTimeBy(500); shootNow(name) }
+    private fun shootNow(name: String) = compose.activityRule.scenario.onActivity { a ->
+        val v = a.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b)); save(b, name)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsArabic() {
+        playingAt(fakeArt(), "تملي معاك", "عمرو دياب", 12_600)
+        Prefs.update { it.copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK) }
+        val lrc = "[00:05.00]تملي معاك ولو حتى بعيد عني\n[00:09.00]في قلبي هواك\n[00:11.00]تملي معاك تملي في بالي وفي قلبي\n" +
+            "[00:16.00]ولا بنساك\n[00:19.00]تملي واحشني لو حتى بتبقى وياي\n[00:24.00]Habibi ya nour el ain"
+        app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|تملي معاك", app.vynl.lyrics.LyricsState.Synced(app.vynl.lyrics.LyricsRepo.parseLrc(lrc)))
+        shoot("lyrics_arabic") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun editPanel() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.copy(showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_LIGHT, selectedDesignId = app.vynl.data.Presets.AUTO_ID) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 300f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("Farben", substring = true).performClick()
+        compose.mainClock.advanceTimeBy(800)
+        // drag in the colour field -> record changes live
+        val tab = compose.onNodeWithText("Vinyl").fetchSemanticsNode().boundsInRoot
+        val y = tab.bottom + 70f
+        compose.onRoot().performTouchInput { down(Offset(tab.left + 40f, y)); moveTo(Offset(tab.left + 120f, y - 20f)); moveTo(Offset(tab.left + 230f, y - 30f)); up() }
+        compose.mainClock.advanceTimeBy(1500)
+        shootRaw("edit_panel")
+        compose.onNodeWithText("Muster").performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        shootRaw("edit_panel_pattern")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tonearmWhite() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.copy(showLyrics = false, bgMode = app.vynl.data.BgMode.WHITE, selectedDesignId = app.vynl.data.Presets.AUTO_ID) }
+        shoot("tonearm_white") { app.vynl.ui.ShowcaseScreen() }
+    }
+
     @Test
     fun showcasePhone() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_phone") { app.vynl.ui.ShowcaseScreen() } }
 
@@ -223,6 +269,8 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { VynlTheme { content() } }
         compose.mainClock.advanceTimeBy(2500)
+        Thread.sleep(500) // let background disc rendering finish
+        compose.mainClock.advanceTimeBy(600)
         compose.activityRule.scenario.onActivity { a ->
             val v = a.window.decorView
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)

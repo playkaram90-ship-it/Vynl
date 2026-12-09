@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.2.0.apk`](apk/Vynl-v1.2.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.3.0.apk`](apk/Vynl-v1.3.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/deko_tablet.png" width="560">
@@ -13,6 +13,12 @@ in der App und als Widget auf dem Startbildschirm.
 <p>
 <img src="docs/lyrics_tablet.png" width="560">
 <img src="docs/lyrics_phone.png" width="190">
+</p>
+<p>
+<img src="docs/edit_panel.png" width="560">
+</p>
+<p>
+<img src="docs/lyrics_arabic.png" width="560">
 </p>
 
 **Die Idee:** Spotify, YouTube Music & Co. laufen im Hintergrund – Vynl macht aus Tablet oder Handy ein
@@ -28,7 +34,16 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
   Wo du ihn absetzt, springt der Song hin (außen = Anfang, innen = Ende) – wie bei einem echten Plattenspieler.
 - **Drehgeschwindigkeit** frei einstellbar (5–90 U/min, Schnellwahl Chill / 33⅓ / 45 / 78), direkt im Deko-Modus.
 - **Lyrics** – Songtext läuft synchron mit (Karaoke-Stil: aktuelle Zeile groß, füllt sich beim Singen, leuchtet).
-  Quelle: [LRCLIB](https://lrclib.net), wird auf dem Gerät zwischengespeichert.
+  **Zeile antippen = Song springt zu der Stelle** (wie bei YouTube Music), frei scrollen, nach ein paar Sekunden folgt
+  die Ansicht wieder dem Song. **Arabisch, Hebräisch, Persisch** werden rechtsbündig angezeigt und füllen sich
+  **von rechts nach links**. Bessere Suche: YouTube-Titel wie „(Official Video)“, „VEVO“, „- Topic“, „feat.“ oder
+  „فيديو كليب“ werden entfernt, mehrere Suchwege werden probiert. Falsch oder nicht gefunden? → **Lyrics selbst suchen**
+  (Lupe oben rechts). Quelle: [LRCLIB](https://lrclib.net), wird auf dem Gerät zwischengespeichert.
+- **Farben live ändern** – im Deko-Modus auf „Farben“: Vinyl, Label und Muster mit großem Farbfeld, Regenbogen-Leiste,
+  Hex-Code und Farben direkt aus dem Cover. Die Platte ändert sich sofort beim Ziehen (mit weichem Überblenden),
+  „Als eigenes Design speichern“ legt sie unter Designs ab.
+- **Look im Stil von iOS 26** – Bedienelemente aus „Glas“ (milchig, heller Rand, weicher Schatten),
+  iOS-Schieberegler und Segment-Umschalter; neuer, schlanker weißer Tonarm.
 - **Auto-Vinyl** – 5 automatische Varianten (Marmor, Splatter, Uni, Zweifarbig, Galaxie), alle aus den Coverfarben;
   im Deko-Modus zeigt „Passend zum Song“ sie gerendert mit dem aktuellen Cover. Früher: Farbe und Muster der Platte werden aus dem Cover berechnet (farbiges Marmor-Vinyl,
   bei Schwarz-Weiß-Covern klares Vinyl mit Splatter); Label mit Songtitel und Künstler.

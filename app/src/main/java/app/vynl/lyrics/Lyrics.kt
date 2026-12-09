@@ -16,6 +16,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.math.abs
 
 data class LyricLine(val timeMs: Long, val text: String)
 
@@ -64,7 +65,7 @@ object LyricsRepo {
         val file = File(cacheDir, "${key.hashCode()}.json")
         if (file.exists()) runCatching { return parse(JSONObject(file.readText())) }
         return try {
-            val obj = fetchExact(title, artist, album, durationMs) ?: search(title, artist, durationMs)
+            val obj = find(title, artist, album, durationMs)
             if (obj == null) LyricsState.NotFound else {
                 runCatching { file.writeText(obj.toString()) }
                 parse(obj)
@@ -74,9 +75,52 @@ object LyricsRepo {
         }
     }
 
+    /**
+     * Tries several ways to find the song. Players like YouTube Music often report titles such as
+     * "Song (Official Video)" or artists such as "Artist VEVO" / "Artist - Topic", which a lyrics
+     * database does not know - so names are cleaned and a free-text search is used as fallback.
+     */
+    private fun find(rawTitle: String, rawArtist: String, album: String, durationMs: Long): JSONObject? {
+        val (title, artist) = Names.clean(rawTitle, rawArtist)
+        fetchExact(title, artist, album, durationMs)?.let { if (hasLyrics(it)) return it }
+        val candidates = LinkedHashMap<Long, JSONObject>()
+        fun add(url: String) {
+            val (code, body) = http(url)
+            if (code != 200) return
+            val arr = JSONArray(body)
+            for (k in 0 until arr.length()) arr.getJSONObject(k).let { candidates.putIfAbsent(it.optLong("id"), it) }
+        }
+        if (artist.isNotBlank()) add("https://lrclib.net/api/search?track_name=${enc(title)}&artist_name=${enc(artist)}")
+        if (candidates.values.none { good(it, title, durationMs) }) add("https://lrclib.net/api/search?q=${enc("$artist $title".trim())}")
+        if (candidates.values.none { good(it, title, durationMs) }) add("https://lrclib.net/api/search?q=${enc(title)}")
+        return candidates.values.filter { hasLyrics(it) }
+            .maxByOrNull { score(it, title, artist, durationMs) }
+            ?.takeIf { score(it, title, artist, durationMs) > 0.9 }
+    }
+
+    private fun hasLyrics(o: JSONObject) = o.optBoolean("instrumental") ||
+        (!o.isNull("syncedLyrics") && o.optString("syncedLyrics").isNotBlank()) ||
+        (!o.isNull("plainLyrics") && o.optString("plainLyrics").isNotBlank())
+
+    private fun good(o: JSONObject, title: String, durationMs: Long) =
+        hasLyrics(o) && Names.similarity(o.optString("trackName"), title) > 0.6 &&
+            (durationMs <= 0 || abs(o.optDouble("duration", 0.0) * 1000 - durationMs) < 6000)
+
+    private fun score(o: JSONObject, title: String, artist: String, durationMs: Long): Double {
+        var sc = Names.similarity(o.optString("trackName"), title) * 2.0
+        sc += Names.similarity(o.optString("artistName"), artist)
+        if (!o.isNull("syncedLyrics") && o.optString("syncedLyrics").isNotBlank()) sc += 0.6
+        if (durationMs > 0) {
+            val diff = abs(o.optDouble("duration", 0.0) * 1000 - durationMs) / 1000.0
+            sc += when { diff < 3 -> 1.0; diff < 8 -> 0.5; diff < 20 -> 0.0; else -> -1.0 }
+        }
+        return sc
+    }
+
     private fun fetchExact(title: String, artist: String, album: String, durationMs: Long): JSONObject? {
+        if (artist.isBlank()) return null
         val q = buildString {
-            append("track_name=").append(enc(cleanTitle(title)))
+            append("track_name=").append(enc(title))
             append("&artist_name=").append(enc(artist))
             if (album.isNotBlank()) append("&album_name=").append(enc(album))
             if (durationMs > 0) append("&duration=").append(durationMs / 1000)
@@ -85,24 +129,44 @@ object LyricsRepo {
         return if (code == 200) JSONObject(body) else null
     }
 
-    private fun search(title: String, artist: String, durationMs: Long): JSONObject? {
-        val (code, body) = http("https://lrclib.net/api/search?track_name=${enc(cleanTitle(title))}&artist_name=${enc(artist)}")
-        if (code != 200) return null
-        val arr = JSONArray(body)
-        if (arr.length() == 0) return null
-        val all = (0 until arr.length()).map { arr.getJSONObject(it) }
-        // prefer synced lyrics with the closest duration
-        return all.sortedWith(
-            compareBy<JSONObject>({ if (it.optString("syncedLyrics").isNullOrBlank() || it.isNull("syncedLyrics")) 1 else 0 },
-                { if (durationMs > 0) kotlin.math.abs(it.optDouble("duration", 0.0) * 1000 - durationMs) else 0.0 }),
-        ).first()
+    // ---- manual search (when the automatic match is wrong or missing) ----
+
+    data class Candidate(val json: JSONObject) {
+        val title: String get() = json.optString("trackName")
+        val artist: String get() = json.optString("artistName")
+        val durationSec: Int get() = json.optDouble("duration", 0.0).toInt()
+        val synced: Boolean get() = !json.isNull("syncedLyrics") && json.optString("syncedLyrics").isNotBlank()
+    }
+
+    /** Default text for the search field. */
+    fun suggestQuery(title: String?, artist: String?): String {
+        val (t, a) = Names.clean(title.orEmpty(), artist.orEmpty())
+        return "$a $t".trim()
+    }
+
+    suspend fun search(query: String): List<Candidate> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (code, body) = http("https://lrclib.net/api/search?q=${enc(query)}")
+            if (code != 200) emptyList() else {
+                val arr = JSONArray(body)
+                (0 until arr.length()).map { Candidate(arr.getJSONObject(it)) }.filter { hasLyrics(it.json) }
+                    .sortedByDescending { it.synced }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** Uses the chosen result for the current song and remembers it. */
+    fun choose(c: Candidate) {
+        val key = currentKey ?: return
+        runCatching { File(cacheDir, "${key.hashCode()}.json").writeText(c.json.toString()) }
+        _state.value = parse(c.json)
     }
 
     private fun http(url: String): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 10000
-        c.setRequestProperty("User-Agent", "Vynl/1.2 (Android lyrics display)")
+        c.setRequestProperty("User-Agent", "Vynl/1.3 (Android lyrics display)")
         return try {
             val code = c.responseCode
             code to (if (code == 200) c.inputStream.bufferedReader().readText() else "")
@@ -137,10 +201,6 @@ object LyricsRepo {
         }
         return out.sortedBy { it.timeMs }
     }
-
-    /** "Song (Remastered 2011) - Live" -> "Song" for better matches. */
-    private fun cleanTitle(t: String) = t.replace(Regex("""\s*[(\[].*?(remaster|live|version|edit|mix|feat).*?[)\]]""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""\s+-\s+.*(remaster|live|version|edit|mix).*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { t }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 }

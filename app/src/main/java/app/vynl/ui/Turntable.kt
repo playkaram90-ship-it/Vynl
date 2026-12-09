@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -47,15 +49,38 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Renders a record bitmap off the main thread. */
+private val renderDispatcher = kotlinx.coroutines.Dispatchers.Default.limitedParallelism(2)
+
 @Composable
 fun rememberDisc(sizePx: Int, design: VinylDesign, art: Bitmap?, labelTitle: String?, labelArtist: String? = null): ImageBitmap? {
     val state = produceState<ImageBitmap?>(null, sizePx, design, art, labelTitle, labelArtist) {
         if (sizePx <= 0) return@produceState
-        value = withContext(Dispatchers.Default) {
+        value = withContext(renderDispatcher) {
             VinylRenderer.renderDisc(sizePx, design, art, labelTitle, labelArtist).asImageBitmap()
         }
     }
     return state.value
+}
+
+/** Current disc plus the previous one fading out, so design changes blend instead of jumping. */
+class DiscFade(val current: ImageBitmap?, val previous: ImageBitmap?, val mix: Float)
+
+@Composable
+fun rememberDiscFade(sizePx: Int, design: VinylDesign, art: Bitmap?, labelTitle: String?, labelArtist: String? = null): DiscFade {
+    val disc = rememberDisc(sizePx, design, art, labelTitle, labelArtist)
+    val holder = remember { arrayOf<ImageBitmap?>(null, null) } // [current, previous]
+    val mix = remember { Animatable(1f) }
+    LaunchedEffect(disc) {
+        if (disc == null || disc === holder[0]) return@LaunchedEffect
+        holder[1] = holder[0]
+        holder[0] = disc
+        if (holder[1] != null) {
+            mix.snapTo(0f)
+            mix.animateTo(1f, tween(320))
+        }
+        holder[1] = null
+    }
+    return DiscFade(holder[0] ?: disc, holder[1], mix.value)
 }
 
 @Composable
@@ -150,26 +175,7 @@ fun Turntable(
 }
 
 fun DrawScope.drawTonearm(cx: Float, cy: Float, r: Float, theta: Float) {
-    val pivot = Offset(cx + r * 1.08f, cy - r * 0.9f)
-    val len = r * 1.55f
-    val silver = Brush.linearGradient(listOf(Color(0xFFF0F0F0), Color(0xFF9A9A9A), Color(0xFFE0E0E0)))
-    drawCircle(Color(0xFF2A2A2E), r * 0.15f, pivot)
-    drawCircle(Color(0xFF55555C), r * 0.1f, pivot)
-    rotate(theta, pivot) {
-        translate(r * 0.03f, r * 0.04f) {
-            drawLine(Color.Black.copy(alpha = 0.25f), pivot, Offset(pivot.x, pivot.y + len * 0.85f), r * 0.045f, StrokeCap.Round)
-        }
-        drawRoundRect(Color(0xFF5A5A60), Offset(pivot.x - r * 0.08f, pivot.y - r * 0.26f), Size(r * 0.16f, r * 0.16f), CornerRadius(r * 0.03f))
-        val elbow = Offset(pivot.x, pivot.y + len * 0.85f)
-        val tip = Offset(pivot.x - len * 0.07f, pivot.y + len)
-        drawLine(silver, Offset(pivot.x, pivot.y - r * 0.1f), elbow, r * 0.04f, StrokeCap.Round)
-        drawLine(silver, elbow, tip, r * 0.04f, StrokeCap.Round)
-        rotate(20f, tip) {
-            drawRoundRect(Color(0xFF26262A), Offset(tip.x - r * 0.065f, tip.y - r * 0.045f), Size(r * 0.13f, r * 0.195f), CornerRadius(r * 0.02f))
-            drawRect(Color(0xFFFFB547), Offset(tip.x - r * 0.025f, tip.y + r * 0.1f), Size(r * 0.05f, r * 0.04f))
-        }
-    }
-    drawCircle(Color(0xFFD8D8D8), r * 0.06f, pivot)
+    drawIntoCanvas { VinylRenderer.drawTonearm(it.nativeCanvas, cx, cy, r, theta) }
 }
 
 /** Arm angle for a given play state / song progress. */

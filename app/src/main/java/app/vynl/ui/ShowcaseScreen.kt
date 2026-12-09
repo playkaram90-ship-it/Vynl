@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
@@ -179,7 +181,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT }
 
 /**
  * The "deco" view: album sleeve with the record sliding out and spinning, colours taken from the cover.
@@ -256,7 +258,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var controls by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
     var poke by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controls, poke, panel) { if (controls) { delay(if (panel == Panel.NONE) 5000 else 9000); controls = false; panel = Panel.NONE } }
+    var searchOpen by remember { mutableStateOf(false) }
+    if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
+    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT -> 20000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val w = constraints.maxWidth.toFloat()
@@ -273,7 +277,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val oy = (areaH - titleSpace) * 0.05f + drift.y
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f)
         val discPx = (base.r * 2).roundToInt().coerceAtLeast(1)
-        val disc = rememberDisc(discPx, design, art, track?.title, track?.artist)
+        val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
         val sheen = remember(discPx) { VinylRenderer.renderSheen(discPx).asImageBitmap() }
         val nativePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
         val geo = ArmGeometry(base.cx + ox, base.cy + oy, base.r, base.vertical, arm)
@@ -368,7 +372,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
             }
-            LyricsView(lyrics, position, onBg, centered = !landscape, modifier = m)
+            LyricsView(
+                lyrics, position, onBg, centered = !landscape, modifier = m,
+                onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
+                onSearch = if (interactive) { { searchOpen = true } } else null,
+            )
         }
 
         if (settings.showTitle && !lyricsOn && track != null) {
@@ -404,25 +412,27 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 CompositionLocalProvider(LocalContentColor provides onBg) {
                     Box(Modifier.fillMaxSize().padding(16.dp)) {
-                        val glass = onBg.copy(alpha = 0.1f)
-                        val pill = Modifier.clip(RoundedCornerShape(50)).background(glass)
+                        val g = GlassColors(dark = onBg == Color.White)
+                        val pill = Modifier.glass(g)
                         // top right
                         Row(pill.align(Alignment.TopEnd)) {
                             IconButton(onClick = { poke++; Prefs.update { it.copy(showLyrics = !it.showLyrics) } }) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
+                            if (settings.showLyrics) IconButton(onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
                             IconButton(onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
                             IconButton(onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
                         }
 
                         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             when (panel) {
-                                Panel.SPEED -> SpeedPanel(settings.rpm, onBg, glass) { poke++ }
-                                Panel.DESIGN -> DesignPanel(art, track, settings.selectedDesignId, glass) { poke++ }
+                                Panel.SPEED -> SpeedPanel(settings.rpm, g) { poke++ }
+                                Panel.DESIGN -> DesignPanel(art, track, settings.selectedDesignId, g, onEdit = { poke++; panel = Panel.EDIT }) { poke++ }
+                                Panel.EDIT -> EditPanel(design, art, g) { poke++ }
                                 Panel.NONE -> {}
                             }
                             Row(
-                                pill.padding(horizontal = 10.dp, vertical = 8.dp),
+                                pill.blockParentGestures().padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -431,16 +441,19 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Box(
                                         Modifier.size(26.dp).clip(CircleShape)
                                             .background(Color(backdropColor(m, art)))
-                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else onBg.copy(alpha = 0.3f), CircleShape)
+                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) onBg else onBg.copy(alpha = 0.3f), CircleShape)
                                             .clickable { poke++; Prefs.update { it.copy(bgMode = m) } },
                                         contentAlignment = Alignment.Center,
                                     ) { if (m == BgMode.BLUR) Icon(Icons.Rounded.BlurOn, null, Modifier.size(16.dp), tint = Color(0x99000000)) }
                                 }
                                 Spacer(Modifier.size(2.dp))
-                                Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN) {
+                                Chip(Icons.Rounded.Palette, "Farben", panel == Panel.EDIT, g) {
+                                    poke++; panel = if (panel == Panel.EDIT) Panel.NONE else Panel.EDIT
+                                }
+                                Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
                                     poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
                                 }
-                                Chip(Icons.Rounded.Speed, settings.rpmLabel() + " U/min", panel == Panel.SPEED) {
+                                Chip(Icons.Rounded.Speed, settings.rpmLabel() + " U/min", panel == Panel.SPEED, g) {
                                     poke++; panel = if (panel == Panel.SPEED) Panel.NONE else Panel.SPEED
                                 }
                             }
@@ -461,40 +474,37 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 }
 
 @Composable
-private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, onClick: () -> Unit) {
-    val c = LocalContentColor.current
+private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, g: GlassColors, onClick: () -> Unit) {
+    val c = g.content
     Row(
         Modifier.clip(RoundedCornerShape(50))
-            .background(if (active) MaterialTheme.colorScheme.primary else c.copy(alpha = 0.12f))
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 5.dp),
+            .background(if (active) c else c.copy(alpha = 0.1f))
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (active) Color.Black else c
+        val tint = if (active) (if (g.dark) Color.Black else Color.White) else c
         Icon(icon, null, Modifier.size(16.dp), tint = tint)
         Text(" $text", style = MaterialTheme.typography.labelMedium, maxLines = 1, color = tint)
     }
 }
 
 @Composable
-private fun SpeedPanel(rpm: Float, onBg: Color, glass: Color, onInteract: () -> Unit) {
+private fun SpeedPanel(rpm: Float, g: GlassColors, onInteract: () -> Unit) {
+    val onBg = g.content
     Column(
-        Modifier.clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp).width(320.dp),
+        Modifier.width(320.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(14.dp),
     ) {
         Text("Drehgeschwindigkeit: ${rpm.roundToInt()} U/min", style = MaterialTheme.typography.labelLarge)
-        Slider(
-            value = rpm, valueRange = MIN_RPM..MAX_RPM,
-            onValueChange = { v -> onInteract(); Prefs.update { it.copy(rpm = v) } },
-            colors = SliderDefaults.colors(thumbColor = onBg, activeTrackColor = onBg, inactiveTrackColor = onBg.copy(alpha = 0.2f)),
-        )
+        GlassSlider(rpm, { v -> onInteract(); Prefs.update { it.copy(rpm = v) } }, MIN_RPM..MAX_RPM, g, Modifier.padding(vertical = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SpinSpeed.entries.forEach { s ->
                 val sel = abs(s.rpm - rpm) < 0.5f
                 Text(
                     s.label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (sel) Color.Black else onBg,
+                    color = if (sel) (if (g.dark) Color.Black else Color.White) else onBg,
                     modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (sel) MaterialTheme.colorScheme.primary else onBg.copy(alpha = 0.12f))
+                        .background(if (sel) onBg else onBg.copy(alpha = 0.1f))
                         .clickable { onInteract(); Prefs.update { it.copy(rpm = s.rpm) } }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -505,16 +515,21 @@ private fun SpeedPanel(rpm: Float, onBg: Color, glass: Color, onInteract: () -> 
 
 /** Quick picker: the "Auto" records are rendered from the current cover, so you see which one fits the song. */
 @Composable
-private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, glass: Color, onInteract: () -> Unit) {
+private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, g: GlassColors, onEdit: () -> Unit, onInteract: () -> Unit) {
     val designs by DesignStore.designs.collectAsStateWithLifecycle()
-    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(glass).padding(12.dp).widthIn(max = 560.dp)) {
-        Text("Passend zum Song", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+    Column(Modifier.widthIn(max = 560.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)) {
+            Text("Passend zum Song", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(16.dp))
+            Text("Farben anpassen ›", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onEdit).padding(horizontal = 8.dp, vertical = 2.dp))
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(designs.sortedByDescending { it.style.auto }, key = { it.id }) { d ->
                 val sel = d.id == selectedId
                 Column(
                     Modifier.width(78.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else Color.Transparent)
+                        .background(if (sel) g.selected else Color.Transparent)
                         .clickable { onInteract(); Prefs.update { it.copy(selectedDesignId = d.id) }; MediaHub.refresh() }
                         .padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -527,10 +542,15 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, glass: 
     }
 }
 
-private fun DrawScope.drawDisc(disc: ImageBitmap?, sheen: ImageBitmap, cx: Float, cy: Float, r: Float, px: Int, angle: Float) {
+private fun DrawScope.drawDisc(fade: DiscFade, sheen: ImageBitmap, cx: Float, cy: Float, r: Float, px: Int, angle: Float) {
     val off = IntOffset((cx - r).roundToInt(), (cy - r).roundToInt())
+    val disc = fade.current
     if (disc != null) {
-        rotate(angle, Offset(cx, cy)) { drawImage(disc, dstOffset = off, dstSize = IntSize(px, px)) }
+        rotate(angle, Offset(cx, cy)) {
+            val prev = fade.previous
+            if (prev != null && fade.mix < 1f) drawImage(prev, dstOffset = off, dstSize = IntSize(px, px))
+            drawImage(disc, dstOffset = off, dstSize = IntSize(px, px), alpha = if (prev != null) fade.mix else 1f)
+        }
     } else {
         drawCircle(Color(0xFF151515), r, Offset(cx, cy))
     }
