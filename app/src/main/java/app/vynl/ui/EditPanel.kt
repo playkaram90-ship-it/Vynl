@@ -66,7 +66,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
     }
 
     Column(
-        Modifier.width(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+        Modifier.panelWidth(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -161,8 +161,8 @@ fun Segmented(items: List<String>, selected: Int, g: GlassColors, onSelect: (Int
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.weight(1f)
                     .then(if (sel) Modifier.glass(GlassColors(g.dark).let { it }, RoundedCornerShape(50)) else Modifier.clip(RoundedCornerShape(50)))
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 7.dp),
+                    .tap { onSelect(i) }
+                    .padding(vertical = 11.dp),
             )
         }
     }
@@ -178,6 +178,6 @@ private fun StyleChip(label: String, sel: Boolean, g: GlassColors, modifier: Mod
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = modifier.clip(RoundedCornerShape(50))
             .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
-            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+            .tap(onClick).padding(horizontal = 6.dp, vertical = 12.dp),
     )
 }

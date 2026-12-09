@@ -49,7 +49,7 @@ import app.vynl.render.VinylRenderer
 fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: GlassColors, onInteract: () -> Unit) {
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
-        Modifier.width(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+        Modifier.panelWidth(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -102,7 +102,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                     Column(
                         Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(16.dp))
                             .background(if (sel) g.content else g.content.copy(alpha = 0.08f))
-                            .clickable { onInteract(); Prefs.update { it.copy(lyricsFont = f) } }
+                            .tap { onInteract(); Prefs.update { it.copy(lyricsFont = f) } }
                             .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -135,7 +135,7 @@ fun TonearmPicker(selected: TonearmStyle, g: GlassColors, onInteract: () -> Unit
             Column(
                 Modifier.width(78.dp).clip(RoundedCornerShape(14.dp))
                     .background(if (sel) g.selected else Color.Transparent)
-                    .clickable { onInteract(); Prefs.update { it.copy(tonearmStyle = s) } }
+                    .tap { onInteract(); Prefs.update { it.copy(tonearmStyle = s) } }
                     .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

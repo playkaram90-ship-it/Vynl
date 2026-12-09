@@ -177,4 +177,4 @@ private fun DrawScope.neonText(tl: TextLayoutResult, c: Color, o: Offset, fpx: F
 /** A ready-made neon colour palette for the colour picker. */
 val NeonColors = listOf(0xFFFF2BD6, 0xFF22E6FF, 0xFFB6FF3B, 0xFFFF8A00, 0xFFFF3B5C, 0xFF8A5CFF, 0xFFFFFFFF).map { it.toInt() }
 
-fun clockBaseSize(minDimDp: Float): Float = (minDimDp * 0.12f).coerceIn(40f, 120f)
+fun clockBaseSize(minDimDp: Float): Float = (minDimDp * 0.11f).coerceIn(36f, 110f)

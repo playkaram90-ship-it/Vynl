@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.composed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -106,7 +109,7 @@ fun GlassSlider(
  * and shows a thin scroll bar so you can see there is more below.
  */
 @androidx.compose.runtime.Composable
-fun Modifier.panelScroll(reserve: androidx.compose.ui.unit.Dp = 150.dp): Modifier {
+fun Modifier.panelScroll(reserve: androidx.compose.ui.unit.Dp = 190.dp): Modifier {
     val state = androidx.compose.foundation.rememberScrollState()
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - reserve).coerceAtLeast(240.dp)
     return this
@@ -123,4 +126,20 @@ fun Modifier.panelScroll(reserve: androidx.compose.ui.unit.Dp = 150.dp): Modifie
             }
         }
         .verticalScroll(state)
+}
+
+/** Panels: as wide as there is room on a phone, at most [max] on a tablet. */
+fun Modifier.panelWidth(max: androidx.compose.ui.unit.Dp): Modifier = this.widthIn(max = max).fillMaxWidth()
+
+/**
+ * Button touch: reacts right away on release, with a short vibration so you feel the tap went through.
+ * Use instead of a bare clickable for the small glass buttons.
+ */
+fun Modifier.tap(onClick: () -> Unit): Modifier = composed {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val cb = androidx.compose.runtime.rememberUpdatedState(onClick)
+    clickable {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        cb.value()
+    }
 }

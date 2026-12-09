@@ -47,7 +47,7 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
-        Modifier.width(350.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+        Modifier.panelWidth(350.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -112,6 +112,6 @@ fun LayoutChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, 
         textAlign = TextAlign.Center,
         modifier = modifier.clip(RoundedCornerShape(50))
             .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
-            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+            .tap(onClick).padding(horizontal = 6.dp, vertical = 12.dp),
     )
 }

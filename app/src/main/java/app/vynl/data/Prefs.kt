@@ -21,10 +21,11 @@ enum class BgMode(val label: String) {
     COVER_LIGHT("Cover hell"), COVER_DARK("Cover dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
     GRADIENT("Verlauf"), AURORA("Aurora"), SPOTLIGHT("Spotlight"), STARS("Sternenhimmel"),
     WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor"),
-    VELVET("Samt"), NEON("Neon"), SUNSET("Sonnenuntergang"), RAIN("Regenfenster"), WINTER("Winterfenster");
+    VELVET("Samt"), NEON("Neon"), SUNSET("Sonnenuntergang"), RAIN("Regenfenster"), WINTER("Winterfenster"),
+    PHOTO("Eigenes Bild");
 
-    /** Drawn as a picture (texture / gradient) rather than one flat colour. */
-    val textured get() = ordinal >= GRADIENT.ordinal
+    /** Painted in code (texture / gradient) rather than one flat colour. */
+    val textured get() = ordinal >= GRADIENT.ordinal && this != PHOTO
 
     /** Has moving drops on the glass. */
     val animated get() = this == RAIN || this == WINTER
@@ -123,6 +124,9 @@ data class Settings(
     val clock24h: Boolean = true,
     val clockSeconds: Boolean = false,
     val clockDate: Boolean = true,
+    /** Clock moved by hand, as fraction of the screen. */
+    val clockDX: Float = 0f,
+    val clockDY: Float = 0f,
     // --- effects ---
     val visualizer: Visualizer = Visualizer.OFF,
     val vizStrength: Float = 0.7f,
@@ -132,6 +136,9 @@ data class Settings(
     val dust: Float = 0f,
     /** Every song gets its own look (always the same one for the same song). */
     val autoLook: Boolean = false,
+    /** Own background photo: how blurry (0 = sharp) and how much darker. */
+    val photoBlur: Float = 0.25f,
+    val photoDim: Float = 0.15f,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -194,11 +201,15 @@ object Prefs {
             clock24h = sp.getBoolean("cl24", d.clock24h),
             clockSeconds = sp.getBoolean("clSec", d.clockSeconds),
             clockDate = sp.getBoolean("clDate", d.clockDate),
+            clockDX = sp.getFloat("clDX", d.clockDX),
+            clockDY = sp.getFloat("clDY", d.clockDY),
             visualizer = enumOr(sp.getString("viz", null), d.visualizer),
             vizStrength = sp.getFloat("vizStr", d.vizStrength),
             realBeat = sp.getBoolean("realBeat", d.realBeat),
             dust = sp.getFloat("dust", d.dust),
             autoLook = sp.getBoolean("autoLook", d.autoLook),
+            photoBlur = sp.getFloat("photoBlur", d.photoBlur),
+            photoDim = sp.getFloat("photoDim", d.photoDim),
         )
     }
 
@@ -250,11 +261,15 @@ object Prefs {
             .putBoolean("cl24", n.clock24h)
             .putBoolean("clSec", n.clockSeconds)
             .putBoolean("clDate", n.clockDate)
+            .putFloat("clDX", n.clockDX)
+            .putFloat("clDY", n.clockDY)
             .putString("viz", n.visualizer.name)
             .putFloat("vizStr", n.vizStrength)
             .putBoolean("realBeat", n.realBeat)
             .putFloat("dust", n.dust)
             .putBoolean("autoLook", n.autoLook)
+            .putFloat("photoBlur", n.photoBlur)
+            .putFloat("photoDim", n.photoDim)
             .apply()
     }
 }

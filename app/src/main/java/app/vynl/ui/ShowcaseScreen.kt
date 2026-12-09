@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -141,6 +142,7 @@ fun backdropColor(mode: BgMode, art: Bitmap?): Int {
         BgMode.COVER_DARK -> if (art == null) 0xFF1C1A18.toInt() else ColorUtil.darkTint(dom, 0.2f)
         BgMode.BLACK -> 0xFF000000.toInt()
         BgMode.WHITE -> 0xFFF4F3F1.toInt()
+        BgMode.PHOTO -> app.vynl.data.PhotoBg.tone()
         else -> app.vynl.render.Backdrops.tone(mode, art)
     }
 }
@@ -305,7 +307,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
-    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     val lay = tween<Float>(420, easing = FastOutSlowInEasing)
@@ -353,9 +355,16 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 
         val gestures = if (!interactive) Modifier else Modifier
             .pointerInput(Unit) {
+                // no waiting for a possible double tap: the first tap shows the buttons at once,
+                // a quick second tap undoes that and plays/pauses instead
+                var lastTap = Long.MIN_VALUE / 2
                 detectTapGestures(
-                    onTap = { controls = !controls; if (!controls) panel = Panel.NONE },
-                    onDoubleTap = { MediaHub.playPause() },
+                    onTap = {
+                        val t = android.os.SystemClock.uptimeMillis()
+                        if (t - lastTap < 320) { lastTap = Long.MIN_VALUE / 2; controls = !controls; MediaHub.playPause() }
+                        else { lastTap = t; controls = !controls }
+                        if (!controls) panel = Panel.NONE
+                    },
                 )
             }
             .pointerInput(Unit) {
@@ -413,9 +422,15 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         // painted backgrounds (wood, marble, aurora …), rendered off the main thread at half size
         val texW = (w / 2).roundToInt().coerceAtLeast(1)
         val texH = (h / 2).roundToInt().coerceAtLeast(1)
-        val texture by androidx.compose.runtime.produceState<ImageBitmap?>(null, settings.bgMode, art, texW, texH) {
-            value = if (!settings.bgMode.textured) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                app.vynl.render.Backdrops.render(settings.bgMode, texW, texH, art)?.asImageBitmap()
+        val photoVersion by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
+        val isPhoto = settings.bgMode == BgMode.PHOTO
+        val texture by androidx.compose.runtime.produceState<ImageBitmap?>(null, settings.bgMode, if (isPhoto) null else art, texW, texH,
+            photoVersion, if (isPhoto) settings.photoBlur else 0f, if (isPhoto) settings.photoDim else 0f) {
+            if (isPhoto) delay(60) // slider dragging: only render where the finger stops
+            value = if (!settings.bgMode.textured && !isPhoto) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                if (isPhoto) app.vynl.data.PhotoBg.render(if (settings.photoBlur < 0.02f) w.roundToInt() else texW, if (settings.photoBlur < 0.02f) h.roundToInt() else texH,
+                    settings.photoBlur, settings.photoDim)?.asImageBitmap()
+                else app.vynl.render.Backdrops.render(settings.bgMode, texW, texH, art)?.asImageBitmap()
             }
         }
         androidx.compose.animation.Crossfade(texture, animationSpec = tween(900), label = "tex") { t ->
@@ -533,7 +548,22 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 center = pos == app.vynl.data.ClockPos.TOP_CENTER,
                 alignEnd = pos == app.vynl.data.ClockPos.TOP_RIGHT || pos == app.vynl.data.ClockPos.BOTTOM_RIGHT,
                 modifier = Modifier.align(align).padding(horizontal = 14.dp, vertical = 8.dp)
-                    .offset { IntOffset(drift.x.roundToInt(), drift.y.roundToInt() + (clockDrop * 72.dp.toPx()).roundToInt()) },
+                    .offset { IntOffset((drift.x + settings.clockDX * w).roundToInt(), (drift.y + settings.clockDY * h).roundToInt() + (clockDrop * 72.dp.toPx()).roundToInt()) }
+                    .then(if (panel == Panel.CLOCK && interactive) Modifier
+                        .border(1.5.dp, onBg.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .pointerInput(Unit) {
+                            // move with one finger, pinch to resize
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                poke++
+                                Prefs.update {
+                                    it.copy(
+                                        clockDX = (it.clockDX + pan.x / w).coerceIn(-0.9f, 0.9f),
+                                        clockDY = (it.clockDY + pan.y / h).coerceIn(-0.9f, 0.9f),
+                                        clockScale = (it.clockScale * zoom).coerceIn(MIN_CLOCK, MAX_CLOCK),
+                                    )
+                                }
+                            }
+                        } else Modifier),
             )
         }
 
@@ -601,9 +631,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
-                                    Modifier.size(26.dp).clip(CircleShape).background(Color(backdropColor(settings.bgMode, art)))
+                                    Modifier.size(34.dp).clip(CircleShape).background(Color(backdropColor(settings.bgMode, art)))
                                         .border(1.5.dp, onBg.copy(alpha = 0.5f), CircleShape)
-                                        .clickable { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
+                                        .tap { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
                                 )
                                 Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
                                     poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
@@ -653,12 +683,12 @@ private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
     Row(
         Modifier.clip(RoundedCornerShape(50))
             .background(if (active) c else c.copy(alpha = 0.1f))
-            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 6.dp),
+            .tap(onClick).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (active) (if (g.dark) Color.Black else Color.White) else c
-        Icon(icon, null, Modifier.size(16.dp), tint = tint)
-        Text(" $text", style = MaterialTheme.typography.labelMedium, maxLines = 1, color = tint)
+        Icon(icon, null, Modifier.size(18.dp), tint = tint)
+        Text(" $text", style = MaterialTheme.typography.labelLarge, maxLines = 1, color = tint)
     }
 }
 
@@ -666,7 +696,7 @@ private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
 private fun SpeedPanel(rpm: Float, g: GlassColors, onInteract: () -> Unit) {
     val onBg = g.content
     Column(
-        Modifier.width(320.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(14.dp),
+        Modifier.panelWidth(320.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(14.dp),
     ) {
         Text("Drehgeschwindigkeit: ${rpm.roundToInt()} U/min", style = MaterialTheme.typography.labelLarge)
         GlassSlider(rpm, { v -> onInteract(); Prefs.update { it.copy(rpm = v) } }, MIN_RPM..MAX_RPM, g, Modifier.padding(vertical = 6.dp))
@@ -679,8 +709,8 @@ private fun SpeedPanel(rpm: Float, g: GlassColors, onInteract: () -> Unit) {
                     color = if (sel) (if (g.dark) Color.Black else Color.White) else onBg,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (sel) onBg else onBg.copy(alpha = 0.1f))
-                        .clickable { onInteract(); Prefs.update { it.copy(rpm = s.rpm) } }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .tap { onInteract(); Prefs.update { it.copy(rpm = s.rpm) } }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
@@ -697,16 +727,16 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
     val designs by DesignStore.designs.collectAsStateWithLifecycle()
     val list = remember(designs, hidden) { app.vynl.data.Presets.sorted(designs.filter { it.id !in hidden && it.id != DesignStore.LIVE_ID }) }
     var menuFor by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.widthIn(max = 600.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(12.dp)) {
+    Column(Modifier.panelWidth(600.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)) {
             Text("Platten", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             if (hidden.isNotEmpty()) {
                 Text("${hidden.size} ausgeblendet · zeigen", style = MaterialTheme.typography.labelMedium, color = g.subtle,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onInteract(); Prefs.update { it.copy(hiddenDesigns = emptySet()) } }
+                    modifier = Modifier.clip(RoundedCornerShape(50)).tap { onInteract(); Prefs.update { it.copy(hiddenDesigns = emptySet()) } }
                         .padding(horizontal = 8.dp, vertical = 2.dp))
             }
             Text("Farben anpassen ›", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onEdit).padding(horizontal = 8.dp, vertical = 2.dp))
+                modifier = Modifier.clip(RoundedCornerShape(50)).tap(onEdit).padding(horizontal = 10.dp, vertical = 10.dp))
         }
         Text("${list.size} Platten  ·  zur Seite wischen für mehr ›", style = MaterialTheme.typography.labelSmall, color = g.subtle,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
@@ -809,20 +839,39 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */
 @Composable
 private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
-    val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art) {
+    val context = LocalContext.current
+    val photoVersion by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
+    val s by Prefs.settings.collectAsStateWithLifecycle()
+    // Android's photo picker: no permission needed, you only share the one picture you choose
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) Prefs.update { it.copy(bgMode = BgMode.PHOTO) }
+    }
+    fun pick() = picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             BgMode.entries.mapNotNull { m ->
-                val b = if (m == BgMode.BLUR && art != null) blurred(art) else app.vynl.render.Backdrops.render(m, 192, 120, art)
+                val b = if (m == BgMode.BLUR && art != null) blurred(art)
+                    else if (m == BgMode.PHOTO) app.vynl.data.PhotoBg.render(192, 120, 0f, 0f)
+                    else app.vynl.render.Backdrops.render(m, 192, 120, art)
                 b?.let { m to it.asImageBitmap() }
             }.toMap()
         }
     }.value
     Column(
-        Modifier.width(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+        Modifier.panelWidth(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Hintergrund", style = MaterialTheme.typography.labelLarge)
+        if (selected == BgMode.PHOTO) {
+            LayoutChip("🖼  Anderes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+            Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+            GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
+            Text("Abdunkeln  ·  ${(s.photoDim * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+            GlassSlider(s.photoDim, { v -> onInteract(); Prefs.update { it.copy(photoDim = v) } }, 0f..0.8f, g)
+        } else {
+            LayoutChip("🖼  Eigenes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+        }
         BgMode.entries.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { m ->
@@ -830,7 +879,10 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .background(if (sel) g.selected else Color.Transparent)
-                            .clickable { onInteract(); Prefs.update { it.copy(bgMode = m) } }.padding(4.dp),
+                            .tap {
+                                onInteract()
+                                if (m == BgMode.PHOTO && !app.vynl.data.PhotoBg.has()) pick() else Prefs.update { it.copy(bgMode = m) }
+                            }.padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val shape = RoundedCornerShape(10.dp)
@@ -839,6 +891,9 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
                                 .border(if (sel) 2.dp else 1.dp, if (sel) g.content else g.content.copy(alpha = 0.2f), shape),
                         ) {
                             previews[m]?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                            if (m == BgMode.PHOTO && previews[m] == null) {
+                                Text("＋ Foto", color = g.content, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Center))
+                            }
                         }
                         Text(m.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 3.dp))

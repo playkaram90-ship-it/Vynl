@@ -45,6 +45,9 @@ import app.vynl.render.ColorUtil
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+const val MIN_CLOCK = 0.2f
+const val MAX_CLOCK = 2.2f
+
 /** Clock on/off and where, its style (font, effect, colour) and the sleep timer. */
 @Composable
 fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
@@ -52,7 +55,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     Column(
-        Modifier.width(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
+        Modifier.panelWidth(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Segmented(listOf("Uhr", "Stil", "Schlaf-Timer"), tab, g) { onInteract(); tab = it }
@@ -62,12 +65,17 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
                 Label("Wo?", g)
                 ClockPos.entries.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { p -> LayoutChip(p.label, settings.clockPos == p, g, Modifier.weight(1f)) { set { it.copy(showClock = true, clockPos = p) } } }
+                        row.forEach { p -> LayoutChip(p.label, settings.clockPos == p, g, Modifier.weight(1f)) { set { it.copy(showClock = true, clockPos = p, clockDX = 0f, clockDY = 0f) } } }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                Text("✋  Uhr mit dem Finger verschieben – mit zwei Fingern kleiner oder größer ziehen", color = g.content, style = MaterialTheme.typography.labelLarge)
                 Label("Größe  ·  ${(settings.clockScale * 100).roundToInt()} %", g)
-                GlassSlider(settings.clockScale, { v -> set { it.copy(clockScale = v) } }, 0.5f..2.2f, g)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LayoutChip("  −  ", false, g, Modifier.width(52.dp)) { set { it.copy(clockScale = (it.clockScale - 0.05f).coerceAtLeast(MIN_CLOCK)) } }
+                    GlassSlider(settings.clockScale, { v -> set { it.copy(clockScale = v) } }, MIN_CLOCK..MAX_CLOCK, g, Modifier.weight(1f))
+                    LayoutChip("  +  ", false, g, Modifier.width(52.dp)) { set { it.copy(clockScale = (it.clockScale + 0.05f).coerceAtMost(MAX_CLOCK)) } }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LayoutChip(if (settings.clock24h) "17:05" else "5:05", true, g, Modifier.weight(1f)) { set { it.copy(clock24h = !it.clock24h) } }
                     LayoutChip("Sekunden", settings.clockSeconds, g, Modifier.weight(1f)) { set { it.copy(clockSeconds = !it.clockSeconds) } }
@@ -83,7 +91,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
                             Column(
                                 Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                     .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
-                                    .clickable { set { it.copy(showClock = true, clockFont = f) } }.padding(vertical = 6.dp),
+                                    .tap { set { it.copy(showClock = true, clockFont = f) } }.padding(vertical = 8.dp),
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                             ) {
                                 val col = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
@@ -107,7 +115,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
                 }
                 LayoutChip("↺  Uhr zurücksetzen", false, g, Modifier.fillMaxWidth()) {
                     val d = Settings()
-                    set { it.copy(clockFont = d.clockFont, clockEffect = d.clockEffect, clockColorMode = d.clockColorMode, clockScale = d.clockScale, clockPos = d.clockPos) }
+                    set { it.copy(clockFont = d.clockFont, clockEffect = d.clockEffect, clockColorMode = d.clockColorMode, clockScale = d.clockScale, clockPos = d.clockPos, clockDX = 0f, clockDY = 0f) }
                 }
             }
             else -> {
@@ -144,7 +152,7 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
         Prefs.update { it.copy(realBeat = ok) }
     }
     Column(
-        Modifier.width(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
+        Modifier.panelWidth(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Musik-Licht um die Platte", color = g.content, style = MaterialTheme.typography.labelLarge)

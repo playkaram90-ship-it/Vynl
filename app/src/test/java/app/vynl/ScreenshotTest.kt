@@ -84,7 +84,10 @@ class ScreenshotTest {
         return b
     }
 
+    private var lastPlaying: PlayerState? = null
+
     private fun playingWith(art: Bitmap, title: String, artist: String) {
+        lastPlaying = null
         MediaHub.setStateForTest(
             PlayerState(
                 track = Track(title, artist, "", 240_000, art),
@@ -92,6 +95,7 @@ class ScreenshotTest {
                 packageName = "x", appLabel = "YouTube Music", hasPermission = true, canSeek = true,
             ),
         )
+        lastPlaying = MediaHub.state.value
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
@@ -601,9 +605,14 @@ class ScreenshotTest {
 
 
     private fun manualShot(name: String, open: List<String> = emptyList()) {
+        val keep = lastPlaying ?: MediaHub.state.value
         compose.mainClock.autoAdvance = false
         compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
-        compose.mainClock.advanceTimeBy(2600)
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime())) // the activity's onResume may have reset it
+        compose.mainClock.advanceTimeBy(2300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(300)
         if (open.isNotEmpty()) {
             compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
             compose.mainClock.advanceTimeBy(800)
@@ -690,6 +699,61 @@ class ScreenshotTest {
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
         shootRaw("design_panel_phone")
         Prefs.update { Settings() }
+    }
+
+
+    /** A painted stand-in for a holiday photo: sky, sea, a few palm trunks. */
+    private fun fakePhoto(): Bitmap {
+        val b = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 480f, 0xFF4FA3E0.toInt(), 0xFFFFD9A8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 1200f, 480f, p)
+        p.shader = android.graphics.LinearGradient(0f, 480f, 0f, 800f, 0xFF1F7FA8.toInt(), 0xFFE8D3A6.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 480f, 1200f, 800f, p)
+        p.shader = null; p.color = 0xFFFFF2C4.toInt(); c.drawCircle(900f, 300f, 70f, p)
+        p.color = 0xFF3B2A1A.toInt(); p.strokeWidth = 18f
+        listOf(150f, 260f, 1050f).forEach { x -> c.drawLine(x, 800f, x + 40f, 330f, p) }
+        p.color = 0xFF2E6B3A.toInt()
+        listOf(190f, 300f, 1090f).forEach { x -> c.drawOval(x - 110f, 300f, x + 110f, 360f, p) }
+        return b
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun photoBackground() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.45f, photoDim = 0.2f, selectedDesignId = "preset_auto_floral",
+            showClock = true, clockScale = 0.35f, clockEffect = app.vynl.data.ClockEffect.SHADOW) }
+        manualShot("photo_background", listOf(" Hintergrund"))
+    }
+
+    @Test
+    fun photoPanelPhone() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0f, photoDim = 0.1f, selectedDesignId = "preset_auto_floral") }
+        val keep = lastPlaying ?: MediaHub.state.value
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(200f, 300f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onRoot().performTouchInput { click(Offset(78f, 1644f)) } // the background colour dot
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
+        shootRaw("photo_panel_phone")
+        Prefs.update { Settings() }
+    }
+
+    @Test
+    fun clockPanelPhone() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.STARS, selectedDesignId = "preset_lily_night", showClock = true, clockScale = 0.2f,
+            clockEffect = app.vynl.data.ClockEffect.NEON, clockColorMode = app.vynl.data.LyricsColorMode.CUSTOM, clockColor = 0xFF22E6FF.toInt()) }
+        manualShot("clock_small_phone")
     }
 
     @Test fun discs() {
