@@ -431,7 +431,7 @@ class ScreenshotTest {
             val art = arts[i % arts.size]
             val dom = art?.let { app.vynl.render.ColorUtil.dominant(it) }
             val hsv = FloatArray(3).also { if (dom != null) android.graphics.Color.colorToHSV(dom, it) }
-            app.vynl.ui.ShelfItem(app.vynl.data.SongStat(t, a, 40 - i * 3, (40 - i * 3) * 200_000L), art, if (dom == null || hsv[1] < 0.12f) -1f else hsv[0], hsv[2])
+            app.vynl.ui.ShelfItem(app.vynl.data.SongStat(t, a, listOf(64, 31, 22, 14, 11, 9, 7, 30, 52, 5, 3, 12)[i], 40L * 200_000L), art, if (dom == null || hsv[1] < 0.12f) -1f else hsv[0], hsv[2])
         }
     }
 
@@ -443,7 +443,8 @@ class ScreenshotTest {
         shootRaw("shelf_artist")
         compose.onNodeWithTag("shelfSort_COLOR").performClick(); compose.waitForIdle()
         shootRaw("shelf_color")
-        compose.onNodeWithTag("shelf_Blossom").performClick()
+        compose.onNodeWithTag("shelfSort_TOP").performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("podium_0").performClick()
         compose.mainClock.advanceTimeBy(2500)
         shootRaw("shelf_pulled")
         compose.onNodeWithTag("shelfPlay").assertExists()

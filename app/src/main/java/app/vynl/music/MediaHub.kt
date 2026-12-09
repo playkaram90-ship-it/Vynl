@@ -2,6 +2,7 @@ package app.vynl.music
 
 import android.content.ComponentName
 import android.content.Context
+import app.vynl.data.Award
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -287,7 +288,13 @@ object MediaHub {
             val threshold = if (t.durationMs > 0) minOf(30_000L, t.durationMs / 2) else 30_000L
             if (!statCounted && statPlayedMs >= threshold) {
                 statCounted = true
+                val before = StatsStore.stats.value.songs[StatsStore.songKey(t.title, t.artist)]?.plays ?: 0
                 StatsStore.countPlay(t.title, t.artist)
+                // a new award for this song: tell it like a little ceremony
+                Award.reached(before, before + 1)?.let { aw ->
+                    val icon = when (aw) { Award.GOLD -> "🏆"; Award.PLATIN -> "💿"; else -> "💎" }
+                    android.widget.Toast.makeText(app, "$icon „${t.title}“ ist jetzt eine ${aw.label}! (${before + 1}× gehört)", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
             if (Prefs.settings.value.animateWidgets && n % 2 == 0) {
                 widgetAngle = (widgetAngle + 24f) % 360f

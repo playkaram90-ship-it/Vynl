@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vynl.data.Award
 import app.vynl.data.CoverCache
 import app.vynl.data.SongStat
 import app.vynl.data.StatsStore
@@ -144,12 +146,15 @@ fun ShelfContent(items: List<ShelfItem>, onClose: () -> Unit, startSort: ShelfSo
                 maxWidth > 600.dp -> 5
                 else -> 3
             }
-            val rows = sorted.chunked(perRow)
+            // "Meistgehört": the top three get their own place of honour above the shelves
+            val podium = if (sort == ShelfSort.TOP && sorted.size >= 3) sorted.take(3) else emptyList()
+            val rows = sorted.drop(podium.size).chunked(perRow)
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 120.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(26.dp),
             ) {
+                if (podium.isNotEmpty()) item { Podium(podium, maxWidth) { open = it } }
                 items(rows) { row ->
                     Shelf(row, perRow, sort) { open = it }
                 }
@@ -238,7 +243,130 @@ private fun Shelf(row: List<ShelfItem>, perRow: Int, sort: ShelfSort, onOpen: (S
 @Composable
 private fun Sleeve(item: ShelfItem, modifier: Modifier) {
     val bmp = remember(item.art, item.song.title) { renderSleeve(item.art, item.rec).asImageBitmap() }
-    Image(bmp, null, modifier.shadow(8.dp, RoundedCornerShape(3.dp)).clip(RoundedCornerShape(3.dp)))
+    val award = Award.of(item.song.plays)
+    Box(modifier) {
+        Image(bmp, null, Modifier.fillMaxSize().shadow(if (award != null) 14.dp else 8.dp, RoundedCornerShape(3.dp),
+            spotColor = award?.let { Color(it.colors[1]) } ?: Color.Black).clip(RoundedCornerShape(3.dp)))
+        if (award != null) {
+            AwardFrame(award, Modifier.fillMaxSize())
+            AwardSeal(award, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp))
+        }
+    }
+}
+
+/**
+ * The shiny frame of an awarded sleeve: a metal rim in the award's colours; Platin and Diamant get a light
+ * that glides across the sleeve now and then, Diamant also little twinkling sparks on the rim.
+ */
+@Composable
+private fun AwardFrame(award: Award, modifier: Modifier) {
+    val t = rememberInfiniteTransition(label = "award")
+    val sweep by t.animateFloat(-0.6f, 1.6f, infiniteRepeatable(tween(if (award == Award.GOLD) 4200 else 2800, easing = LinearEasing)), label = "sweep")
+    val tw by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "tw")
+    val cols = award.colors.map { Color(it) }
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val rim = w * 0.035f
+        val metal = Brush.linearGradient(cols, start = Offset(0f, 0f), end = Offset(w, h))
+        drawRoundRect(metal, topLeft = Offset(rim / 2, rim / 2), size = androidx.compose.ui.geometry.Size(w - rim, h - rim),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(rim), style = androidx.compose.ui.graphics.drawscope.Stroke(rim))
+        // a thin inner line, like an engraved edge
+        drawRoundRect(Color.Black.copy(alpha = 0.25f), topLeft = Offset(rim * 1.1f, rim * 1.1f), size = androidx.compose.ui.geometry.Size(w - rim * 2.2f, h - rim * 2.2f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(rim / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f))
+        // gliding light (gold only softly)
+        val x = sweep * (w + h)
+        val strength = if (award == Award.GOLD) 0.18f else 0.32f
+        clipRect {
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = strength), Color.Transparent),
+                start = Offset(x - w * 0.35f, 0f), end = Offset(x, h * 0.6f)))
+        }
+        if (award == Award.DIAMANT) {
+            val spots = listOf(0.12f to 0f, 0.7f to 0f, 1f to 0.35f, 1f to 0.82f, 0.4f to 1f, 0f to 0.6f, 0f to 0.15f)
+            spots.forEachIndexed { i, (fx, fy) ->
+                val a = (0.5f + 0.5f * kotlin.math.sin(tw * 1.7f + i * 1.9f)).let { it * it }
+                star(Offset(fx * w, fy * h), w * 0.06f * (0.6f + 0.4f * a), Color.White.copy(alpha = a))
+            }
+        }
+    }
+}
+
+/** Four-pointed sparkle. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.star(c: Offset, r: Float, color: Color) {
+    val p = androidx.compose.ui.graphics.Path().apply {
+        moveTo(c.x, c.y - r); quadraticTo(c.x, c.y, c.x + r, c.y); quadraticTo(c.x, c.y, c.x, c.y + r)
+        quadraticTo(c.x, c.y, c.x - r, c.y); quadraticTo(c.x, c.y, c.x, c.y - r); close()
+    }
+    drawPath(p, color)
+}
+
+/** Round medal in the corner, like the sticker on a real award record. */
+@Composable
+private fun AwardSeal(award: Award, modifier: Modifier) {
+    val cols = award.colors.map { Color(it) }
+    Box(
+        modifier.size(38.dp).shadow(6.dp, CircleShape).clip(CircleShape)
+            .background(Brush.radialGradient(listOf(cols[0], cols[1], cols[2])))
+            .padding(3.dp).clip(CircleShape).background(Brush.linearGradient(listOf(cols[3], cols[1]))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            when (award) { Award.GOLD -> "GOLD"; Award.PLATIN -> "PLATIN"; Award.DIAMANT -> "◆" },
+            color = if (award == Award.GOLD) Color(0xFF4A3008) else Color(0xFF2A2F3A),
+            fontSize = if (award == Award.DIAMANT) 16.sp else 7.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.3.sp,
+        )
+    }
+}
+
+/**
+ * Place of honour for your three most played songs: #1 in the middle, a bit higher and bigger, #2 and #3
+ * beside it; each under its own spotlight, on a dark velvet stand with a medal plaque.
+ */
+@Composable
+private fun Podium(top: List<ShelfItem>, width: androidx.compose.ui.unit.Dp, onOpen: (ShelfItem) -> Unit) {
+    val medals = listOf(Color(0xFFF2C14E), Color(0xFFD7DCE3), Color(0xFFD08A4E))
+    val big = minOf(width * 0.34f, 240.dp)
+    val small = big * 0.8f
+    val t = rememberInfiniteTransition(label = "podium")
+    val glow by t.animateFloat(0.75f, 1f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "glow")
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Deine Top 3", color = Color(0xFFFFE9CC), fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().height(big + 70.dp)) {
+            // three spotlights from above
+            Canvas(Modifier.fillMaxSize()) {
+                listOf(0.18f to 1, 0.5f to 0, 0.82f to 2).forEach { (fx, rank) ->
+                    val cx = size.width * fx
+                    val c = medals[rank]
+                    val cone = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(cx - size.width * 0.03f, 0f); lineTo(cx + size.width * 0.03f, 0f)
+                        lineTo(cx + size.width * 0.17f, size.height); lineTo(cx - size.width * 0.17f, size.height); close()
+                    }
+                    drawPath(cone, Brush.verticalGradient(listOf(c.copy(alpha = 0.22f * glow), Color.Transparent)))
+                }
+            }
+            Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
+                listOf(1, 0, 2).forEach { rank ->
+                    val item = top[rank]
+                    val sz = if (rank == 0) big else small
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Sleeve(item, Modifier.size(sz).clickable { onOpen(item) }.testTag("podium_$rank"))
+                        // velvet stand with a medal plaque
+                        Box(
+                            Modifier.padding(top = 8.dp).width(sz * 0.9f).height(if (rank == 0) 40.dp else 28.dp)
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF5A1730), Color(0xFF2E0B19)))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("#${rank + 1}", color = Color(0xFF2A1A0C), fontSize = 13.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.clip(RoundedCornerShape(50))
+                                    .background(Brush.verticalGradient(listOf(medals[rank], medals[rank].copy(red = medals[rank].red * 0.8f, green = medals[rank].green * 0.8f))))
+                                    .padding(horizontal = 10.dp, vertical = 2.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The record taken off the shelf: big sleeve, record slides out and turns; play or put on the Warteliste. */
@@ -262,14 +390,26 @@ private fun PulledRecord(item: ShelfItem, onClose: () -> Unit, onPlay: () -> Str
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.width(s * 1.6f).height(s), contentAlignment = Alignment.CenterStart) {
                     // the record slides out to the right of its sleeve
-                    Image(disc, null, Modifier.size(s * 0.96f).offset(x = s * 0.02f + s * 0.58f * slide.value)
-                        .align(Alignment.CenterStart).graphicsLayer { rotationZ = spin })
+                    val award = Award.of(item.song.plays)
+                    Box(Modifier.size(s * 0.96f).offset(x = s * 0.02f + s * 0.58f * slide.value).align(Alignment.CenterStart).graphicsLayer { rotationZ = spin }) {
+                        Image(disc, null, Modifier.fillMaxSize())
+                        // award records are made of metal: the grooves shine in gold / platinum / diamond
+                        if (award != null) Canvas(Modifier.fillMaxSize()) {
+                            val cols = award.colors.map { Color(it).copy(alpha = 0.5f) }
+                            val r = size.minDimension / 2
+                            drawCircle(Brush.sweepGradient(cols + cols.first()), radius = r * 0.66f,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.62f))
+                        }
+                    }
                     Image(sleeve, null, Modifier.size(s).shadow(18.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)))
                 }
                 Text(item.song.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp, start = 24.dp, end = 24.dp))
                 Text(item.song.artist, color = Color(0xFFE8C9A8), fontSize = 15.sp, maxLines = 1)
                 val mins = item.song.ms / 60_000
+                Award.of(item.song.plays)?.let { aw ->
+                    Text("★ ${aw.label}", color = Color(aw.colors[1]), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                }
                 Text("${item.song.plays}× gehört" + (if (mins > 0) " · ${if (mins >= 60) "${mins / 60} Std ${mins % 60} Min" else "$mins Min"}" else ""),
                     color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

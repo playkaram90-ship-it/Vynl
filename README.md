@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.16.0.apk`](apk/Vinyla-v2.16.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vinyla-v2.17.0.apk`](apk/Vinyla-v2.17.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -87,6 +87,7 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Schlaf-Modus (neu in 2.16)** – Uhr → Timer: Platte wird immer langsamer, Licht wärmer und dunkler, Sterne gehen auf, die Musik schläft in den letzten Minuten sanft ein; am Ende Mond und „Gute Nacht“
 - **Neue Lyrics-Stile (neu in 2.16)** – „Story“ (jedes Wort im eigenen Farbkästchen wie ein Insta-Lyrics-Sticker), „Tippen“ (live getippt mit blinkendem Strich), „Karaoke“ (Farbe läuft genau mit dem Gesang durch)
 - **Farben von Bild oder Cover (neu in 2.16)** – mit Galeriebild im Hintergrund: wählen, ob Lyrics, Uhr & Co. die Farben vom Bild oder vom Cover nehmen
+- **Auszeichnungen im Regal (neu in 2.17)** – Gold-Platte ab 10×, Platin ab 25×, Diamant ab 50× gehört: Metallrahmen, Medaille in der Ecke, Glanz und Funkeln; die herausgezogene Platte glänzt in Gold/Platin/Diamant. „Deine Top 3“ auf einem Ehrenplatz mit Spotlights und #1–#3. Neue Auszeichnung beim Hören → kleine Meldung
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen
