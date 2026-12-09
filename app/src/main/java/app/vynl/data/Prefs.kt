@@ -18,7 +18,7 @@ const val MIN_RPM = 5f
 const val MAX_RPM = 90f
 
 enum class BgMode(val label: String) {
-    COVER_LIGHT("Cover hell"), COVER_DARK("Cover dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
+    COVER_LIGHT("Cover hell"), COVER_DARK("Dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
     GRADIENT("Verlauf"), AURORA("Aurora"), SPOTLIGHT("Spotlight"), STARS("Sternenhimmel"),
     WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor"),
     VELVET("Samt"), NEON("Neon"), SUNSET("Sonnenuntergang"), RAIN("Regenfenster"), WINTER("Winterfenster"),
@@ -35,6 +35,9 @@ enum class BgMode(val label: String) {
 enum class ClockFont(val label: String) {
     MODERN("Modern"), THIN("Dünn"), CLASSIC("Klassisch"), ELEGANT("Elegant"), POSTER("Plakat"), HAND("Handschrift"), MARKER("Marker"), DIGITAL("Digital"),
 }
+
+/** Where the clock colour comes from. "Cover dunkel" = deep, dark tones of the cover. */
+enum class ClockColor(val label: String) { AUTO("Cover"), DARK("Dunkel"), WHITE("Schlicht"), CUSTOM("Eigene") }
 
 /** How the clock is drawn. */
 enum class ClockEffect(val label: String) {
@@ -116,13 +119,15 @@ data class Settings(
     /** Share of the screen used by the lyrics next to the record (landscape). */
     val lyricsWidth: Float = 0.44f,
     val lyricsFill: LyricsFill = LyricsFill.CLEAN,
+    /** Lyrics on the left, record on the right (landscape). */
+    val lyricsLeft: Boolean = false,
     /** Built-in designs the user removed from the quick picker. */
     val hiddenDesigns: Set<String> = emptySet(),
     // --- clock ---
     val showClock: Boolean = false,
     val clockFont: ClockFont = ClockFont.THIN,
     val clockEffect: ClockEffect = ClockEffect.SHADOW,
-    val clockColorMode: LyricsColorMode = LyricsColorMode.WHITE,
+    val clockColorMode: ClockColor = ClockColor.WHITE,
     val clockColor: Int = 0xFFFF4FD8.toInt(),
     val clockPos: ClockPos = ClockPos.TOP_LEFT,
     val clockScale: Float = 1f,
@@ -202,6 +207,7 @@ object Prefs {
             lyricsScale = sp.getFloat("lyScale", d.lyricsScale),
             lyricsWidth = sp.getFloat("lyWidth", d.lyricsWidth),
             lyricsFill = enumOr(sp.getString("lyFill", null), d.lyricsFill),
+            lyricsLeft = sp.getBoolean("lyLeft", d.lyricsLeft),
             hiddenDesigns = sp.getStringSet("hidden", null)?.toSet() ?: d.hiddenDesigns,
             showClock = sp.getBoolean("clock", d.showClock),
             clockFont = enumOr(sp.getString("clFont", null), d.clockFont),
@@ -267,6 +273,7 @@ object Prefs {
             .putFloat("lyScale", n.lyricsScale)
             .putFloat("lyWidth", n.lyricsWidth)
             .putString("lyFill", n.lyricsFill.name)
+            .putBoolean("lyLeft", n.lyricsLeft)
             .putStringSet("hidden", n.hiddenDesigns)
             .putBoolean("clock", n.showClock)
             .putString("clFont", n.clockFont.name)

@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.em
 import app.vynl.R
 import app.vynl.data.ClockEffect
 import app.vynl.data.ClockFont
-import app.vynl.data.LyricsColorMode
+import app.vynl.data.ClockColor
 import app.vynl.data.Settings
 import app.vynl.music.SleepTimer
 import kotlinx.coroutines.delay
@@ -76,13 +76,31 @@ object ClockFonts {
 fun clockColors(s: Settings, art: Bitmap?, onBg: Color): Pair<Color, Color> {
     val dark = onBg.red > 0.5f
     return when (s.clockColorMode) {
-        LyricsColorMode.WHITE -> onBg to onBg.copy(alpha = 0.75f)
-        LyricsColorMode.AUTO -> autoLyricsColors(art, dark).let { Color(it.first) to Color(it.second) }
-        LyricsColorMode.CUSTOM -> {
+        ClockColor.WHITE -> onBg to onBg.copy(alpha = 0.75f)
+        ClockColor.AUTO -> autoLyricsColors(art, dark).let { Color(it.first) to Color(it.second) }
+        ClockColor.DARK -> darkCoverColors(art, dark)
+        ClockColor.CUSTOM -> {
             val hsv = FloatArray(3); android.graphics.Color.colorToHSV(s.clockColor, hsv); hsv[0] = (hsv[0] + 40f) % 360f
             Color(s.clockColor) to Color(android.graphics.Color.HSVToColor(hsv))
         }
     }
+}
+
+/**
+ * Deep, dark tones of the cover (e.g. dark wine red, night blue, forest green). On a dark background they
+ * are lifted just enough to stay readable.
+ */
+fun darkCoverColors(art: Bitmap?, darkBg: Boolean): Pair<Color, Color> {
+    val pal = app.vynl.render.ColorUtil.palette(art, 5).sortedByDescending { app.vynl.render.ColorUtil.saturation(it) }
+    fun deep(c: Int): Color {
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
+        hsv[1] = hsv[1].coerceIn(0.45f, 0.85f)
+        hsv[2] = if (darkBg) 0.62f else 0.3f
+        return Color(android.graphics.Color.HSVToColor(hsv))
+    }
+    val a = pal.firstOrNull() ?: 0xFF5A3A6A.toInt()
+    val b = pal.getOrNull(1) ?: a
+    return deep(a) to deep(b)
 }
 
 /**

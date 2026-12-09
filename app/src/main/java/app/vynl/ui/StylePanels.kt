@@ -46,8 +46,8 @@ import app.vynl.render.VinylRenderer
 
 /** Lyrics look: colours (from the cover, classic or own), font and alignment. */
 @Composable
-fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: GlassColors, onInteract: () -> Unit) {
-    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: GlassColors, startTab: Int = 0, onInteract: () -> Unit) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(startTab) { androidx.compose.runtime.mutableIntStateOf(startTab) }
     Column(
         Modifier.panelWidth(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),

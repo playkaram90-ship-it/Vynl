@@ -632,7 +632,7 @@ class ScreenshotTest {
     fun clockNeon() {
         playingWith(pinkArt(), "Blossom", "Lena Rose")
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.NEON, selectedDesignId = "preset_auto_floral", showClock = true,
-            clockEffect = app.vynl.data.ClockEffect.NEON, clockFont = app.vynl.data.ClockFont.HAND, clockColorMode = app.vynl.data.LyricsColorMode.CUSTOM,
+            clockEffect = app.vynl.data.ClockEffect.NEON, clockFont = app.vynl.data.ClockFont.HAND, clockColorMode = app.vynl.data.ClockColor.CUSTOM,
             clockColor = 0xFFFF2BD6.toInt(), visualizer = app.vynl.data.Visualizer.BARS) }
         manualShot("clock_neon")
     }
@@ -652,7 +652,7 @@ class ScreenshotTest {
         val lrc = "[00:05.00]Drops are running down the glass\n[00:09.00]Every light outside is gold\n[00:13.00]Hold me while the city sleeps\n[00:17.00]Stay until the night is old"
         app.vynl.lyrics.LyricsRepo.setForTest("nova|midnight rain", app.vynl.lyrics.LyricsState.Synced(app.vynl.lyrics.LyricsRepo.parseLrc(lrc)))
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.RAIN, selectedDesignId = "preset_auto_smoke", showLyrics = true, showClock = true,
-            clockEffect = app.vynl.data.ClockEffect.GRADIENT, clockFont = app.vynl.data.ClockFont.ELEGANT, clockColorMode = app.vynl.data.LyricsColorMode.AUTO,
+            clockEffect = app.vynl.data.ClockEffect.GRADIENT, clockFont = app.vynl.data.ClockFont.ELEGANT, clockColorMode = app.vynl.data.ClockColor.AUTO,
             clockPos = app.vynl.data.ClockPos.TOP_RIGHT, visualizer = app.vynl.data.Visualizer.WAVE) }
         manualShot("clock_rain")
     }
@@ -756,7 +756,7 @@ class ScreenshotTest {
     fun clockPanelPhone() {
         playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.STARS, selectedDesignId = "preset_lily_night", showClock = true, clockScale = 0.2f,
-            clockEffect = app.vynl.data.ClockEffect.NEON, clockColorMode = app.vynl.data.LyricsColorMode.CUSTOM, clockColor = 0xFF22E6FF.toInt()) }
+            clockEffect = app.vynl.data.ClockEffect.NEON, clockColorMode = app.vynl.data.ClockColor.CUSTOM, clockColor = 0xFF22E6FF.toInt()) }
         manualShot("clock_small_phone")
     }
 
@@ -808,14 +808,40 @@ class ScreenshotTest {
 
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsLeftArrange() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true, showClock = true,
+            clockScale = 0.5f, lyricsLeft = true) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(1000f, 60f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Anordnen").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        Thread.sleep(2000); compose.mainClock.advanceTimeBy(800)
+        shootRaw("arrange_lyrics_left")
+        // quick chip opens the clock style, with a way back
+        compose.onNodeWithText("🕐 Uhr").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("‹  Zurück zum Anordnen").assertExists()
+        Thread.sleep(1500); compose.mainClock.advanceTimeBy(800)
+        shootRaw("arrange_clock_colors")
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun clockAutoPerSong() {
         playingWith(pinkArt(), "Blossom", "Lena Rose")
         Prefs.update { Settings().copy(showClock = true, clockAuto = true, clockFont = app.vynl.data.ClockFont.MODERN, clockEffect = app.vynl.data.ClockEffect.PLAIN,
-            bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral") }
+            bgMode = app.vynl.data.BgMode.COVER_LIGHT, selectedDesignId = "preset_auto_floral") }
         manualShot("clock_auto")
         // the clock got a style picked for this song, with colours from the cover
         val s = lastSettings!!
-        assertTrue(s.clockColorMode == app.vynl.data.LyricsColorMode.AUTO)
+        assertTrue(s.clockColorMode == app.vynl.data.ClockColor.DARK)
     }
 
     @Test fun discs() {

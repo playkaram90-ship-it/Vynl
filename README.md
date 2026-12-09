@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.2.0.apk`](apk/Vynl-v2.2.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.3.0.apk`](apk/Vynl-v2.3.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -58,6 +58,10 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **Uhr in dunklen Cover-Tönen (neu in 2.3)** – Farbe „Dunkel“; wird auch beim automatischen Uhr-Wechsel pro Lied benutzt
+- **Lyrics links oder rechts (neu in 2.3)** – Lyrics und Platte tauschen die Plätze (Anordnen-Modus oder Layout)
+- **Antippen = Farben im Anordnen-Modus (neu in 2.3)** – Uhr, Lyrics, Platte oder Cover antippen öffnet direkt Farbe & Stil; dazu Schnellknöpfe für Licht und Hintergrund und „‹ Zurück zum Anordnen“
+- **Platte vor/hinter dem Cover beim Anordnen (neu in 2.3)** – direkt im Anordnen-Modus (lange drücken) umschalten
 - **Uhr passt sich jedem Lied an (neu in 2.2)** – auf Wunsch wechselt die Uhr bei jedem Lied Schrift, Effekt und Farben passend zum Cover; Größe und Platz bleiben
 - **Titel & Interpret unter dem Cover (neu in 2.2)** – klein und schlicht oder im Farbverlauf aus den Cover-Farben (Layout → Anordnung)
 - **✌ Anordnen mit den Fingern (neu in 2.2)** – „Anordnen“ antippen oder lange auf den Bildschirm drücken: ein Finger verschiebt, zwei Finger zoomen Platte, Cover, Lyrics, Uhr oder die ganze Szene; Cover mit zwei Fingern drehen = schräg

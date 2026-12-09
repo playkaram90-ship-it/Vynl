@@ -43,9 +43,9 @@ private enum class QuickLayout(val label: String, val apply: (Settings) -> Setti
  * a frame for the cover. While this panel is open the whole scene can be dragged with a finger.
  */
 @Composable
-fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, onArrange: () -> Unit = {}, onInteract: () -> Unit) {
+fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, startTab: Int = 0, onArrange: () -> Unit = {}, onInteract: () -> Unit) {
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
-    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(startTab) { androidx.compose.runtime.mutableIntStateOf(startTab) }
     Column(
         Modifier.panelWidth(350.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
             .panelScroll().padding(14.dp),
@@ -71,6 +71,7 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
         }
         SliderRow("Platte raus  ·  ${(settings.discOut * 100).roundToInt()} %", settings.discOut, 0.25f..1f, g) { v -> set { it.copy(discOut = v) } }
         if (lyricsBeside) {
+            Segmented(listOf("Lyrics rechts", "Lyrics links"), if (settings.lyricsLeft) 1 else 0, g) { i -> set { it.copy(lyricsLeft = i == 1) } }
             SliderRow("Platz für Lyrics  ·  ${(settings.lyricsWidth * 100).roundToInt()} %", settings.lyricsWidth, 0.3f..0.62f, g) { v -> set { it.copy(lyricsWidth = v) } }
         }
 

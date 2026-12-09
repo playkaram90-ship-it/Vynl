@@ -319,6 +319,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 
     var controls by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf(Panel.NONE) }
+    // panels opened by tapping something while arranging: open on the colour tab, with a way back
+    var fromArrange by remember { mutableStateOf(false) }
+    var startTab by remember { mutableIntStateOf(0) }
+    fun openFromArrange(p: Panel, tab: Int) { startTab = tab; fromArrange = true; panel = p }
+    LaunchedEffect(panel) { if (panel == Panel.ARRANGE || panel == Panel.NONE) { fromArrange = false; startTab = 0 } }
     var poke by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
     var playOpen by remember { mutableStateOf(false) }
@@ -362,7 +367,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val sceneW = sceneW0 * sceneZoom
         val sceneH = sceneH0 * sceneZoom
         val clockShift = if (clockTop && !(lyricsOn && landscape && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT)) clockSpace else 0f
-        val ox = areaW * 0.04f + drift.x + sceneX * w - sceneW0 * (sceneZoom - 1f) / 2f
+        val lyricsLeftNow = lyricsOn && landscape && !only && settings.lyricsLeft
+        val ox = areaW * 0.04f + drift.x + sceneX * w - sceneW0 * (sceneZoom - 1f) / 2f + (if (lyricsLeftNow) w - areaW else 0f)
         val oy = (areaH - titleSpace - (if (clockShift > 0f || clockBottom) clockSpace else 0f)) * 0.05f + clockShift + drift.y + sceneY * h - sceneH0 * (sceneZoom - 1f) / 2f
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f, discScale, coverScale, discOut)
         val discPx = (((if (only) miniR else base.r) * 2 / 48f).roundToInt() * 48).coerceAtLeast(48)
@@ -391,7 +397,16 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                         }
                     },
                     onTap = {
-                        if (panelState.value == Panel.ARRANGE) return@detectTapGestures
+                        if (panelState.value == Panel.ARRANGE) {
+                            val hit = hitState.value
+                            val onDisc = kotlin.math.hypot(it.x - hit.cx, it.y - hit.cy) <= hit.r
+                            val onCover = it.x in hit.left..hit.right && it.y in hit.top..hit.bottom
+                            when {
+                                onCover && (!onDisc || !hit.discOnTop) -> openFromArrange(Panel.LAYOUT, 1) // frame & colour
+                                onDisc -> openFromArrange(Panel.EDIT, 0) // record colours
+                            }
+                            return@detectTapGestures
+                        }
                         val t = android.os.SystemClock.uptimeMillis()
                         if (t - lastTap < 320) { lastTap = Long.MIN_VALUE / 2; controls = !controls; MediaHub.playPause() }
                         else { lastTap = t; controls = !controls }
@@ -554,8 +569,10 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 // dashed frames: each part can be pinched on its own
                 val dash = androidx.compose.ui.graphics.drawscope.Stroke(2.5f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(18f, 12f)))
                 drawCircle(onBg.copy(alpha = 0.55f), r + 10f, Offset(cx, cy), style = dash)
-                drawRoundRect(onBg.copy(alpha = 0.55f), Offset(l.sleeve.left + ox - 10f, l.sleeve.top + oy - 10f),
-                    androidx.compose.ui.geometry.Size(l.sleeve.width() + 20f, l.sleeve.height() + 20f), androidx.compose.ui.geometry.CornerRadius(18f), style = dash)
+                rotate(coverTilt, Offset(l.sleeve.centerX() + ox, l.sleeve.centerY() + oy)) {
+                    drawRoundRect(onBg.copy(alpha = 0.55f), Offset(l.sleeve.left + ox - 10f, l.sleeve.top + oy - 10f),
+                        androidx.compose.ui.geometry.Size(l.sleeve.width() + 20f, l.sleeve.height() + 20f), androidx.compose.ui.geometry.CornerRadius(18f), style = dash)
+                }
             }
             if (settings.showTonearm) {
                 if (l.vertical) rotate(90f, Offset(cx, cy)) { drawTonearm(cx, cy, r, arm, settings.tonearmStyle) } else drawTonearm(cx, cy, r, arm, settings.tonearmStyle)
@@ -596,7 +613,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val m = if (only) {
                 Modifier.fillMaxSize().padding(horizontal = with(density) { (w * 0.08f).toDp() }, vertical = 24.dp)
             } else if (landscape) {
-                Modifier.align(Alignment.CenterEnd).width(with(density) { (w - areaW).toDp() }).padding(end = 32.dp, start = 8.dp)
+                Modifier.align(if (lyricsLeftNow) Alignment.CenterStart else Alignment.CenterEnd).width(with(density) { (w - areaW).toDp() })
+                    .padding(end = if (lyricsLeftNow) 8.dp else 32.dp, start = if (lyricsLeftNow) 32.dp else 8.dp)
                     .fillMaxSize().padding(top = with(density) { (if (settings.showClock && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) clockSpace else 0f).toDp() })
             } else {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
@@ -616,18 +634,25 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                         .pointerInput(lyricsBeside) {
                             // two fingers: lyrics bigger / smaller; one finger sideways (next to the record): more or less room
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
+                                val d0 = awaitFirstDown(requireUnconsumed = false)
+                                var moved = false
+                                var multi = false
                                 while (true) {
                                     val ev = awaitPointerEvent()
                                     val pressed = ev.changes.count { it.pressed }
-                                    if (pressed == 0) break
+                                    if (pressed > 1) multi = true
+                                    ev.changes.firstOrNull { it.id == d0.id }?.let { if ((it.position - d0.position).getDistance() > viewConfiguration.touchSlop) moved = true }
+                                    if (pressed == 0) {
+                                        if (!moved && !multi) openFromArrange(Panel.LYRICS, 1) // tap: lyrics colours
+                                        break
+                                    }
                                     val zoom = ev.calculateZoom(); val pan = ev.calculatePan()
                                     if (zoom != 1f || pan != Offset.Zero) {
                                         poke++
                                         Prefs.update {
                                             var n = it
                                             if (pressed > 1 && zoom != 1f) n = n.copy(lyricsScale = (n.lyricsScale * zoom).coerceIn(0.5f, 2.4f))
-                                            if (pressed == 1 && lyricsBeside && pan.x != 0f) n = n.copy(lyricsWidth = (n.lyricsWidth - pan.x / w).coerceIn(0.25f, 0.7f))
+                                            if (pressed == 1 && lyricsBeside && pan.x != 0f) n = n.copy(lyricsWidth = (n.lyricsWidth + (if (n.lyricsLeft) pan.x else -pan.x) / w).coerceIn(0.25f, 0.7f))
                                             n
                                         }
                                     }
@@ -636,7 +661,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             }
                         },
                 ) {
-                    Text("Lyrics  ·  ✌ zoomen" + (if (lyricsBeside) "  ·  ↔ Platz" else ""), color = onBg.copy(alpha = 0.7f),
+                    Text("Lyrics  ·  ✌ zoomen" + (if (lyricsBeside) "  ·  ↔ Platz" else "") + "  ·  antippen = Farben", color = onBg.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(10.dp))
                 }
             }
@@ -686,6 +711,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     .offset { IntOffset((drift.x + settings.clockDX * w).roundToInt(), (drift.y + settings.clockDY * h).roundToInt() + (clockDrop * 72.dp.toPx()).roundToInt()) }
                     .then(if ((panel == Panel.CLOCK || panel == Panel.ARRANGE) && interactive) Modifier
                         .border(1.5.dp, onBg.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .pointerInput(Unit) { detectTapGestures { if (panelState.value == Panel.ARRANGE) openFromArrange(Panel.CLOCK, 1) } }
                         .pointerInput(Unit) {
                             // move with one finger, pinch to resize
                             detectTransformGestures { _, pan, zoom, _ ->
@@ -751,17 +777,21 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.SPEED -> SpeedPanel(settings.rpm, g) { poke++ }
                                     Panel.DESIGN -> DesignPanel(art, track, settings.selectedDesignId, settings.hiddenDesigns, g, onEdit = { poke++; panel = Panel.EDIT }) { poke++ }
                                     Panel.EDIT -> EditPanel(design, art, g) { poke++ }
-                                    Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g) { poke++ }
-                                    Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape, onArrange = { poke++; panel = Panel.ARRANGE }) { poke++ }
-                                    Panel.ARRANGE -> ArrangeHelp(g, onReset = {
+                                    Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g, startTab) { poke++ }
+                                    Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape, startTab, onArrange = { poke++; panel = Panel.ARRANGE }) { poke++ }
+                                    Panel.ARRANGE -> ArrangeHelp(g, settings.discOnTop, if (lyricsOn && landscape && !only) settings.lyricsLeft else null,
+                                        onSides = { left -> poke++; Prefs.update { it.copy(lyricsLeft = left) } },
+                                        onColors = { p, t -> poke++; openFromArrange(p, t) },
+                                        onOrder = { top -> poke++; Prefs.update { it.copy(discOnTop = top) } }, onReset = {
                                         poke++; Prefs.update { it.withDefaultLayout().copy(clockDX = 0f, clockDY = 0f, clockScale = 1f) }
                                     }) { panel = Panel.NONE }
                                     Panel.BACKGROUND -> BackgroundPanel(settings.bgMode, art, g) { poke++ }
-                                    Panel.CLOCK -> ClockPanel(settings, art, g) { poke++ }
+                                    Panel.CLOCK -> ClockPanel(settings, art, g, startTab) { poke++ }
                                     Panel.EFFECTS -> EffectsPanel(settings, g) { poke++ }
                                     Panel.NONE -> {}
                                 }
                             }
+                            if (fromArrange && panel != Panel.ARRANGE) LayoutChip("‹  Zurück zum Anordnen", true, g, Modifier.blockParentGestures().widthIn(max = 260.dp)) { poke++; panel = Panel.ARRANGE }
                             if (panel != Panel.ARRANGE) Row(
                                 pill.blockParentGestures().widthIn(max = with(density) { (w - (if (narrow) 32.dp else 200.dp).toPx()).coerceAtLeast(200f).toDp() })
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1165,7 +1195,10 @@ private fun DrawScope.drawMusicLight(style: app.vynl.data.Visualizer, bands: Flo
 
 /** Shown while arranging: how it works, reset and done. */
 @Composable
-private fun ArrangeHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> Unit) {
+private fun ArrangeHelp(
+    g: GlassColors, discOnTop: Boolean, lyricsLeft: Boolean?, onSides: (Boolean) -> Unit, onColors: (Panel, Int) -> Unit,
+    onOrder: (Boolean) -> Unit, onReset: () -> Unit, onDone: () -> Unit,
+) {
     Column(
         Modifier.panelWidth(460.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1174,6 +1207,15 @@ private fun ArrangeHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> Unit)
             style = MaterialTheme.typography.labelLarge)
         Text("Platte, Cover, Lyrics und Uhr gehen einzeln – neben der Platte zoomt alles zusammen.",
             style = MaterialTheme.typography.bodySmall, color = g.subtle)
+        Text("Farben & Stil – oder einfach Platte, Cover, Uhr oder Lyrics antippen:", style = MaterialTheme.typography.bodySmall, color = g.subtle)
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                "🎨 Platte" to (Panel.EDIT to 0), "🖼 Cover-Rahmen" to (Panel.LAYOUT to 1), "🕐 Uhr" to (Panel.CLOCK to 1),
+                "📝 Lyrics" to (Panel.LYRICS to 1), "✨ Licht" to (Panel.EFFECTS to 0), "🌄 Hintergrund" to (Panel.BACKGROUND to 0),
+            ).forEach { (label, target) -> LayoutChip(label, false, g, Modifier) { onColors(target.first, target.second) } }
+        }
+        Segmented(listOf("Platte hinter dem Cover", "Platte vor dem Cover"), if (discOnTop) 1 else 0, g) { i -> onOrder(i == 1) }
+        if (lyricsLeft != null) Segmented(listOf("Lyrics rechts", "Lyrics links"), if (lyricsLeft) 1 else 0, g) { i -> onSides(i == 1) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LayoutChip("↺  Zurücksetzen", false, g, Modifier.weight(1f), onReset)
             LayoutChip("✓  Fertig", true, g, Modifier.weight(1f), onDone)
@@ -1198,5 +1240,5 @@ private val clockLooks = listOf(
 private fun clockStyleFor(seed: Long) {
     val r = kotlin.random.Random(seed xor 0x5EEDL)
     val (font, fx) = clockLooks[r.nextInt(clockLooks.size)]
-    Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = app.vynl.data.LyricsColorMode.AUTO) }
+    Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = app.vynl.data.ClockColor.DARK) }
 }

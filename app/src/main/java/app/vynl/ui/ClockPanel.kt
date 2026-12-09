@@ -50,9 +50,9 @@ const val MAX_CLOCK = 2.2f
 
 /** Clock on/off and where, its style (font, effect, colour) and the sleep timer. */
 @Composable
-fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
+fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int = 0, onInteract: () -> Unit) {
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(startTab) { androidx.compose.runtime.mutableIntStateOf(startTab) }
     val context = LocalContext.current
     Column(
         Modifier.panelWidth(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
@@ -85,7 +85,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
             1 -> {
                 Label("Bei jedem neuen Lied", g)
                 Segmented(listOf("Mein Stil bleibt", "Passt sich an"), if (settings.clockAuto) 1 else 0, g) { i -> set { it.copy(clockAuto = i == 1, showClock = true) } }
-                if (settings.clockAuto) Text("Schrift, Effekt und Farben wechseln mit jedem Lied passend zum Cover. Größe und Platz bleiben.",
+                if (settings.clockAuto) Text("Schrift, Effekt und dunkle Farbtöne vom Cover wechseln mit jedem Lied. Größe und Platz bleiben.",
                     color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 Label("Schrift", g)
                 ClockFont.entries.chunked(4).forEach { row ->
@@ -112,8 +112,8 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
                     }
                 }
                 Label("Farbe", g)
-                Segmented(LyricsColorMode.entries.map { it.label }, settings.clockColorMode.ordinal, g) { i -> set { it.copy(clockColorMode = LyricsColorMode.entries[i]) } }
-                if (settings.clockColorMode == LyricsColorMode.CUSTOM) {
+                Segmented(app.vynl.data.ClockColor.entries.map { it.label }, settings.clockColorMode.ordinal, g) { i -> set { it.copy(clockColorMode = app.vynl.data.ClockColor.entries[i]) } }
+                if (settings.clockColorMode == app.vynl.data.ClockColor.CUSTOM) {
                     val suggestions = (NeonColors + ColorUtil.palette(art, 4)).distinct()
                     ColorPickerPro(settings.clockColor, { c -> set { it.copy(clockColor = c) } }, suggestions, g)
                 }
