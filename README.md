@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.3.0.apk`](apk/Vynl-v1.3.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.4.0.apk`](apk/Vynl-v1.4.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/deko_tablet.png" width="560">
@@ -19,6 +19,10 @@ in der App und als Widget auf dem Startbildschirm.
 </p>
 <p>
 <img src="docs/lyrics_arabic.png" width="560">
+<img src="docs/lyrics_panel.png" width="560">
+</p>
+<p>
+<img src="docs/tonearm_styles.png" width="760">
 </p>
 
 **Die Idee:** Spotify, YouTube Music & Co. laufen im Hintergrund – Vynl macht aus Tablet oder Handy ein
@@ -39,6 +43,12 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
   **von rechts nach links**. Bessere Suche: YouTube-Titel wie „(Official Video)“, „VEVO“, „- Topic“, „feat.“ oder
   „فيديو كليب“ werden entfernt, mehrere Suchwege werden probiert. Falsch oder nicht gefunden? → **Lyrics selbst suchen**
   (Lupe oben rechts). Quelle: [LRCLIB](https://lrclib.net), wird auf dem Gerät zwischengespeichert.
+- **Lyrics-Stil** (im Deko-Modus auf „Lyrics“): Farben **vom Cover** (Vynl sucht automatisch die zwei Farben, die am
+  besten leuchten, die gesungene Zeile bekommt einen Farbverlauf und Glow), schlicht oder **eigene Farbe**.
+  **6 Schriften** mit passender arabischer Schrift: Klassisch, Modern, Plakat (Anton / Lalezar), Elegant (DM Serif / Amiri),
+  Handschrift (Pacifico / Aref Ruqaa), Marker (Permanent Marker / Rakkas). Arabische Songs stehen automatisch mittig.
+- **4 Tonarme zur Auswahl** – Weiß, Metall (Chrom), Holz (mit Messing) und Schwarz-Gold; im Deko-Modus unter dem
+  Design-Knopf oder in den Einstellungen.
 - **Farben live ändern** – im Deko-Modus auf „Farben“: Vinyl, Label und Muster mit großem Farbfeld, Regenbogen-Leiste,
   Hex-Code und Farben direkt aus dem Cover. Die Platte ändert sich sofort beim Ziehen (mit weichem Überblenden),
   „Als eigenes Design speichern“ legt sie unter Designs ab.
@@ -78,3 +88,5 @@ Screenshot-Tests (Robolectric): `./gradlew testDebugUnitTest` → Bilder in `app
 
 Technik: Kotlin, Jetpack Compose (Material 3), `NotificationListenerService` + `MediaSessionManager` für die
 Song-Erkennung, eigener Canvas-Renderer für die Platten, RemoteViews-Widgets.
+
+Schriften: Google Fonts (SIL Open Font License 1.1 bzw. Apache 2.0), Lizenztexte in `app/src/main/assets/licenses/`.

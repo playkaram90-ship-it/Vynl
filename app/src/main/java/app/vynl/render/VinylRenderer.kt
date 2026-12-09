@@ -16,6 +16,7 @@ import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
 import app.vynl.data.LabelMode
+import app.vynl.data.TonearmStyle
 import app.vynl.data.VinylDesign
 import app.vynl.data.VinylStyle
 import kotlin.math.PI
@@ -319,7 +320,8 @@ object VinylRenderer {
     }
 
     /** Sleeve + spinning record as one bitmap (widgets, share card). */
-    fun renderScene(w: Int, h: Int, disc: Bitmap, art: Bitmap?, angle: Float, bgColor: Int?, arm: Float = 22f, corner: Float = 0f): Bitmap {
+    fun renderScene(w: Int, h: Int, disc: Bitmap, art: Bitmap?, angle: Float, bgColor: Int?, arm: Float = 22f, corner: Float = 0f,
+                    armStyle: TonearmStyle = TonearmStyle.WHITE): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -344,7 +346,7 @@ object VinylRenderer {
         p.shader = null
         drawSleeve(c, l.sleeve, art, p)
         if (l.vertical) { c.save(); c.rotate(90f, l.cx, l.cy) }
-        drawTonearm(c, l.cx, l.cy, l.r, arm)
+        drawTonearm(c, l.cx, l.cy, l.r, arm, armStyle)
         if (l.vertical) c.restore()
         return out
     }
@@ -373,28 +375,80 @@ object VinylRenderer {
         p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
     }
 
+    /** Colours / materials of one tonearm look. */
+    private class ArmLook(
+        val tube: Int, val tubeHi: Int, val edge: Int,
+        val weight: Int, val weightHi: Int,
+        val bearing: Int, val bearingRing: Int,
+        val head: Int, val headHi: Int,
+        val cap: Int, val capHi: Int,
+        val grain: Int = 0, val roundWeight: Boolean = false,
+    )
+
+    private fun look(style: TonearmStyle) = when (style) {
+        TonearmStyle.WHITE -> ArmLook(
+            tube = 0xFFFAFAFA.toInt(), tubeHi = 0xFFFFFFFF.toInt(), edge = 0x26000000,
+            weight = 0xFFFAFAFA.toInt(), weightHi = 0xFFFFFFFF.toInt(),
+            bearing = 0xB3FFFFFF.toInt(), bearingRing = 0x33000000,
+            head = 0xFFFAFAFA.toInt(), headHi = 0xFFFFFFFF.toInt(), cap = 0xFFFAFAFA.toInt(), capHi = 0xFFFFFFFF.toInt(),
+        )
+        TonearmStyle.CHROME -> ArmLook(
+            tube = 0xFFA9AEB5.toInt(), tubeHi = 0xFFF4F6F8.toInt(), edge = 0x66000000,
+            weight = 0xFF8D939B.toInt(), weightHi = 0xFFEDEFF2.toInt(),
+            bearing = 0xFF6E747C.toInt(), bearingRing = 0xFFC9CDD2.toInt(),
+            head = 0xFF2B2D31.toInt(), headHi = 0xFF6B6F76.toInt(), cap = 0xFF9EA3AA.toInt(), capHi = 0xFFFFFFFF.toInt(),
+            roundWeight = true,
+        )
+        TonearmStyle.WOOD -> ArmLook(
+            tube = 0xFF8A5528.toInt(), tubeHi = 0xFFC48A52.toInt(), edge = 0x99341A06.toInt(),
+            weight = 0xFFB8862F.toInt(), weightHi = 0xFFF3D27A.toInt(),
+            bearing = 0xFF5B3518.toInt(), bearingRing = 0xFFB8862F.toInt(),
+            head = 0xFF1E1A17.toInt(), headHi = 0xFF5A4A3E.toInt(), cap = 0xFFB8862F.toInt(), capHi = 0xFFF7DE91.toInt(),
+            grain = 0x55341A06, roundWeight = true,
+        )
+        TonearmStyle.BLACK_GOLD -> ArmLook(
+            tube = 0xFF17171A.toInt(), tubeHi = 0xFF5C5C63.toInt(), edge = 0x55000000,
+            weight = 0xFFB98F2E.toInt(), weightHi = 0xFFF5D77E.toInt(),
+            bearing = 0xFF111113.toInt(), bearingRing = 0xFFC9A13B.toInt(),
+            head = 0xFFC9A13B.toInt(), headHi = 0xFFF7E19A.toInt(), cap = 0xFFC9A13B.toInt(), capHi = 0xFFFFF1B8.toInt(),
+        )
+    }
+
+    /** Shiny round part: light spot at the top left. */
+    private fun metalCircle(c: Canvas, p: Paint, x: Float, y: Float, rad: Float, base: Int, hi: Int) {
+        p.style = Paint.Style.FILL
+        p.color = 0xFF000000.toInt() // shader colours are multiplied with the paint alpha
+        p.shader = RadialGradient(x - rad * 0.35f, y - rad * 0.4f, rad * 1.4f, intArrayOf(hi, base, base), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(x, y, rad, p)
+        p.shader = null
+    }
+
     /**
-     * Minimal white tonearm (pivot at the top right of the record): thin ring as bearing,
-     * slim straight arm, small headshell with finger lift. theta ~ -3 (rest) .. 30 (near the label).
+     * Tonearm (pivot at the top right of the record) in one of several looks: white, chrome, wood, black & gold.
+     * theta ~ -3 (rest) .. 30 (near the label).
      */
-    fun drawTonearm(c: Canvas, cx: Float, cy: Float, r: Float, theta: Float) {
+    fun drawTonearm(c: Canvas, cx: Float, cy: Float, r: Float, theta: Float, style: TonearmStyle = TonearmStyle.WHITE) {
+        val k = look(style)
         val px = cx + r * 1.08f
         val py = cy - r * 0.9f
         val len = r * 1.55f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val white = 0xFFFAFAFA.toInt()
-        val edge = 0x26000000
 
-        // bearing: soft shadow, frosted disc, thin rings
-        p.color = 0x1F000000
+        // bearing / base plate
+        p.color = 0x24000000
         c.drawCircle(px + r * 0.02f, py + r * 0.035f, r * 0.2f, p)
-        p.color = 0xB3FFFFFF.toInt()
-        c.drawCircle(px, py, r * 0.2f, p)
+        if (style == TonearmStyle.WHITE) {
+            p.color = k.bearing
+            c.drawCircle(px, py, r * 0.2f, p)
+        } else {
+            metalCircle(c, p, px, py, r * 0.2f, k.bearing, mix(k.bearing, 0xFFFFFFFF.toInt(), 0.3f))
+        }
         p.style = Paint.Style.STROKE
         p.strokeWidth = r * 0.008f
-        p.color = edge
+        p.color = k.edge
         c.drawCircle(px, py, r * 0.2f, p)
-        p.color = 0x33000000
+        p.color = k.bearingRing
+        p.strokeWidth = r * (if (style == TonearmStyle.WHITE) 0.008f else 0.012f)
         c.drawCircle(px, py, r * 0.13f, p)
         p.style = Paint.Style.FILL
 
@@ -404,58 +458,107 @@ object VinylRenderer {
         val ey = py + len * 0.84f
         val tx = px - len * 0.075f
         val ty = py + len
-        // shadow of the arm
-        p.strokeCap = Paint.Cap.ROUND
-        p.style = Paint.Style.STROKE
-        p.color = 0x24000000
-        p.strokeWidth = r * 0.032f
         val sx = r * 0.035f
         val sy = r * 0.05f
+        // shadow
+        p.strokeCap = Paint.Cap.ROUND
+        p.style = Paint.Style.STROKE
+        p.color = 0x28000000
+        p.strokeWidth = r * 0.034f
         c.drawLine(px + sx, py - r * 0.08f + sy, ex + sx, ey + sy, p)
         c.drawLine(ex + sx, ey + sy, tx + sx, ty + sy, p)
         // counterweight
         p.style = Paint.Style.FILL
-        p.color = white
-        val cw = RectF(px - r * 0.055f, py - r * 0.3f, px + r * 0.055f, py - r * 0.12f)
-        c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
-        c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
-        // arm tube: outline first, then white
-        p.color = edge
-        p.strokeWidth = r * 0.03f
+        if (k.roundWeight) {
+            val cwr = RectF(px - r * 0.075f, py - r * 0.34f, px + r * 0.075f, py - r * 0.14f)
+            p.color = 0xFF000000.toInt()
+            p.shader = LinearGradient(cwr.left, 0f, cwr.right, 0f, intArrayOf(k.weight, k.weightHi, k.weight, darken(k.weight)),
+                floatArrayOf(0f, 0.3f, 0.65f, 1f), Shader.TileMode.CLAMP)
+            c.drawRoundRect(cwr, r * 0.02f, r * 0.02f, p)
+            p.shader = null
+            p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.005f; p.color = k.edge
+            for (i in 1..3) { val y = cwr.top + cwr.height() * i / 4f; c.drawLine(cwr.left, y, cwr.right, y, p) }
+            c.drawRoundRect(cwr, r * 0.02f, r * 0.02f, p)
+        } else {
+            val cw = RectF(px - r * 0.055f, py - r * 0.3f, px + r * 0.055f, py - r * 0.12f)
+            p.color = 0xFF000000.toInt()
+            p.shader = LinearGradient(cw.left, 0f, cw.right, 0f, intArrayOf(k.weight, k.weightHi, k.weight), null, Shader.TileMode.CLAMP)
+            c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
+            p.shader = null
+            p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = k.edge
+            c.drawRoundRect(cw, r * 0.03f, r * 0.03f, p)
+        }
+        // arm tube: outline, body, grain, highlight
+        p.style = Paint.Style.STROKE
+        val w = if (style == TonearmStyle.WOOD) 0.03f else 0.022f
+        p.color = k.edge
+        p.strokeWidth = r * (w + 0.008f)
         c.drawLine(px, py - r * 0.1f, ex, ey, p)
         c.drawLine(ex, ey, tx, ty, p)
-        p.color = white
-        p.strokeWidth = r * 0.022f
+        p.color = k.tube
+        p.strokeWidth = r * w
         c.drawLine(px, py - r * 0.1f, ex, ey, p)
         c.drawLine(ex, ey, tx, ty, p)
+        if (k.grain != 0) {
+            p.color = k.grain
+            p.strokeWidth = r * 0.0035f
+            for (o in floatArrayOf(-0.008f, 0.004f, 0.009f)) {
+                c.drawLine(px + r * o, py - r * 0.06f, ex + r * o, ey - r * 0.02f, p)
+            }
+        }
+        p.color = k.tubeHi
+        p.strokeWidth = r * w * 0.3f
+        val hiOff = -r * w * 0.22f
+        c.drawLine(px + hiOff, py - r * 0.08f, ex + hiOff, ey - r * 0.01f, p)
+        // collar where the tube bends
+        p.style = Paint.Style.FILL
+        if (style != TonearmStyle.WHITE) metalCircle(c, p, ex, ey, r * w * 0.75f, k.cap, k.capHi)
         // headshell
         c.save()
         c.rotate(22f, tx, ty)
         val hs = RectF(tx - r * 0.06f, ty - r * 0.03f, tx + r * 0.06f, ty + r * 0.15f)
-        p.style = Paint.Style.FILL
-        p.color = 0x22000000
+        p.color = 0x26000000
         c.drawRoundRect(RectF(hs.left + sx * 0.6f, hs.top + sy * 0.6f, hs.right + sx * 0.6f, hs.bottom + sy * 0.6f), r * 0.025f, r * 0.025f, p)
-        p.color = white
+        p.color = 0xFF000000.toInt()
+        p.shader = LinearGradient(hs.left, 0f, hs.right, 0f, intArrayOf(k.head, k.headHi, k.head), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
         c.drawRoundRect(hs, r * 0.025f, r * 0.025f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
+        p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = k.edge
         c.drawRoundRect(hs, r * 0.025f, r * 0.025f, p)
         // finger lift
         p.strokeWidth = r * 0.014f
-        p.color = white
+        p.color = if (style == TonearmStyle.WOOD || style == TonearmStyle.BLACK_GOLD) k.cap else k.tube
         c.drawLine(hs.right - r * 0.01f, hs.top + r * 0.05f, hs.right + r * 0.07f, hs.top + r * 0.02f, p)
         // stylus
         p.style = Paint.Style.FILL
-        p.color = 0xFF3A3A3A.toInt()
+        p.color = if (style == TonearmStyle.WHITE) 0xFF3A3A3A.toInt() else 0xFFE8E8E8.toInt()
         c.drawRoundRect(RectF(tx - r * 0.02f, hs.bottom - r * 0.035f, tx + r * 0.02f, hs.bottom + r * 0.005f), r * 0.008f, r * 0.008f, p)
         c.restore()
         c.restore()
         // pivot cap
-        p.style = Paint.Style.FILL
-        p.color = white
-        c.drawCircle(px, py, r * 0.07f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = edge
-        c.drawCircle(px, py, r * 0.07f, p)
+        if (style == TonearmStyle.WHITE) {
+            p.style = Paint.Style.FILL
+            p.color = k.cap
+            c.drawCircle(px, py, r * 0.07f, p)
+        } else {
+            metalCircle(c, p, px, py, r * 0.075f, k.cap, k.capHi)
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = k.edge
+        c.drawCircle(px, py, r * if (style == TonearmStyle.WHITE) 0.07f else 0.075f, p)
+    }
+
+    private fun mix(a: Int, b: Int, t: Float): Int = Color.argb(
+        255,
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt(),
+    )
+
+    private fun darken(c: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(c, hsv)
+        hsv[2] *= 0.6f
+        return Color.HSVToColor(Color.alpha(c), hsv)
     }
 
     fun drawCenterCrop(c: Canvas, src: Bitmap, dst: RectF, p: Paint) {

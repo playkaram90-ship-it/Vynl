@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -181,7 +182,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS }
 
 /**
  * The "deco" view: album sleeve with the record sliding out and spinning, colours taken from the cover.
@@ -234,6 +235,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val onBg = if (bg.luminance() > 0.5f && blur == null) Color(0xFF1A1A1A) else Color.White
 
     val angle by rememberSpin(st.isPlaying, settings.rpm)
+    val lyricsLook = rememberLyricsLook(settings, art, onBg)
 
     // --- tonearm: follows playback, unless the user is holding it ---
     var armDrag by remember { mutableStateOf<Float?>(null) }
@@ -260,7 +262,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var poke by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
-    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT -> 20000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS -> 20000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val w = constraints.maxWidth.toFloat()
@@ -360,7 +362,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 VinylRenderer.drawSleeve(c.nativeCanvas, rect, art, nativePaint)
             }
             if (settings.showTonearm) {
-                if (l.vertical) rotate(90f, Offset(cx, cy)) { drawTonearm(cx, cy, r, arm) } else drawTonearm(cx, cy, r, arm)
+                if (l.vertical) rotate(90f, Offset(cx, cy)) { drawTonearm(cx, cy, r, arm, settings.tonearmStyle) } else drawTonearm(cx, cy, r, arm, settings.tonearmStyle)
             }
         }
 
@@ -373,7 +375,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
             }
             LyricsView(
-                lyrics, position, onBg, centered = !landscape, modifier = m,
+                lyrics, position, lyricsLook, centered = !landscape, modifier = m,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
             )
@@ -429,6 +431,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 Panel.SPEED -> SpeedPanel(settings.rpm, g) { poke++ }
                                 Panel.DESIGN -> DesignPanel(art, track, settings.selectedDesignId, g, onEdit = { poke++; panel = Panel.EDIT }) { poke++ }
                                 Panel.EDIT -> EditPanel(design, art, g) { poke++ }
+                                Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g) { poke++ }
                                 Panel.NONE -> {}
                             }
                             Row(
@@ -449,6 +452,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 Spacer(Modifier.size(2.dp))
                                 Chip(Icons.Rounded.Palette, "Farben", panel == Panel.EDIT, g) {
                                     poke++; panel = if (panel == Panel.EDIT) Panel.NONE else Panel.EDIT
+                                }
+                                if (settings.showLyrics) Chip(Icons.Rounded.TextFields, "Lyrics", panel == Panel.LYRICS, g) {
+                                    poke++; panel = if (panel == Panel.LYRICS) Panel.NONE else Panel.LYRICS
                                 }
                                 Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
                                     poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
@@ -539,6 +545,8 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, g: Glas
                 }
             }
         }
+        Text("Tonarm", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
+        TonearmPicker(Prefs.settings.collectAsStateWithLifecycle().value.tonearmStyle, g, onInteract)
     }
 }
 

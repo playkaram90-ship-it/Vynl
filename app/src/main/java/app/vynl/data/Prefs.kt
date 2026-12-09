@@ -21,6 +21,18 @@ enum class BgMode(val label: String) {
     COVER_LIGHT("Cover hell"), COVER_DARK("Cover dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
 }
 
+enum class TonearmStyle(val label: String) { WHITE("Weiß"), CHROME("Metall"), WOOD("Holz"), BLACK_GOLD("Schwarz-Gold") }
+
+/** Where the lyrics colours come from. */
+enum class LyricsColorMode(val label: String) { AUTO("Vom Cover"), WHITE("Schlicht"), CUSTOM("Eigene") }
+
+/** Font pairs: one for Latin text, one for Arabic. */
+enum class LyricsFont(val label: String) {
+    CLASSIC("Klassisch"), MODERN("Modern"), POSTER("Plakat"), ELEGANT("Elegant"), HAND("Handschrift"), MARKER("Marker"),
+}
+
+enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
+
 enum class Orientation(val label: String) { AUTO("Automatisch"), LANDSCAPE("Quer"), PORTRAIT("Hoch") }
 
 data class Settings(
@@ -33,6 +45,11 @@ data class Settings(
     val showcaseOnStart: Boolean = true,
     val showTitle: Boolean = false,
     val showLyrics: Boolean = false,
+    val tonearmStyle: TonearmStyle = TonearmStyle.WHITE,
+    val lyricsColorMode: LyricsColorMode = LyricsColorMode.AUTO,
+    val lyricsColor: Int = 0xFFFF5A8A.toInt(),
+    val lyricsFont: LyricsFont = LyricsFont.CLASSIC,
+    val lyricsAlign: LyricsAlign = LyricsAlign.AUTO,
 ) {
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
 }
@@ -57,8 +74,16 @@ object Prefs {
             showcaseOnStart = sp.getBoolean("showcaseStart", d.showcaseOnStart),
             showTitle = sp.getBoolean("showTitle", d.showTitle),
             showLyrics = sp.getBoolean("lyrics", d.showLyrics),
+            tonearmStyle = enumOr(sp.getString("armStyle", null), d.tonearmStyle),
+            lyricsColorMode = enumOr(sp.getString("lyColorMode", null), d.lyricsColorMode),
+            lyricsColor = sp.getInt("lyColor", d.lyricsColor),
+            lyricsFont = enumOr(sp.getString("lyFont", null), d.lyricsFont),
+            lyricsAlign = enumOr(sp.getString("lyAlign", null), d.lyricsAlign),
         )
     }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
+        if (name == null) fallback else runCatching { enumValueOf<E>(name) }.getOrDefault(fallback)
 
     fun update(block: (Settings) -> Settings) {
         val n = block(_settings.value)
@@ -74,6 +99,11 @@ object Prefs {
             .putBoolean("showcaseStart", n.showcaseOnStart)
             .putBoolean("showTitle", n.showTitle)
             .putBoolean("lyrics", n.showLyrics)
+            .putString("armStyle", n.tonearmStyle.name)
+            .putString("lyColorMode", n.lyricsColorMode.name)
+            .putInt("lyColor", n.lyricsColor)
+            .putString("lyFont", n.lyricsFont.name)
+            .putString("lyAlign", n.lyricsAlign.name)
             .apply()
     }
 }

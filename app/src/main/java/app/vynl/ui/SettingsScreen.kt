@@ -125,6 +125,9 @@ fun SettingsScreen() {
         Item(Icons.Rounded.TouchApp, "Tonarm", "Auf die Platte ziehen = Song läuft, wegziehen = Pause") {
             Switch(s.showTonearm, { v -> Prefs.update { it.copy(showTonearm = v) } })
         }
+        if (s.showTonearm) {
+            Row(Modifier.padding(start = 48.dp, top = 4.dp)) { TonearmPicker(s.tonearmStyle, GlassColors(dark = true)) {} }
+        }
         Item(Icons.Rounded.Palette, "Aussehen der Platte", "Unter „Designs“ – „Auto“ passt sich jedem Cover an") {}
 
         Section("Bildschirm")
@@ -179,7 +182,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vynl 1.3 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vynl 1.4 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }

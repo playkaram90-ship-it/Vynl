@@ -1,0 +1,10 @@
+Lyrics fonts bundled with Vynl (all from Google Fonts):
+
+Anton            - Copyright 2020 The Anton Project Authors            - SIL Open Font License 1.1 (OFL.txt)
+Lalezar          - Copyright 2015 The Lalezar Project Authors          - SIL Open Font License 1.1
+Pacifico         - Copyright 2018 The Pacifico Project Authors         - SIL Open Font License 1.1
+Aref Ruqaa       - Copyright 2015-2022 The Aref Ruqaa Project Authors  - SIL Open Font License 1.1
+DM Serif Display - Copyright 2014-2017 Adobe, 2019 Colophon Foundry    - SIL Open Font License 1.1
+Amiri            - Copyright 2010-2022 The Amiri Project Authors       - SIL Open Font License 1.1
+Rakkas           - Copyright 2015 The Rakkas Project Authors           - SIL Open Font License 1.1
+Permanent Marker - Copyright Font Diner, Inc                            - Apache License 2.0 (Apache-2.0.txt)

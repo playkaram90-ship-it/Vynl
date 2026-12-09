@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
@@ -97,6 +98,7 @@ fun Turntable(
     onSwipe: ((direction: Int) -> Unit)? = null,
     labelArtist: String? = null,
 ) {
+    val armStyle = app.vynl.data.Prefs.settings.collectAsState().value.tonearmStyle
     BoxWithConstraints(modifier.aspectRatio(1f)) {
         val w = constraints.maxWidth
         val discPx = (w * if (showTonearm) 0.86f else 0.96f).roundToInt()
@@ -169,13 +171,13 @@ fun Turntable(
                 drawCircle(Color(0xFF151515), r, Offset(cx, cy))
             }
             sheen?.let { drawImage(it, dstOffset = IntOffset((cx - r).roundToInt(), (cy - r).roundToInt()), dstSize = IntSize(discPx, discPx)) }
-            if (showTonearm) drawTonearm(cx - swipeOffset.value, cy, r, arm)
+            if (showTonearm) drawTonearm(cx - swipeOffset.value, cy, r, arm, armStyle)
         }
     }
 }
 
-fun DrawScope.drawTonearm(cx: Float, cy: Float, r: Float, theta: Float) {
-    drawIntoCanvas { VinylRenderer.drawTonearm(it.nativeCanvas, cx, cy, r, theta) }
+fun DrawScope.drawTonearm(cx: Float, cy: Float, r: Float, theta: Float, style: app.vynl.data.TonearmStyle = app.vynl.data.TonearmStyle.WHITE) {
+    drawIntoCanvas { VinylRenderer.drawTonearm(it.nativeCanvas, cx, cy, r, theta, style) }
 }
 
 /** Arm angle for a given play state / song progress. */

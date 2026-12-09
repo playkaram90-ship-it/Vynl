@@ -1,5 +1,7 @@
 package app.vynl
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -238,9 +240,88 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tonearmWhite() {
         playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
-        Prefs.update { it.copy(showLyrics = false, bgMode = app.vynl.data.BgMode.WHITE, selectedDesignId = app.vynl.data.Presets.AUTO_ID) }
+        Prefs.update { it.copy(showLyrics = false, bgMode = app.vynl.data.BgMode.WHITE, selectedDesignId = app.vynl.data.Presets.AUTO_ID, tonearmStyle = app.vynl.data.TonearmStyle.WHITE) }
         shoot("tonearm_white") { app.vynl.ui.ShowcaseScreen() }
     }
+
+    private fun amrLyrics(): app.vynl.lyrics.LyricsState {
+        val lrc = "[00:05.00]وبينا معاد لو إحنا بعاد\n[00:09.00]أكيد راجع ولو بيني وبينه بلاد\n[00:13.00]وبينا معاد لو إحنا بعاد\n" +
+            "[00:17.00]قصاد عيني في كل مكان\n[00:21.00]ومن تاني أكيد راجعين\n[00:25.00]أنا دايب وكلي حنين"
+        return app.vynl.lyrics.LyricsState.Synced(app.vynl.lyrics.LyricsRepo.parseLrc(lrc))
+    }
+
+    private fun lyricsStyled(name: String, font: app.vynl.data.LyricsFont, mode: app.vynl.data.LyricsColorMode, arabic: Boolean) {
+        if (arabic) {
+            playingAt(blueArt(), "قصاد عيني", "عمرو دياب", 10_400)
+            app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|قصاد عيني", amrLyrics())
+        } else {
+            playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+            app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        }
+        Prefs.update {
+            it.copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsFont = font, lyricsColorMode = mode,
+                lyricsAlign = app.vynl.data.LyricsAlign.AUTO, tonearmStyle = app.vynl.data.TonearmStyle.WHITE)
+        }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsArabicCentered() = lyricsStyled("lyrics_arabic_auto", app.vynl.data.LyricsFont.CLASSIC, app.vynl.data.LyricsColorMode.AUTO, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsArabicPoster() = lyricsStyled("lyrics_arabic_poster", app.vynl.data.LyricsFont.POSTER, app.vynl.data.LyricsColorMode.AUTO, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsArabicHand() = lyricsStyled("lyrics_arabic_hand", app.vynl.data.LyricsFont.HAND, app.vynl.data.LyricsColorMode.AUTO, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsPoster() = lyricsStyled("lyrics_poster", app.vynl.data.LyricsFont.POSTER, app.vynl.data.LyricsColorMode.AUTO, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsMarker() = lyricsStyled("lyrics_marker", app.vynl.data.LyricsFont.MARKER, app.vynl.data.LyricsColorMode.AUTO, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsPanel() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { it.copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsFont = app.vynl.data.LyricsFont.ELEGANT, lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Lyrics").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shootRaw("lyrics_panel")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tonearms() {
+        compose.setContent {
+            VynlTheme {
+                androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFFE9E4DC))) {
+                    app.vynl.data.TonearmStyle.entries.forEach { s -> app.vynl.ui.TonearmPreview(s, androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.Dp(300f))) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        shootNow("tonearms")
+    }
+
+    private fun armShot(style: app.vynl.data.TonearmStyle, bg: app.vynl.data.BgMode) {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.copy(showLyrics = false, bgMode = bg, selectedDesignId = app.vynl.data.Presets.AUTO_ID, tonearmStyle = style) }
+        shoot("tonearm_${style.name.lowercase()}") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tonearmChrome() = armShot(app.vynl.data.TonearmStyle.CHROME, app.vynl.data.BgMode.COVER_DARK)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tonearmWood() = armShot(app.vynl.data.TonearmStyle.WOOD, app.vynl.data.BgMode.WHITE)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun tonearmGold() = armShot(app.vynl.data.TonearmStyle.BLACK_GOLD, app.vynl.data.BgMode.COVER_LIGHT)
 
     @Test
     fun showcasePhone() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_phone") { app.vynl.ui.ShowcaseScreen() } }

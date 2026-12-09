@@ -95,6 +95,7 @@ object WidgetUpdater {
                 640, 330, disc ?: VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title, st.track?.artist),
                 st.track?.art, MediaHub.widgetAngle, bg,
                 arm = app.vynl.ui.armAngle(st.isPlaying, st.progress()), corner = 44f,
+                armStyle = app.vynl.data.Prefs.settings.value.tonearmStyle,
             )
             rv.setImageViewBitmap(R.id.vinyl, scene)
             rv.setOnClickPendingIntent(R.id.vinyl, openApp)

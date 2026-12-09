@@ -1,0 +1,132 @@
+package app.vynl.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.vynl.data.LyricsAlign
+import app.vynl.data.LyricsColorMode
+import app.vynl.data.LyricsFont
+import app.vynl.data.Prefs
+import app.vynl.data.Settings
+import app.vynl.data.TonearmStyle
+import app.vynl.render.ColorUtil
+import app.vynl.render.VinylRenderer
+
+/** Lyrics look: colours (from the cover, classic or own), font and alignment. */
+@Composable
+fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: GlassColors, onInteract: () -> Unit) {
+    Column(
+        Modifier.width(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+            .heightIn(max = 470.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Farbe", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->
+            onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i]) }
+        }
+        // preview of the gradient the sung line gets
+        Box(
+            Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(listOf(look.sungA, look.sungB)))
+                .border(1.dp, g.content.copy(alpha = 0.15f), RoundedCornerShape(50)),
+        )
+        if (settings.lyricsColorMode == LyricsColorMode.CUSTOM) {
+            val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFFFF5A8A, 0xFFFFC83D, 0xFF34C759, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF7A1A).map { it.toInt() }).distinct()
+            ColorPickerPro(settings.lyricsColor, { c -> onInteract(); Prefs.update { it.copy(lyricsColor = c) } }, suggestions, g)
+        } else if (settings.lyricsColorMode == LyricsColorMode.AUTO) {
+            Text("Vynl sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
+                color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Text("Schrift", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        LyricsFont.entries.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { f ->
+                    val sel = settings.lyricsFont == f
+                    val spec = LyricsFontSpec.of(f)
+                    Column(
+                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (sel) g.content else g.content.copy(alpha = 0.08f))
+                            .clickable { onInteract(); Prefs.update { it.copy(lyricsFont = f) } }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        val tc = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Aa", color = tc, style = TextStyle(fontFamily = spec.latin, fontWeight = spec.latinWeight, fontSize = 20.sp))
+                            Text(" أب", color = tc, style = TextStyle(fontFamily = spec.arabic, fontWeight = spec.arabicWeight, fontSize = 19.sp))
+                        }
+                        Text(f.label, color = tc, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+
+        Text("Ausrichtung", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(LyricsAlign.entries.map { it.label }, settings.lyricsAlign.ordinal, g) { i ->
+            onInteract(); Prefs.update { it.copy(lyricsAlign = LyricsAlign.entries[i]) }
+        }
+    }
+}
+
+/** Row with the four tonearms to choose from. */
+@Composable
+fun TonearmPicker(selected: TonearmStyle, g: GlassColors, onInteract: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TonearmStyle.entries.forEach { s ->
+            val sel = s == selected
+            Column(
+                Modifier.width(78.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (sel) g.selected else Color.Transparent)
+                    .clickable { onInteract(); Prefs.update { it.copy(tonearmStyle = s) } }
+                    .padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TonearmPreview(s, Modifier.size(70.dp))
+                Text(s.label, color = g.content, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+fun TonearmPreview(style: TonearmStyle, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension * 0.42f
+        val cx = size.width * 0.5f - r * 0.62f
+        val cy = size.height * 0.5f + r * 0.2f
+        drawCircle(Color(0xFF151515), r, androidx.compose.ui.geometry.Offset(cx, cy))
+        drawCircle(Color(0xFF3A3A3A), r * 0.33f, androidx.compose.ui.geometry.Offset(cx, cy))
+        drawIntoCanvas { VinylRenderer.drawTonearm(it.nativeCanvas, cx, cy, r, 14f, style) }
+    }
+}

@@ -28,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -65,26 +67,41 @@ fun isRtl(text: String): Boolean {
 fun LyricsView(
     state: LyricsState,
     positionMs: Long,
-    color: Color,
+    look: LyricsLook,
     centered: Boolean,
     modifier: Modifier = Modifier,
     onSeek: ((Long) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
 ) {
-    val glow = Shadow(color.copy(alpha = 0.45f), blurRadius = 28f)
+    val color = look.base
+    val glow = Shadow(look.glow, blurRadius = 30f)
     when (state) {
         is LyricsState.Synced -> {
             val lines = state.lines
+            // Arabic songs look best centred; Latin text sits at the side in landscape
+            val rtlSong = remember(lines) { lines.count { isRtl(it.text) } * 2 > lines.count { it.text.isNotBlank() } }
+            val center = when (look.align) {
+                app.vynl.data.LyricsAlign.CENTER -> true
+                app.vynl.data.LyricsAlign.START -> false
+                app.vynl.data.LyricsAlign.AUTO -> centered || rtlSong
+            }
             val idx = lines.indexOfLast { it.timeMs <= positionMs + 250 }.coerceAtLeast(0)
             val list = rememberLazyListState()
+            // follow the song, except while / shortly after the user scrolls by hand
             var userAt by remember { mutableLongStateOf(0L) }
+            var dragging by remember { mutableStateOf(false) }
             LaunchedEffect(list) {
                 list.interactionSource.interactions.collect {
-                    if (it is DragInteraction.Start || it is DragInteraction.Stop) userAt = System.currentTimeMillis()
+                    when (it) {
+                        is DragInteraction.Start -> dragging = true
+                        is DragInteraction.Stop, is DragInteraction.Cancel -> { dragging = false; userAt = System.currentTimeMillis() }
+                    }
                 }
             }
-            val following = System.currentTimeMillis() - userAt > 4000 && !list.isScrollInProgress
-            LaunchedEffect(idx, following) { if (following) list.animateScrollToItem(idx) }
+            var resume by remember { mutableStateOf(0) }
+            LaunchedEffect(userAt) { if (userAt != 0L) { kotlinx.coroutines.delay(4000); resume++ } }
+            val following = !dragging && System.currentTimeMillis() - userAt >= 4000
+            LaunchedEffect(idx, following, resume) { if (following) list.animateScrollToItem(idx) }
             BoxWithConstraints(modifier) {
                 val pad = (maxHeight / 2 - 30.dp).coerceAtLeast(0.dp)
                 LazyColumn(
@@ -102,7 +119,7 @@ fun LyricsView(
                         val text = line.text.ifBlank { "♪ ♪ ♪" }
                         val rtl = remember(text) { isRtl(text) }
                         val origin = when {
-                            centered -> TransformOrigin(0.5f, 0.5f)
+                            center -> TransformOrigin(0.5f, 0.5f)
                             rtl -> TransformOrigin(1f, 0.5f)
                             else -> TransformOrigin(0f, 0.5f)
                         }
@@ -110,12 +127,13 @@ fun LyricsView(
                             val end = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 4000)
                             ((positionMs - line.timeMs).toFloat() / (end - line.timeMs).coerceAtLeast(1)).coerceIn(0f, 1f)
                         } else 0f
+                        val k = look.font.scale(rtl)
                         val style = TextStyle(
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (centered) 30.sp else 36.sp,
-                            lineHeight = if (centered) 36.sp else 42.sp,
-                            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                            fontFamily = look.font.family(rtl),
+                            fontWeight = look.font.weight(rtl),
+                            fontSize = (if (centered) 30.sp else 36.sp) * k,
+                            lineHeight = (if (centered) 38.sp else 46.sp) * k,
+                            textAlign = if (center) TextAlign.Center else TextAlign.Start,
                             textDirection = TextDirection.Content,
                             color = color,
                         )
@@ -129,7 +147,7 @@ fun LyricsView(
                                 .padding(vertical = 7.dp)
                                 .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha; transformOrigin = origin },
                         ) {
-                            if (current) KaraokeText(text, style, color, glow, progress)
+                            if (current) KaraokeText(text, style, look, glow, progress, rtl)
                             else Text(text, Modifier.fillMaxWidth(), style = style)
                         }
                     }
@@ -142,7 +160,8 @@ fun LyricsView(
                     itemsIndexed(state.lines) { _, l ->
                         Text(l, color = color.copy(alpha = 0.85f), fontFamily = FontFamily.Serif, fontSize = 20.sp, lineHeight = 28.sp,
                             style = TextStyle(textDirection = TextDirection.Content),
-                            textAlign = if (centered) TextAlign.Center else TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                            textAlign = if (centered || look.align == app.vynl.data.LyricsAlign.CENTER || isRtl(l)) TextAlign.Center else TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -178,10 +197,17 @@ fun LyricsView(
  * wrapped lines one after the other and follows the reading direction of each line.
  */
 @Composable
-private fun KaraokeText(text: String, style: TextStyle, color: Color, glow: Shadow, progress: Float) {
+private fun KaraokeText(text: String, style: TextStyle, look: LyricsLook, glow: Shadow, progress: Float, rtl: Boolean) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // gradient over the width of the text itself, running in reading direction
+    val brush = layout?.let { l ->
+        val left = (0 until l.lineCount).minOf { l.getLineLeft(it) }
+        val right = (0 until l.lineCount).maxOf { l.getLineRight(it) }
+        val cs = if (rtl) listOf(look.sungB, look.sungA) else listOf(look.sungA, look.sungB)
+        Brush.horizontalGradient(cs, startX = left, endX = right.coerceAtLeast(left + 1f))
+    } ?: SolidColor(look.sungA)
     Box(Modifier.fillMaxWidth()) {
-        Text(text, Modifier.fillMaxWidth(), style = style.copy(color = color.copy(alpha = 0.42f)), onTextLayout = { layout = it })
+        Text(text, Modifier.fillMaxWidth(), style = style.copy(color = look.base.copy(alpha = 0.42f)), onTextLayout = { layout = it })
         Text(
             text,
             Modifier.fillMaxWidth().drawWithContent {
@@ -201,7 +227,7 @@ private fun KaraokeText(text: String, style: TextStyle, color: Color, glow: Shad
                     clipRect(x0, top, x1, bottom) { this@drawWithContent.drawContent() }
                 }
             },
-            style = style.copy(shadow = glow),
+            style = style.copy(brush = brush, shadow = glow),
         )
     }
 }
