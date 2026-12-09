@@ -733,6 +733,34 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun smallSceneStaysTogether() {
+        // small record + small sleeve: really smaller, and still snug together
+        val big = app.vynl.render.VinylRenderer.sceneLayout(1000f, 700f)
+        val small = app.vynl.render.VinylRenderer.sceneLayout(1000f, 700f, discScale = 0.5f, coverScale = 0.5f)
+        assertTrue(small.r < big.r * 0.6f && small.sleeve.width() < big.sleeve.width() * 0.6f)
+        assertTrue(small.cx - small.sleeve.centerX() < (big.cx - big.sleeve.centerX()) * 0.6f)
+        // saved arrangements come back
+        Prefs.update { Settings().copy(discScale = 0.5f, coverScale = 0.55f, sceneX = 0.2f) }
+        Prefs.saveSlot(2)
+        Prefs.update { it.withDefaultLayout() }
+        assertTrue(Prefs.loadSlot(2) && Prefs.settings.value.coverScale == 0.55f && Prefs.settings.value.sceneX == 0.2f)
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        manualShot("small_scene")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun photoColorsMatch() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.5f, showLyrics = true, showClock = true, clockScale = 0.5f,
+            visualizer = app.vynl.data.Visualizer.GLOW, selectedDesignId = "preset_auto_floral") }
+        manualShot("photo_colors", listOf(" Hintergrund", "🎨  Alle Farben an dieses Bild anpassen"))
+        val s = lastSettings!!
+        assertTrue(s.lyricsColorMode == app.vynl.data.LyricsColorMode.CUSTOM && s.clockColorMode == app.vynl.data.ClockColor.CUSTOM)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun glassOverPhoto() {
         app.vynl.data.PhotoBg.set(fakePhoto())
         playingWith(pinkArt(), "Blossom", "Lena Rose")

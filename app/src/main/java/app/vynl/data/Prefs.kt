@@ -245,6 +245,46 @@ object Prefs {
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
         if (name == null) fallback else runCatching { enumValueOf<E>(name) }.getOrDefault(fallback)
 
+    // ---- saved arrangements: record + sleeve + frame + lyrics + clock placement, 5 slots ----
+
+    private val memSlots = HashMap<Int, String>()
+    private val _slotsVersion = MutableStateFlow(0)
+    val slotsVersion: StateFlow<Int> = _slotsVersion.asStateFlow()
+
+    private fun slotJson(i: Int): String? = if (::sp.isInitialized) sp.getString("slot$i", null) else memSlots[i]
+
+    fun hasSlot(i: Int) = slotJson(i) != null
+
+    fun saveSlot(i: Int) {
+        val s = _settings.value
+        val o = org.json.JSONObject()
+            .put("discScale", s.discScale.toDouble()).put("coverScale", s.coverScale.toDouble()).put("coverTilt", s.coverTilt.toDouble())
+            .put("discOnTop", s.discOnTop).put("discOut", s.discOut.toDouble()).put("sceneX", s.sceneX.toDouble()).put("sceneY", s.sceneY.toDouble())
+            .put("sceneZoom", s.sceneZoom.toDouble()).put("lyricsScale", s.lyricsScale.toDouble()).put("lyricsWidth", s.lyricsWidth.toDouble())
+            .put("lyricsLeft", s.lyricsLeft).put("coverFrame", s.coverFrame.name).put("frameColor", s.frameColor)
+            .put("clockPos", s.clockPos.name).put("clockDX", s.clockDX.toDouble()).put("clockDY", s.clockDY.toDouble()).put("clockScale", s.clockScale.toDouble())
+            .toString()
+        if (::sp.isInitialized) sp.edit().putString("slot$i", o).apply() else memSlots[i] = o
+        _slotsVersion.value++
+    }
+
+    fun loadSlot(i: Int): Boolean {
+        val o = slotJson(i)?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return false
+        fun f(k: String, d: Float) = o.optDouble(k, d.toDouble()).toFloat()
+        update { s ->
+            s.copy(
+                discScale = f("discScale", s.discScale), coverScale = f("coverScale", s.coverScale), coverTilt = f("coverTilt", s.coverTilt),
+                discOnTop = o.optBoolean("discOnTop", s.discOnTop), discOut = f("discOut", s.discOut), sceneX = f("sceneX", s.sceneX),
+                sceneY = f("sceneY", s.sceneY), sceneZoom = f("sceneZoom", s.sceneZoom), lyricsScale = f("lyricsScale", s.lyricsScale),
+                lyricsWidth = f("lyricsWidth", s.lyricsWidth), lyricsLeft = o.optBoolean("lyricsLeft", s.lyricsLeft),
+                coverFrame = enumOr(o.optString("coverFrame", null), s.coverFrame), frameColor = o.optInt("frameColor", s.frameColor),
+                clockPos = enumOr(o.optString("clockPos", null), s.clockPos), clockDX = f("clockDX", s.clockDX), clockDY = f("clockDY", s.clockDY),
+                clockScale = f("clockScale", s.clockScale),
+            )
+        }
+        return true
+    }
+
     fun update(block: (Settings) -> Settings) {
         val n = block(_settings.value)
         _settings.value = n

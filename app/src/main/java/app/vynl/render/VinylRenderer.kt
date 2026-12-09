@@ -574,23 +574,28 @@ object VinylRenderer {
      */
     fun sceneLayout(w: Float, h: Float, slide: Float = 1f, discScale: Float = 1f, coverScale: Float = 1f, discOut: Float = 0.72f): SceneLayout {
         val rK = 0.48f * discScale
+        // the record's distance follows the sizes, so a small record stays snug against a small sleeve
+        val d = discOut * (0.5f * coverScale + rK) / 0.98f
+        val total = 0.5f * coverScale + d + rK * 1.3f
+        val total0 = 0.5f + discOut + 0.48f * 1.3f
         if (h > w * 1.15f) {
             // portrait: sleeve on top, record slides out downwards, tonearm mounted bottom-right
-            val total = 0.5f * coverScale + discOut + rK * 1.3f
-            val s = minOf(w / (1.15f * maxOf(coverScale, rK * 2.1f)), h / (total + 0.09f))
+            // scale from the default sizes: smaller really means smaller; only shrink everything if it would not fit
+            val s0 = minOf(w / (1.15f * 1.008f), h / (total0 + 0.09f))
+            val s = minOf(s0, w / (1.15f * maxOf(coverScale, rK * 2.1f)), h / (total + 0.09f))
             val cxs = w / 2f
             val cs = s * coverScale
             val top = (h - s * total) / 2f
             val cys = top + cs / 2f
-            return SceneLayout(RectF(cxs - cs / 2, cys - cs / 2, cxs + cs / 2, cys + cs / 2), cxs, cys + s * discOut * slide, s * rK, true)
+            return SceneLayout(RectF(cxs - cs / 2, cys - cs / 2, cxs + cs / 2, cys + cs / 2), cxs, cys + s * d * slide, s * rK, true)
         }
-        val total = 0.5f * coverScale + discOut + rK * 1.3f
-        val s = minOf(w / (total + 0.09f), h * 0.84f / maxOf(coverScale, rK * 2f))
+        val s0 = minOf(w / (total0 + 0.09f), h * 0.84f / 0.96f.coerceAtLeast(1f))
+        val s = minOf(s0, w / (total + 0.09f), h * 0.84f / maxOf(coverScale, rK * 2f))
         val cs = s * coverScale
         val left = (w - s * total) / 2f
         val cxs = left + cs / 2f
         val cy = h / 2f
-        return SceneLayout(RectF(cxs - cs / 2, cy - cs / 2, cxs + cs / 2, cy + cs / 2), cxs + s * discOut * slide, cy, s * rK)
+        return SceneLayout(RectF(cxs - cs / 2, cy - cs / 2, cxs + cs / 2, cy + cs / 2), cxs + s * d * slide, cy, s * rK)
     }
 
     /** Sleeve + spinning record as one bitmap (widgets, share card). */

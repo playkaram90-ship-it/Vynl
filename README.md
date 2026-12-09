@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.4.0.apk`](apk/Vynl-v2.4.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.5.0.apk`](apk/Vynl-v2.5.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -59,6 +59,9 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 ## Funktionen
 
 - **Uhr in dunklen Cover-Tönen (neu in 2.3)** – Farbe „Dunkel“; wird auch beim automatischen Uhr-Wechsel pro Lied benutzt
+- **Meine Anordnungen (neu in 2.5)** – 5 Speicherplätze im Anordnen-Modus für Platte, Cover, Rahmen, Lyrics und Uhr: antippen = laden, lange drücken = speichern
+- **Klein bleibt zusammen (neu in 2.5)** – Platte und Cover werden beim Verkleinern wirklich kleiner und bleiben dicht beieinander
+- **Farben vom eigenen Foto (neu in 2.5)** – nach der Bildwahl nehmen Lyrics, Uhr, Musik-Licht und Cover-Rahmen ihre Farben aus deinem Foto („Alle Farben an dieses Bild anpassen“); auch „Überrasch mich“ nutzt dann das Foto
 - **Echtes Regenfenster (neu in 2.4)** – Regen oder Schnee auf dem Glas vor jedem Hintergrund, auch vor deinem eigenen Foto: stehende Tropfen, laufende Tropfen wischen sie weg, und jeder Tropfen zeigt die Welt dahinter scharf und auf dem Kopf (Hintergrund → „Nasses Fenster davor“)
 - **Überrasch mich passt alles zusammen (neu in 2.4)** – liest das Cover (hell/dunkel, bunt, warm/kalt) und wählt Platte, Hintergrund, Rahmen samt Farbe, Tonarm, Uhr, Licht- und Lyrics-Farben passend dazu
 - **Bessere Lyrics-Suche (neu in 2.4)** – probiert mehr Schreibweisen (z. B. „Titel / عنوان“ einzeln, ohne Klammern, ohne „- Remastered“); manuelle Suche zeigt mit ✓, welche Version so lang ist wie dein Lied; Timing ± 0,5 s pro Lied

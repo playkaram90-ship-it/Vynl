@@ -69,6 +69,9 @@ object PhotoBg {
         return runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()?.also { cached = it }
     }
 
+    /** The photo's main colours, most prominent first. */
+    fun palette(n: Int = 5): List<Int> = app.vynl.render.ColorUtil.palette(bitmap(), n)
+
     /** Average colour, for text contrast. */
     fun tone(): Int {
         val b = bitmap() ?: return 0xFF333333.toInt()

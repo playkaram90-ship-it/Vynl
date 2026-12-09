@@ -1124,7 +1124,34 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
             clockFont = font, clockEffect = fx,
         )
     }
+    // with your own photo behind it, the colours come from the photo instead
+    if (cur.bgMode == BgMode.PHOTO) matchPhoto()
     MediaHub.refresh()
+}
+
+/**
+ * Your own photo leads: lyrics, clock, music light and the cover frame all take their colours from it
+ * (bright glowing tones on a dark picture, deep tones on a light one).
+ */
+private fun matchPhoto() {
+    val pal = app.vynl.data.PhotoBg.palette(6)
+    if (pal.isEmpty()) return
+    val dark = !ColorUtil.isLight(app.vynl.data.PhotoBg.tone())
+    fun hsv(c: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
+    val vivid = pal.sortedByDescending { ColorUtil.saturation(it) }
+    val a1 = vivid.first()
+    // a second colour with a clearly different hue, for the clock
+    val a2 = vivid.drop(1).firstOrNull { val d = kotlin.math.abs(hsv(it)[0] - hsv(a1)[0]); minOf(d, 360f - d) > 35f && ColorUtil.saturation(it) > 0.15f } ?: a1
+    fun glow(c: Int): Int { val h = hsv(c); h[1] = h[1].coerceIn(0.45f, 0.9f); h[2] = if (dark) 0.95f else 0.45f; return android.graphics.Color.HSVToColor(h) }
+    Prefs.update {
+        it.copy(
+            lyricsColorMode = app.vynl.data.LyricsColorMode.CUSTOM, lyricsColor = glow(a1),
+            vizColorMode = app.vynl.data.LyricsColorMode.CUSTOM, vizColor = glow(a1),
+            clockColorMode = app.vynl.data.ClockColor.CUSTOM, clockColor = glow(a2),
+            coverFrame = if (it.coverFrame == app.vynl.data.CoverFrame.NONE) app.vynl.data.CoverFrame.COLOR else it.coverFrame,
+            frameColor = if (dark) ColorUtil.darkTint(a1, 0.35f) else ColorUtil.pastel(a1),
+        )
+    }
 }
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */
@@ -1135,7 +1162,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
     val s by Prefs.settings.collectAsStateWithLifecycle()
     // Android's photo picker: no permission needed, you only share the one picture you choose
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) Prefs.update { it.copy(bgMode = BgMode.PHOTO) }
+        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) { Prefs.update { it.copy(bgMode = BgMode.PHOTO) }; matchPhoto() }
     }
     fun pick() = picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion) {
@@ -1156,6 +1183,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
         Text("Hintergrund", style = MaterialTheme.typography.labelLarge)
         if (selected == BgMode.PHOTO) {
             LayoutChip("🖼  Anderes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+            LayoutChip("🎨  Alle Farben an dieses Bild anpassen", false, g, Modifier.fillMaxWidth()) { onInteract(); matchPhoto() }
             Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
             GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
             Text("Abdunkeln  ·  ${(s.photoDim * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
@@ -1321,6 +1349,43 @@ private fun DrawScope.drawMusicLight(style: app.vynl.data.Visualizer, bands: Flo
     }
 }
 
+/** Five places for your favourite arrangements: tap = use it, hold = save what you see now. */
+@Composable
+private fun SlotRow(g: GlassColors) {
+    val ver by Prefs.slotsVersion.collectAsStateWithLifecycle()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var note by remember { mutableStateOf("Meine Anordnungen: antippen = laden · lange drücken = speichern") }
+    Text(note, style = MaterialTheme.typography.bodySmall, color = g.subtle)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in 1..5) {
+            @Suppress("UNUSED_EXPRESSION") ver
+            val saved = Prefs.hasSlot(i)
+            val c = g.content
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (saved) c.copy(alpha = 0.22f) else c.copy(alpha = 0.06f))
+                    .border(1.dp, c.copy(alpha = if (saved) 0.5f else 0.2f), RoundedCornerShape(14.dp))
+                    .pointerInput(i) {
+                        detectTapGestures(
+                            onTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (Prefs.hasSlot(i)) { Prefs.loadSlot(i); note = "Anordnung $i geladen ✓" }
+                                else { Prefs.saveSlot(i); note = "Anordnung $i gespeichert ✓ – lange drücken überschreibt" }
+                            },
+                            onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                Prefs.saveSlot(i); note = "Anordnung $i gespeichert ✓"
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (saved) "$i" else "+$i", style = MaterialTheme.typography.labelLarge, color = c.copy(alpha = if (saved) 1f else 0.6f))
+            }
+        }
+    }
+}
+
 /** Shown while arranging: how it works, reset and done. */
 @Composable
 private fun ArrangeHelp(
@@ -1342,6 +1407,7 @@ private fun ArrangeHelp(
                 "📝 Lyrics" to (Panel.LYRICS to 1), "✨ Licht" to (Panel.EFFECTS to 0), "🌄 Hintergrund" to (Panel.BACKGROUND to 0),
             ).forEach { (label, target) -> LayoutChip(label, false, g, Modifier) { onColors(target.first, target.second) } }
         }
+        SlotRow(g)
         Segmented(listOf("Platte hinter dem Cover", "Platte vor dem Cover"), if (discOnTop) 1 else 0, g) { i -> onOrder(i == 1) }
         if (lyricsLeft != null) Segmented(listOf("Lyrics rechts", "Lyrics links"), if (lyricsLeft) 1 else 0, g) { i -> onSides(i == 1) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
