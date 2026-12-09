@@ -73,7 +73,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Nachtuhr", color = g.content, style = MaterialTheme.typography.labelLarge)
-                    Text("Wird dunkel, die Uhr wächst groß in die Mitte. Nachts noch dunkler, wandert ganz langsam, damit nichts einbrennt.",
+                    Text("Schnell: zweimal auf die Uhr tippen. Wird dunkel, die Uhr wächst groß in die Mitte. Nachts noch dunkler, wandert ganz langsam, damit nichts einbrennt.",
                         color = g.subtle, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         IconChip(androidx.compose.material.icons.Icons.Rounded.Bedtime, "Jetzt an", true, g, Modifier.weight(1f).testTag("standNow")) {

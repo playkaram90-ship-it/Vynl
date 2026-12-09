@@ -543,6 +543,26 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun nightClockDoubleTap() {
+        playingWith(blueArt(), "Midnight Drive", "The Neon Lights")
+        Prefs.update { Settings().copy(showClock = true, clockPos = app.vynl.data.ClockPos.TOP_RIGHT) }
+        val keep = MediaHub.state.value
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2600)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(300)
+        val pos = MediaHub.state.value.positionMs
+        // the clock sits top right: 1280 wide, about 1100..1250 x 20..150
+        compose.onRoot().performTouchInput { click(Offset(1150f, 70f)); advanceEventTime(120); click(Offset(1150f, 70f)) }
+        compose.mainClock.advanceTimeBy(1600)
+        assertTrue("double tap on the clock starts the Nachtuhr", app.vynl.ui.NightClock.on.value)
+        assertTrue("no seeking", kotlin.math.abs(MediaHub.state.value.positionMs - pos) < 3000)
+        app.vynl.ui.NightClock.hide()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun nightClockTablet() = nightShot("night_clock_tablet", null)
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")

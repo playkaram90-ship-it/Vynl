@@ -425,7 +425,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val now = down.uptimeMillis
             val side = when { down.position.x < size.width * 0.35f -> -1; down.position.x > size.width * 0.65f -> 1; else -> 0 }
             val st0 = MediaHub.state.value
-            val free = panelState.value == Panel.NONE && st0.canSeek && st0.track != null
+            // a double tap on the clock is for the Nachtuhr, not for jumping in the song
+            val onClock = clockRect?.inflate(24.dp.toPx())?.contains(down.position) == true
+            val free = panelState.value == Panel.NONE && st0.canSeek && st0.track != null && !onClock
             val chaining = free && side != 0 && side == chainSide && now < chainUntil
             // only when the buttons were hidden at the first tap - two quick taps on a button stay two button taps
             val double = free && lastUpFree && side != 0 && now - lastUp < 320 && (down.position - lastUpPos).getDistance() < 140.dp.toPx()
@@ -541,7 +543,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             return@detectTapGestures
                         }
                         val t = android.os.SystemClock.uptimeMillis()
-                        if (t - lastTap < 320) { lastTap = Long.MIN_VALUE / 2; controls = !controls; MediaHub.playPause() }
+                        val onClock = clockRect?.inflate(24.dp.toPx())?.contains(it) == true
+                        if (t - lastTap < 320 && onClock) { lastTap = Long.MIN_VALUE / 2; controls = false; NightClock.show() } // double tap on the clock: Nachtuhr
+                        else if (t - lastTap < 320) { lastTap = Long.MIN_VALUE / 2; controls = !controls; MediaHub.playPause() }
                         else { lastTap = t; controls = !controls }
                         if (!controls) panel = Panel.NONE
                     },
