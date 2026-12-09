@@ -1,1 +1,39 @@
-<!doctype html><title>Vinyla</title>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vinyla</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="scene"></canvas>
+<div id="info"><div class="t"></div><div class="a"></div></div>
+<div id="lyrics"></div>
+<div id="clock" title="Ziehen zum Verschieben · Doppelklick = Nachtuhr"><div class="ct"></div><div class="cd"></div></div>
+<div id="empty">
+  <h1>Spiel ein Lied ab</h1>
+  <p>Vinyla zeigt automatisch, was auf deinem PC läuft – mit drehender Platte, Cover und mitlaufenden Lyrics.</p>
+  <div class="apps">
+    <span class="app"><i class="dot" style="background:#1ed760"></i>Spotify-App</span>
+    <span class="app"><i class="dot" style="background:#ff0033"></i>YouTube im Browser</span>
+    <span class="app"><i class="dot" style="background:#ff4e45"></i>YouTube Music</span>
+    <span class="app"><i class="dot" style="background:#fa2d48"></i>Apple Music</span>
+  </div>
+  <small>Funktioniert mit allem, was im Windows-Lautstärkefenster unter „Wird gerade wiedergegeben" auftaucht – Chrome, Edge, Firefox, Opera, Brave, VLC …<br>Studio öffnen: Taste S · Vollbild: F</small>
+</div>
+<div id="bar"></div>
+<aside id="studio"></aside>
+<div id="night"><div class="bg"></div><div class="wrap"><div class="nt"></div><div class="nd"></div><div class="song"><canvas></canvas><div style="min-width:0"><div class="tt"></div><div class="aa"></div></div></div></div><div class="close"></div></div>
+<div id="search" class="dlg"><div class="card">
+  <h3>Lyrics selbst suchen</h3>
+  <form class="row"><input type="text" placeholder="Künstler und Titel"><button class="btn pri" type="submit">Suchen</button></form>
+  <div class="res"></div>
+  <div class="row sp"><small style="opacity:.55">Quelle: LRCLIB – freie Lyrics-Datenbank</small><button class="btn cancel" type="button">Schließen</button></div>
+</div></div>
+<div id="toast"></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
