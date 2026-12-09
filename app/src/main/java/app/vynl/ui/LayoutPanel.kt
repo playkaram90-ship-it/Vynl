@@ -109,10 +109,8 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
 
 @Composable
 private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, g: GlassColors, onChange: (Float) -> Unit) {
-    Column {
-        Text(label, color = g.subtle, style = MaterialTheme.typography.labelMedium)
-        GlassSlider(value, onChange, range, g)
-    }
+    val parts = label.split("  ·  ", limit = 2)
+    SliderRow(parts[0], parts.getOrElse(1) { "" }, g) { m -> GlassSlider(value, onChange, range, g, m) }
 }
 
 @Composable

@@ -167,8 +167,7 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
             Visualizer.entries.forEach { v -> LayoutChip(v.label, settings.visualizer == v, g, Modifier.weight(1f)) { set { it.copy(visualizer = v) } } }
         }
         if (settings.visualizer != Visualizer.OFF) {
-            Label("Stärke  ·  ${(settings.vizStrength * 100).roundToInt()} %", g)
-            GlassSlider(settings.vizStrength, { v -> set { it.copy(vizStrength = v) } }, 0.1f..1f, g)
+            SliderRow("Stärke", "${(settings.vizStrength * 100).roundToInt()} %", g) { m -> GlassSlider(settings.vizStrength, { v -> set { it.copy(vizStrength = v) } }, 0.1f..1f, g, m) }
             Segmented(listOf("Sanft", "Echter Beat"), if (settings.realBeat) 1 else 0, g) { i ->
                 onInteract()
                 if (i == 0) Prefs.update { it.copy(realBeat = false) }
@@ -191,8 +190,7 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
                 AutoMatchSwitch(g)
             }
         }
-        Label("Vintage: Staub & Kratzer  ·  ${(settings.dust * 100).roundToInt()} %", g)
-        GlassSlider(settings.dust, { v -> set { it.copy(dust = if (v < 0.04f) 0f else v) } }, 0f..1f, g)
+        SliderRow("Vintage: Staub & Kratzer", "${(settings.dust * 100).roundToInt()} %", g) { m -> GlassSlider(settings.dust, { v -> set { it.copy(dust = if (v < 0.04f) 0f else v) } }, 0f..1f, g, m) }
         Text("Neuer Look bei jedem Lied", color = g.content, style = MaterialTheme.typography.labelLarge)
         Segmented(listOf("Aus", "An"), if (settings.autoLook) 1 else 0, g) { i -> set { it.copy(autoLook = i == 1) } }
         Text("Jedes Lied bekommt automatisch Platte, Hintergrund und Rahmen passend zum Cover – das gleiche Lied immer den gleichen Look.",

@@ -69,8 +69,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                 LyricsMode.WAVE -> "Farbwelle: Buchstabe für Buchstabe läuft eine Farbwelle durch die Zeile, jeder Buchstabe hüpft kurz mit."
                 else -> "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich."
             }, color = g.subtle, style = MaterialTheme.typography.bodySmall)
-        Text("Größe  ·  ${(settings.lyricsScale * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-        GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g)
+        SliderRow("Größe", "${(settings.lyricsScale * 100).toInt()} %", g) { m -> GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g, m) }
         Text("Füllung beim Singen", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         Segmented(app.vynl.data.LyricsFill.entries.map { it.label }, settings.lyricsFill.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsFill = app.vynl.data.LyricsFill.entries[i]) }

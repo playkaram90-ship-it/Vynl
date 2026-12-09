@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.9.0.apk`](apk/Vynl-v2.9.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.10.0.apk`](apk/Vynl-v2.10.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -69,11 +69,13 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Morph-Animation (neu in 2.9)** – beim Wechsel in den Lyrics-Fokus fliegt die Platte im Bogen in die Ecke und schrumpft, das Cover faltet sich hinein; zurück genauso
 - **Zwei neue Lyrics-Auftritte (neu in 2.9)** – „Wort-Pop“: jedes Wort ploppt genau beim Singen federnd auf; „Farbwelle“: eine Farbwelle läuft Buchstabe für Buchstabe durch die Zeile, jeder Buchstabe hüpft mit
 - **Bessere Bedienung mit Finger und S Pen (neu in 2.9)** – Regler-Knöpfe kleben sofort am Finger/Stift, die Scroll-Leiste rechts in den Panels lässt sich greifen, Regen ruckelt nicht mehr beim Scrollen
+- **Regler überall greifbar (neu in 2.10)** – irgendwo auf den Regler tippen und seitlich ziehen, der Knopf folgt von da, wo er ist; Name und Wert stehen kompakt daneben
+- **Kompaktere Konsole (neu in 2.10)** – Zusammengehöriges nebeneinander, kleinere Hintergrund-Kacheln (4 pro Reihe), Anordnen-Panel mit nur noch drei Zeilen
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen
 - **Nur Schnee (neu in 2.6)** – „Schnee“ zeigt jetzt nur Schnee, ohne Regentropfen
-- **Meine Anordnungen (neu in 2.5)** – 5 Speicherplätze im Anordnen-Modus für Platte, Cover, Rahmen, Lyrics und Uhr: antippen = laden, lange drücken = speichern
+- **Zufällig anordnen (neu in 2.10)** – im Anordnen-Modus ein Knopf: Platte und Cover spielen ein bisschen herum – Platte vorn oder hinten, mal weiter draußen, mal größer, Cover leicht schräg; jedes Mal ein anderer Look
 - **Klein bleibt zusammen (neu in 2.5)** – Platte und Cover werden beim Verkleinern wirklich kleiner und bleiben dicht beieinander
 - **Farben vom eigenen Foto (neu in 2.5)** – nach der Bildwahl nehmen Lyrics, Uhr, Musik-Licht und Cover-Rahmen ihre Farben aus deinem Foto („Alle Farben an dieses Bild anpassen“); auch „Überrasch mich“ nutzt dann das Foto
 - **Echtes Regenfenster (neu in 2.4)** – Regen oder Schnee auf dem Glas vor jedem Hintergrund, auch vor deinem eigenen Foto: stehende Tropfen, laufende Tropfen wischen sie weg, und jeder Tropfen zeigt die Welt dahinter scharf und auf dem Kopf (Hintergrund → „Nasses Fenster davor“)

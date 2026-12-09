@@ -991,6 +991,14 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(600)
         Thread.sleep(2000); compose.mainClock.advanceTimeBy(800)
         shootRaw("arrange_lyrics_left")
+        // one button plays with record and cover
+        val before = Prefs.settings.value
+        compose.onNodeWithTag("shuffleArrange").performClick()
+        compose.mainClock.advanceTimeBy(1200)
+        val after = Prefs.settings.value
+        assertTrue("shuffle changes the arrangement", before.discOut != after.discOut || before.discOnTop != after.discOnTop || before.discScale != after.discScale)
+        Thread.sleep(800); compose.mainClock.advanceTimeBy(600)
+        shootRaw("arrange_shuffled")
         // quick chip opens the clock style, with a way back
         compose.onNodeWithText("Uhr").performClick()
         compose.mainClock.advanceTimeBy(800)

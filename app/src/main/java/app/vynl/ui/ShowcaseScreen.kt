@@ -1257,9 +1257,8 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
         Text("Tonarm", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
         val s by Prefs.settings.collectAsStateWithLifecycle()
         TonearmPicker(s.tonearmStyle, g, onInteract)
-        Text("Spiegelung  ·  ${(s.sheen * 100).roundToInt()} %", style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 4.dp, top = 10.dp))
-        GlassSlider(s.sheen, { v -> onInteract(); Prefs.update { it.copy(sheen = v) } }, 0f..1f, g)
+        Spacer(Modifier.height(8.dp))
+        SliderRow("Spiegelung", "${(s.sheen * 100).roundToInt()} %", g) { m -> GlassSlider(s.sheen, { v -> onInteract(); Prefs.update { it.copy(sheen = v) } }, 0f..1f, g, m) }
     }
 }
 
@@ -1386,10 +1385,8 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
             }
             IconChip(Icons.Rounded.OpenWith, "Bild verschieben & zoomen", false, g, Modifier.fillMaxWidth()) { onInteract(); onAdjust() }
             AutoMatchSwitch(g, onInteract)
-            Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-            GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
-            Text("Abdunkeln  ·  ${(s.photoDim * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-            GlassSlider(s.photoDim, { v -> onInteract(); Prefs.update { it.copy(photoDim = v) } }, 0f..0.8f, g)
+            SliderRow("Unschärfe", "${(s.photoBlur * 100).roundToInt()} %", g) { m -> GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g, m) }
+            SliderRow("Abdunkeln", "${(s.photoDim * 100).roundToInt()} %", g) { m -> GlassSlider(s.photoDim, { v -> onInteract(); Prefs.update { it.copy(photoDim = v) } }, 0f..0.8f, g, m) }
         } else {
             IconChip(Icons.Rounded.AddPhotoAlternate, "Eigenes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
         }
@@ -1399,7 +1396,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                 onInteract(); Prefs.update { it.copy(glassFx = app.vynl.data.GlassFx.entries[i]) }
             }
         }
-        BgMode.entries.chunked(3).forEach { row ->
+        BgMode.entries.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { m ->
                     val sel = m == selected
@@ -1414,7 +1411,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                     ) {
                         val shape = RoundedCornerShape(10.dp)
                         Box(
-                            Modifier.fillMaxWidth().height(62.dp).clip(shape).background(Color(backdropColor(m, art)))
+                            Modifier.fillMaxWidth().height(46.dp).clip(shape).background(Color(backdropColor(m, art)))
                                 .border(if (sel) 2.dp else 1.dp, if (sel) g.content else g.content.copy(alpha = 0.2f), shape),
                         ) {
                             previews[m]?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
@@ -1426,7 +1423,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Text("Verlauf, Aurora, Spotlight und Sternenhimmel nehmen die Farben vom Cover – bei jedem Song anders.",
@@ -1566,42 +1563,6 @@ private fun PhotoAdjustHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> U
     }
 }
 
-/** Five places for your favourite arrangements: tap = use it, hold = save what you see now. */
-@Composable
-private fun SlotRow(g: GlassColors) {
-    val ver by Prefs.slotsVersion.collectAsStateWithLifecycle()
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var note by remember { mutableStateOf("Meine Anordnungen: antippen = laden · lange drücken = speichern") }
-    Text(note, style = MaterialTheme.typography.bodySmall, color = g.subtle)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (i in 1..5) {
-            @Suppress("UNUSED_EXPRESSION") ver
-            val saved = Prefs.hasSlot(i)
-            val c = g.content
-            Box(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (saved) c.copy(alpha = 0.22f) else c.copy(alpha = 0.06f))
-                    .border(1.dp, c.copy(alpha = if (saved) 0.5f else 0.2f), RoundedCornerShape(14.dp))
-                    .pointerInput(i) {
-                        detectTapGestures(
-                            onTap = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (Prefs.hasSlot(i)) { Prefs.loadSlot(i); note = "Anordnung $i geladen" }
-                                else { Prefs.saveSlot(i); note = "Anordnung $i gespeichert – lange drücken überschreibt" }
-                            },
-                            onLongPress = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                Prefs.saveSlot(i); note = "Anordnung $i gespeichert"
-                            },
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (saved) "$i" else "+$i", style = MaterialTheme.typography.labelLarge, color = c.copy(alpha = if (saved) 1f else 0.6f))
-            }
-        }
-    }
-}
 
 /** Shown while arranging: how it works, reset and done. */
 @Composable
@@ -1610,28 +1571,70 @@ private fun ArrangeHelp(
     onOrder: (Boolean) -> Unit, onReset: () -> Unit, onDone: () -> Unit,
 ) {
     Column(
-        Modifier.panelWidth(460.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.panelWidth(460.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Ein Finger verschiebt  ·  zwei Finger ändern die Größe  ·  zwei Finger drehen das Cover",
-            style = MaterialTheme.typography.labelLarge)
-        Text("Platte, Cover, Lyrics und Uhr gehen einzeln – neben der Platte zoomt alles zusammen.",
-            style = MaterialTheme.typography.bodySmall, color = g.subtle)
-        Text("Farben & Stil – oder einfach Platte, Cover, Uhr oder Lyrics antippen:", style = MaterialTheme.typography.bodySmall, color = g.subtle)
+        // the one button that does it for you
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            IconChip(Icons.Rounded.Casino, "Zufällig anordnen", true, g, Modifier.weight(1.6f).testTag("shuffleArrange")) { shuffleArrangement() }
+            IconChip(Icons.Rounded.Refresh, "Standard", false, g, Modifier.weight(1f), onReset)
+            IconChip(Icons.Rounded.Check, "Fertig", false, g, Modifier.weight(1f), onDone)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Segmented(listOf("Platte hinten", "Platte vorn"), if (discOnTop) 1 else 0, g, Modifier.weight(1f)) { i -> onOrder(i == 1) }
+            if (lyricsLeft != null) Segmented(listOf("Lyrics rechts", "links"), if (lyricsLeft) 1 else 0, g, Modifier.weight(1f)) { i -> onSides(i == 1) }
+        }
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
-                Triple(Icons.Rounded.Palette, "Platte", Panel.EDIT to 0), Triple(Icons.Rounded.CropSquare, "Cover-Rahmen", Panel.LAYOUT to 1),
+                Triple(Icons.Rounded.Palette, "Platte", Panel.EDIT to 0), Triple(Icons.Rounded.CropSquare, "Rahmen", Panel.LAYOUT to 1),
                 Triple(Icons.Rounded.Schedule, "Uhr", Panel.CLOCK to 1), Triple(Icons.Rounded.TextFields, "Lyrics", Panel.LYRICS to 1),
                 Triple(Icons.Rounded.AutoAwesome, "Licht", Panel.EFFECTS to 0), Triple(Icons.Rounded.Wallpaper, "Hintergrund", Panel.BACKGROUND to 0),
             ).forEach { (icon, label, target) -> IconChip(icon, label, false, g, Modifier) { onColors(target.first, target.second) } }
         }
-        SlotRow(g)
-        Segmented(listOf("Platte hinter dem Cover", "Platte vor dem Cover"), if (discOnTop) 1 else 0, g) { i -> onOrder(i == 1) }
-        if (lyricsLeft != null) Segmented(listOf("Lyrics rechts", "Lyrics links"), if (lyricsLeft) 1 else 0, g) { i -> onSides(i == 1) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconChip(Icons.Rounded.Refresh, "Zurücksetzen", false, g, Modifier.weight(1f), onReset)
-            IconChip(Icons.Rounded.Check, "Fertig", true, g, Modifier.weight(1f), onDone)
-        }
+        Text("Ziehen verschiebt  ·  zwei Finger: Größe & Drehen  ·  antippen: Farben",
+            style = MaterialTheme.typography.labelSmall, color = g.subtle, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+/**
+ * "Zufällig anordnen": record and cover play around a little - the record sticks out more or less, sits
+ * in front of or behind the cover, one of them a bit bigger, the cover sometimes slightly crooked.
+ * Always a different look than the one before; the scene stays in the middle.
+ */
+private fun shuffleArrangement() {
+    val r = kotlin.random.Random(System.nanoTime())
+    val cur = Prefs.settings.value
+    val looks = listOf(
+        // classic: record half out behind the cover
+        floatArrayOf(0.72f, 1f, 1f, 0f, 0f),
+        // record all the way out
+        floatArrayOf(1f, 0.95f, 0.95f, 0f, 0f),
+        // big record peeking out, small cover in front
+        floatArrayOf(0.62f, 1.15f, 0.82f, 0f, 0f),
+        // record on top of the cover, overlapping
+        floatArrayOf(0.5f, 0.92f, 1f, 1f, 0f),
+        // big cover, small record tucked behind
+        floatArrayOf(0.45f, 0.82f, 1.1f, 0f, 0f),
+        // crooked cover, record in front
+        floatArrayOf(0.66f, 1f, 0.95f, 1f, 1f),
+        // just a little bit out
+        floatArrayOf(0.35f, 1f, 1.05f, 0f, 1f),
+    )
+    var pick: FloatArray
+    do {
+        pick = looks[r.nextInt(looks.size)]
+    } while (kotlin.math.abs(pick[0] - cur.discOut) < 0.03f && (pick[3] > 0.5f) == cur.discOnTop && looks.size > 1)
+    // a little variation inside every look
+    fun jitter(v: Float, a: Float) = v + (r.nextFloat() * 2f - 1f) * a
+    Prefs.update {
+        it.copy(
+            discOut = jitter(pick[0], 0.05f).coerceIn(0.3f, 1f),
+            discScale = jitter(pick[1], 0.03f),
+            coverScale = jitter(pick[2], 0.03f),
+            discOnTop = pick[3] > 0.5f,
+            coverTilt = if (pick[4] > 0.5f) (if (r.nextBoolean()) -1f else 1f) * (4f + r.nextFloat() * 4f) else 0f,
+            sceneX = 0f, sceneY = 0f, sceneZoom = 1f,
+        )
     }
 }
 

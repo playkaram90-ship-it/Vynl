@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
@@ -68,42 +69,42 @@ fun GlassSlider(
     androidx.compose.foundation.Canvas(
         modifier.fillMaxWidth().height(40.dp)
             .pointerInput(Unit) {
-                // finger on the knob: it sticks to the finger right away, in any direction (no fight with scrolling).
-                // Elsewhere on the track: a sideways drag or a tap moves it - swiping up/down scrolls the panel instead.
+                // Touch anywhere on the slider - on the knob or further along - and move sideways: the knob follows
+                // the finger / S Pen from where it is (no need to hit the small knob). A short tap jumps there.
+                // Moving clearly up or down first leaves the gesture to the panel, so it still scrolls.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val knob = 14.dp.toPx()
-                    fun xOf(v: Float): Float {
-                        val f = ((v - r.value.start) / (r.value.endInclusive - r.value.start)).coerceIn(0f, 1f)
-                        return knob + f * (size.width - 2 * knob)
-                    }
-                    fun upd(x: Float) {
-                        val f = ((x - knob) / (size.width - 2 * knob)).coerceIn(0f, 1f)
-                        cb.value(r.value.start + f * (r.value.endInclusive - r.value.start))
-                    }
-                    val onKnob = kotlin.math.abs(down.position.x - xOf(valueState.value)) < knob + 18.dp.toPx()
-                    if (onKnob) {
-                        down.consume()
-                        // keep the spot where the knob was grabbed, so it does not jump under the finger
-                        val grab = down.position.x - xOf(valueState.value)
-                        while (true) {
-                            val e = awaitPointerEvent()
-                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!c.pressed) { c.consume(); break }
-                            if (c.position.x != c.previousPosition.x) upd(c.position.x - grab)
+                    val span = (size.width - 2 * knob).coerceAtLeast(1f)
+                    fun fracOf(v: Float) = ((v - r.value.start) / (r.value.endInclusive - r.value.start)).coerceIn(0f, 1f)
+                    fun set(f: Float) = cb.value(r.value.start + f.coerceIn(0f, 1f) * (r.value.endInclusive - r.value.start))
+                    val onKnob = kotlin.math.abs(down.position.x - (knob + fracOf(valueState.value) * span)) < knob + 14.dp.toPx()
+                    if (onKnob) down.consume()
+                    val slop = 3.dp.toPx()
+                    var dragging = onKnob
+                    var startFrac = fracOf(valueState.value)
+                    var startX = down.position.x
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed) {
+                            // a tap without moving: jump there
+                            if (!dragging && !c.isConsumed && (c.position - down.position).getDistance() < viewConfiguration.touchSlop)
+                                set((down.position.x - knob) / span)
+                            if (dragging) c.consume()
+                            break
+                        }
+                        if (!dragging) {
+                            if (c.isConsumed) break // the panel took it (scrolling)
+                            val d = c.position - down.position
+                            if (kotlin.math.abs(d.x) > slop && kotlin.math.abs(d.x) > kotlin.math.abs(d.y)) {
+                                dragging = true; startFrac = fracOf(valueState.value); startX = c.position.x
+                            } else if (kotlin.math.abs(d.y) > viewConfiguration.touchSlop) break
+                        }
+                        if (dragging) {
+                            set(startFrac + (c.position.x - startX) / span)
                             c.consume()
                         }
-                        return@awaitEachGesture
-                    }
-                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
-                    if (start != null) {
-                        upd(start.position.x)
-                        horizontalDrag(start.id) { upd(it.position.x); it.consume() }
-                    } else {
-                        // released without moving and nobody scrolled: a tap
-                        val up = currentEvent.changes.firstOrNull { it.id == down.id }
-                        if (up != null && !up.pressed && !up.isConsumed &&
-                            (up.position - down.position).getDistance() < viewConfiguration.touchSlop) upd(down.position.x)
                     }
                 }
             },
@@ -183,5 +184,18 @@ fun Modifier.tap(onClick: () -> Unit): Modifier = composed {
     clickable {
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         cb.value()
+    }
+}
+
+/** Compact slider line: name and value on the left, the slider right next to it. */
+@androidx.compose.runtime.Composable
+fun SliderRow(label: String, value: String, g: GlassColors, slider: @androidx.compose.runtime.Composable (Modifier) -> Unit) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(0.36f).padding(end = 6.dp)) {
+            androidx.compose.material3.Text(label, color = g.subtle, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 2)
+            androidx.compose.material3.Text(value, color = g.content, style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+        }
+        slider(Modifier.weight(0.64f))
     }
 }

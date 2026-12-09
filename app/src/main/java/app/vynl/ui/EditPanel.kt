@@ -96,8 +96,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
             EditTab.VINYL -> {
                 ColorPickerPro(base.baseColor, { c -> edit { d -> d.copy(baseColor = c, style = if (d.style == VinylStyle.CLASSIC) VinylStyle.COLOR else d.style) } }, suggestions, g)
                 if (base.style.usesOpacity || base.style == VinylStyle.CLASSIC) {
-                    Text("Durchsichtig  ·  ${((1f - base.opacity) * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-                    GlassSlider(1f - base.opacity, { v -> edit { d -> d.copy(opacity = 1f - v, style = if (d.style == VinylStyle.CLASSIC) VinylStyle.COLOR else d.style) } }, 0f..0.8f, g)
+                    SliderRow("Durchsichtig", "${((1f - base.opacity) * 100).toInt()} %", g) { m -> GlassSlider(1f - base.opacity, { v -> edit { d -> d.copy(opacity = 1f - v, style = if (d.style == VinylStyle.CLASSIC) VinylStyle.COLOR else d.style) } }, 0f..0.8f, g, m) }
                 }
             }
             EditTab.LABEL -> {
@@ -119,17 +118,14 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                 if (base.image != null) {
                     Segmented(listOf("Ganze Platte", "Nur Label"), if (base.imageOnLabel) 1 else 0, g) { i -> edit { it.copy(imageOnLabel = i == 1) } }
                     if (!base.imageOnLabel) {
-                        Text("Bild-Deckkraft  ·  ${(base.imageAlpha * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-                        GlassSlider(base.imageAlpha, { v -> edit { it.copy(imageAlpha = v) } }, 0.1f..1f, g)
+                        SliderRow("Bild-Deckkraft", "${(base.imageAlpha * 100).toInt()} %", g) { m -> GlassSlider(base.imageAlpha, { v -> edit { it.copy(imageAlpha = v) } }, 0.1f..1f, g, m) }
                     }
                     StyleChip("Bild entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(image = null) } }
                 }
                 StyleChip(if (base.drawing == null) "Auf der Platte malen" else "Weiter malen", false, g, Modifier.fillMaxWidth(), icon = Icons.Rounded.Brush) { onInteract(); painting = true }
                 if (base.drawing != null) StyleChip("Zeichnung entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(drawing = null) } }
-                Text("Glitzer  ·  ${(base.glitter * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-                GlassSlider(base.glitter, { v -> edit { it.copy(glitter = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
-                Text("Holo-Schimmer (Regenbogen, dreht sich mit)  ·  ${(base.holo * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-                GlassSlider(base.holo, { v -> edit { it.copy(holo = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
+                SliderRow("Glitzer", "${(base.glitter * 100).toInt()} %", g) { m -> GlassSlider(base.glitter, { v -> edit { it.copy(glitter = if (v < 0.03f) 0f else v) } }, 0f..1f, g, m) }
+                SliderRow("Holo-Schimmer (Regenbogen, dreht sich mit)", "${(base.holo * 100).toInt()} %", g) { m -> GlassSlider(base.holo, { v -> edit { it.copy(holo = if (v < 0.03f) 0f else v) } }, 0f..1f, g, m) }
             }
             EditTab.MUSTER -> {
                 val styles = VinylStyle.entries.filter { !it.auto }
@@ -180,9 +176,9 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
 
 /** iOS-style segmented control. */
 @Composable
-fun Segmented(items: List<String>, selected: Int, g: GlassColors, onSelect: (Int) -> Unit) {
+fun Segmented(items: List<String>, selected: Int, g: GlassColors, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(g.content.copy(alpha = 0.08f)).padding(3.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(g.content.copy(alpha = 0.08f)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         items.forEachIndexed { i, label ->
@@ -191,13 +187,14 @@ fun Segmented(items: List<String>, selected: Int, g: GlassColors, onSelect: (Int
                 label,
                 color = g.content,
                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.weight(1f)
                     .then(if (sel) Modifier.glass(GlassColors(g.dark).let { it }, RoundedCornerShape(50)) else Modifier.clip(RoundedCornerShape(50)))
                     .tap { onSelect(i) }
-                    .padding(vertical = 11.dp),
+                    .padding(vertical = 9.dp, horizontal = 4.dp),
             )
         }
     }
