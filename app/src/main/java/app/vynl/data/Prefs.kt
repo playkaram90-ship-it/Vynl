@@ -127,6 +127,8 @@ data class Settings(
     val lyricsScale: Float = 1f,
     /** Share of the screen used by the lyrics next to the record (landscape). */
     val lyricsWidth: Float = 0.44f,
+    /** Portrait: share of the screen height the lyrics get (the record sits above). */
+    val lyricsHeight: Float = 0.5f,
     val lyricsFill: LyricsFill = LyricsFill.CLEAN,
     /** Lyrics on the left, record on the right (landscape). */
     val lyricsLeft: Boolean = false,
@@ -179,7 +181,7 @@ data class Settings(
     fun withDefaultLayout(): Settings {
         val d = Settings()
         return copy(discScale = d.discScale, coverScale = d.coverScale, coverTilt = d.coverTilt, discOnTop = d.discOnTop,
-            discOut = d.discOut, sceneX = d.sceneX, sceneY = d.sceneY, sceneZoom = d.sceneZoom, lyricsScale = d.lyricsScale, lyricsWidth = d.lyricsWidth)
+            discOut = d.discOut, sceneX = d.sceneX, sceneY = d.sceneY, sceneZoom = d.sceneZoom, lyricsScale = d.lyricsScale, lyricsWidth = d.lyricsWidth, lyricsHeight = d.lyricsHeight)
     }
 
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
@@ -227,6 +229,7 @@ object Prefs {
             frameColor = sp.getInt("frameColor", d.frameColor),
             lyricsScale = sp.getFloat("lyScale", d.lyricsScale),
             lyricsWidth = sp.getFloat("lyWidth", d.lyricsWidth),
+            lyricsHeight = sp.getFloat("lyHeight", d.lyricsHeight),
             lyricsFill = enumOr(sp.getString("lyFill", null), d.lyricsFill),
             lyricsLeft = sp.getBoolean("lyLeft", d.lyricsLeft),
             hiddenDesigns = sp.getStringSet("hidden", null)?.toSet() ?: d.hiddenDesigns,
@@ -339,6 +342,7 @@ object Prefs {
             .putInt("frameColor", n.frameColor)
             .putFloat("lyScale", n.lyricsScale)
             .putFloat("lyWidth", n.lyricsWidth)
+            .putFloat("lyHeight", n.lyricsHeight)
             .putString("lyFill", n.lyricsFill.name)
             .putBoolean("lyLeft", n.lyricsLeft)
             .putStringSet("hidden", n.hiddenDesigns)

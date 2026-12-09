@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.vynl.data.CoverFrame
 import app.vynl.data.Prefs
 import app.vynl.data.Settings
@@ -52,7 +53,7 @@ private enum class QuickLayout(val label: String, val apply: (Settings) -> Setti
  * a frame for the cover. While this panel is open the whole scene can be dragged with a finger.
  */
 @Composable
-fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, startTab: Int = 0, onArrange: () -> Unit = {}, onInteract: () -> Unit) {
+fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, startTab: Int = 0, lyricsBelow: Boolean = false, onArrange: () -> Unit = {}, onInteract: () -> Unit) {
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
     var tab by androidx.compose.runtime.saveable.rememberSaveable(startTab) { androidx.compose.runtime.mutableIntStateOf(startTab) }
     Column(
@@ -82,6 +83,9 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
         if (lyricsBeside) {
             Segmented(listOf("Lyrics rechts", "Lyrics links"), if (settings.lyricsLeft) 1 else 0, g) { i -> set { it.copy(lyricsLeft = i == 1) } }
             SliderRow("Platz für Lyrics  ·  ${(settings.lyricsWidth * 100).roundToInt()} %", settings.lyricsWidth, 0.3f..0.62f, g) { v -> set { it.copy(lyricsWidth = v) } }
+        }
+        if (lyricsBelow) {
+            SliderRow("Platz für Lyrics  ·  ${(settings.lyricsHeight * 100).roundToInt()} %", settings.lyricsHeight, 0.3f..0.75f, g) { v -> set { it.copy(lyricsHeight = v) } }
         }
 
         }
@@ -128,8 +132,12 @@ fun IconChip(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: Stri
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(icon, null, androidx.compose.ui.Modifier.size(18.dp), tint = tint)
-            Text(label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                modifier = androidx.compose.ui.Modifier.padding(start = 8.dp))
+            // shrinks the words a little when the chip is narrow (phone, big system font) instead of cutting them off
+            val st = MaterialTheme.typography.labelMedium
+            var k by androidx.compose.runtime.remember(label) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            Text(label, color = tint, style = st.copy(fontSize = st.fontSize * k), maxLines = 1, softWrap = false,
+                onTextLayout = { if (it.hasVisualOverflow && k > 0.6f) k *= 0.9f },
+                modifier = androidx.compose.ui.Modifier.padding(start = 6.dp))
         }
         return
     }

@@ -297,6 +297,7 @@ object MediaHub {
             }
         }
         followLyrics()
+        SongQueue.onTick(app, _state.value)
         if (n % 5 == 0 && (!s.isPlaying || controller == null)) refresh()
     }
 
@@ -321,31 +322,82 @@ object MediaHub {
      * the background (Vinyla stays in front); otherwise the app is asked via Android's "play from search".
      * Returns a short German message for the user.
      */
-    fun playFromSearch(context: Context, query: String): String {
+    fun playFromSearch(context: Context, query: String, title: String? = null, artist: String? = null): String {
         val q = query.trim()
         if (q.isEmpty()) return ""
+        val ctx = context.applicationContext
         val c = controller
-        val actions = c?.playbackState?.actions ?: 0L
-        if (c != null && actions and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) {
-            runCatching { c.transportControls.playFromSearch(q, android.os.Bundle()); return "Läuft gleich in ${appLabel(c.packageName)} ▸" }
-        }
-        val pm = context.packageManager
+        val pm = ctx.packageManager
         val target = listOfNotNull(c?.packageName, YT_MUSIC, SPOTIFY).firstOrNull { pkg ->
             runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
         }
-        val search = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+        val name = target?.let { appLabel(it) } ?: "deiner Musik-App"
+        // Several ways, one after the other - each time checking whether the song really plays now.
+        // Many apps accept a request and then silently do nothing, so "sent" is not "playing".
+        val steps = buildList<() -> Boolean> {
+            val actions = c?.playbackState?.actions ?: 0L
+            if (c != null && actions and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) add {
+                runCatching { c.transportControls.playFromSearch(q, android.os.Bundle()); true }.getOrDefault(false)
+            }
+            add { startSearchIntent(ctx, q, title, artist, target, focusAudio = true) }
+            add { startSearchIntent(ctx, q, title, artist, target, focusAudio = false) }
+        }
+        playJob?.cancel()
+        playJob = scope.launch {
+            for (step in steps) {
+                if (!step()) continue
+                if (waitFor(title ?: q)) return@launch
+            }
+            // last way: open the search in the app - one tap on the song there
+            openSearch(ctx, q, target)
+            android.widget.Toast.makeText(ctx, "In $name einmal auf den Song tippen ▸", android.widget.Toast.LENGTH_LONG).show()
+        }
+        return "Wird in $name gestartet ▸"
+    }
+
+    private var playJob: kotlinx.coroutines.Job? = null
+
+    private fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]|feat\\..*|ft\\..*"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    /** True when [wanted] is playing within a few seconds. */
+    private suspend fun waitFor(wanted: String): Boolean {
+        val w = norm(wanted)
+        repeat(16) {
+            kotlinx.coroutines.delay(300)
+            if (it % 3 == 2) refresh()
+            val s = _state.value
+            val t = s.track
+            if (t != null && s.isPlaying) {
+                val now = norm(t.title)
+                if (now.isNotEmpty() && w.isNotEmpty() && (now.contains(w) || w.contains(now))) return true
+            }
+        }
+        return false
+    }
+
+    private fun startSearchIntent(ctx: Context, q: String, title: String?, artist: String?, target: String?, focusAudio: Boolean): Boolean {
+        val i = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .putExtra(android.app.SearchManager.QUERY, q)
-            .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (target != null) search.setPackage(target)
-        val ok = runCatching { context.startActivity(search); true }.getOrDefault(false)
-        if (ok) return "Wird in ${target?.let { appLabel(it) } ?: "deiner Musik-App"} gestartet ▸"
-        // last resort: open the YouTube Music search page
-        return runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://music.youtube.com/search?q=" + android.net.Uri.encode(q)))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "YouTube Music Suche geöffnet"
-        }.getOrDefault("Keine Musik-App gefunden")
+        if (focusAudio && title != null) {
+            i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, android.provider.MediaStore.Audio.Media.ENTRY_CONTENT_TYPE)
+            i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE, title)
+            if (!artist.isNullOrBlank()) i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST, artist)
+        } else {
+            i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+        }
+        if (target != null) i.setPackage(target)
+        return runCatching { ctx.startActivity(i); true }.getOrDefault(false)
+    }
+
+    private fun openSearch(ctx: Context, q: String, target: String?) {
+        val uri = when (target) {
+            SPOTIFY -> android.net.Uri.parse("spotify:search:" + android.net.Uri.encode(q))
+            else -> android.net.Uri.parse("https://music.youtube.com/search?q=" + android.net.Uri.encode(q))
+        }
+        val i = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (target == YT_MUSIC || target == SPOTIFY) i.setPackage(target)
+        runCatching { ctx.startActivity(i) }.onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     fun openPlayer(context: Context) {

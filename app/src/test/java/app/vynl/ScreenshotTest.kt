@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
@@ -404,6 +405,23 @@ class ScreenshotTest {
     @Test
     fun cratePhone() = crateShot("crate_phone", 0f)
 
+    @Test
+    fun crateQueue() {
+        app.vynl.music.SongQueue.clear()
+        crateShot("crate_queue_before", 0f)
+        compose.onNodeWithTag("crateQueue").performClick()
+        compose.waitForIdle()
+        assertTrue("queued", app.vynl.music.SongQueue.items.value.size == 1)
+        shootRaw("crate_queue")
+        // near the end of the current song the queued one starts and leaves the list
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        val st = MediaHub.state.value
+        val d = st.track!!.durationMs
+        app.vynl.music.SongQueue.onTick(compose.activity, st.copy(isPlaying = true, positionMs = d - 1500, updateTime = SystemClock.elapsedRealtime()))
+        assertTrue("started next", app.vynl.music.SongQueue.items.value.isEmpty())
+        app.vynl.music.SongQueue.clear()
+    }
+
     private fun crateShot(name: String, pulled: Float) {
         val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
         val recs = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
@@ -413,6 +431,7 @@ class ScreenshotTest {
         compose.setContent {
             VynlTheme {
                 app.vynl.ui.CrateContent(recs, loader = { r -> arts[recs.indexOf(r) % arts.size] }, onClose = {}, onSearch = {}, onPlay = { "" },
+                    onQueue = { r -> app.vynl.music.SongQueue.add(r.title, r.artist); "Auf der Warteliste ✓" },
                     startIndex = 7, pulledPreview = pulled)
             }
         }
@@ -950,6 +969,41 @@ class ScreenshotTest {
         compose.onRoot().performTouchInput { click(Offset(90f, 730f)) }
         compose.mainClock.advanceTimeBy(1500)
         assertTrue("tap mini record -> back", !Prefs.settings.value.lyricsOnly)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w400dp-h860dp-xhdpi")
+    fun phoneButtons() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true, showClock = true) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(400f, 500f)) }
+        compose.mainClock.advanceTimeBy(800)
+        grab("phone_controls")
+        compose.onNodeWithContentDescription("Lyrics").performClick(); compose.mainClock.advanceTimeBy(150)
+        assertTrue("lyrics button 1", !Prefs.settings.value.showLyrics)
+        compose.onNodeWithContentDescription("Lyrics").performClick(); compose.mainClock.advanceTimeBy(150)
+        assertTrue("lyrics button 2 (quick)", Prefs.settings.value.showLyrics)
+        // a real finger wobbles a little between down and up: the button must still react
+        compose.onNodeWithTag("bar_Anordnen").performTouchInput { down(center); moveBy(Offset(3f, 2f)); moveBy(Offset(-2f, 3f)); up() }
+        compose.mainClock.advanceTimeBy(700)
+        grab("phone_arrange")
+        compose.onNodeWithText("Fertig").assertExists()
+        // portrait: pull the lyrics box up - more room for lyrics, the record moves up
+        val h0 = Prefs.settings.value.lyricsHeight
+        compose.onRoot().performTouchInput { swipe(Offset(400f, 1100f), Offset(400f, 800f), 400) }
+        compose.mainClock.advanceTimeBy(700)
+        assertTrue("lyrics box taller", Prefs.settings.value.lyricsHeight > h0 + 0.1f)
+        grab("phone_lyrics_taller")
+        compose.onNodeWithText("Lyrics", substring = false).performTouchInput { down(center); moveBy(Offset(2f, -2f)); up() }
+        compose.mainClock.advanceTimeBy(700)
+        grab("phone_arrange_lyrics")
+        compose.onNodeWithText("Ansicht").assertExists()
         Prefs.update { Settings() }
     }
 

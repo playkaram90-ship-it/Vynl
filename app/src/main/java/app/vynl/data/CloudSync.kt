@@ -340,6 +340,9 @@ object CloudSync {
                 }
             }
             val localDesigns = File(app.filesDir, "designs.json").takeIf { it.exists() }?.readText()
+            val settingsBefore = prefsJson(settingsPrefs(), localOnlyKeys).toString()
+            val photoBefore = prefsJson(PhotoBg.prefs()).toString()
+            val photosBefore = localHash.filterKeys { it.startsWith("photo/") }
             val localStats = StatsStore.dataFile()?.takeIf { it.exists() }?.readText()
 
             // photos and record pictures
@@ -378,14 +381,19 @@ object CloudSync {
             }
             snap.getString("photo")?.let { writePrefs(PhotoBg.prefs(), JSONObject(it)) }
 
+            // reload only what really changed - a new photo set means decoding pictures again, that's not free
+            val settingsChanged = prefsJson(settingsPrefs(), localOnlyKeys).toString() != settingsBefore
+            val designsChanged = File(app.filesDir, "designs.json").takeIf { it.exists() }?.readText() != localDesigns
+            val photosNow = PhotoBg.files().map { (i, f) -> "photo/$i" to hashOf(f) }.toMap()
+            val photosChanged = photosNow != photosBefore || prefsJson(PhotoBg.prefs()).toString() != photoBefore
             withContext(Dispatchers.Main) {
-                Prefs.init(app)
-                DesignStore.init(app)
+                if (settingsChanged) Prefs.init(app)
+                if (designsChanged) DesignStore.init(app)
                 if (localStats != null) StatsStore.dataFile()?.writeText(localStats)
                 StatsStore.init(app)
                 File(app.cacheDir, "cloud_stats.json").takeIf { it.exists() }?.let { StatsStore.mergeJson(it.readText()); it.delete() }
-                PhotoBg.reloadFromDisk()
-                WidgetUpdater.requestUpdate(app)
+                if (photosChanged) PhotoBg.reloadFromDisk()
+                if (settingsChanged || designsChanged || photosChanged) WidgetUpdater.requestUpdate(app)
             }
             val (f, s, p) = localSnapshot()
             val dirty = merge && (keep.isNotEmpty() || f.filterKeys { it != "data/stats.json" } != remote.filterKeys { it != "data/stats.json" })

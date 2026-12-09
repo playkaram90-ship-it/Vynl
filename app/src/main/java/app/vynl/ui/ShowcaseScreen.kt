@@ -384,7 +384,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val sceneY by animateFloatAsState(settings.sceneY, if (arranging) snap() else spring(stiffness = 900f), label = "sy")
     val sceneZoom by animateFloatAsState(settings.sceneZoom, lay, label = "sz")
     val lyricsWidth by animateFloatAsState(settings.lyricsWidth, lay, label = "lw")
+    val lyricsHeight by animateFloatAsState(settings.lyricsHeight, if (arranging) snap() else lay, label = "lh")
     val panelState = rememberUpdatedState(panel)
+    val controlsState = rememberUpdatedState(controls)
     // double tap on the left / right side: 5 s back / ahead, every further tap 5 s more (like YouTube)
     var seekFlash by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var seekFlashKey by remember { mutableIntStateOf(0) }
@@ -397,6 +399,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         var chainSide = 0
         var chainUntil = Long.MIN_VALUE / 2
         var count = 0
+        var lastUpFree = false
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val now = down.uptimeMillis
@@ -404,7 +407,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val st0 = MediaHub.state.value
             val free = panelState.value == Panel.NONE && st0.canSeek && st0.track != null
             val chaining = free && side != 0 && side == chainSide && now < chainUntil
-            val double = free && side != 0 && now - lastUp < 320 && (down.position - lastUpPos).getDistance() < 140.dp.toPx()
+            // only when the buttons were hidden at the first tap - two quick taps on a button stay two button taps
+            val double = free && lastUpFree && side != 0 && now - lastUp < 320 && (down.position - lastUpPos).getDistance() < 140.dp.toPx()
+            val hiddenNow = !controlsState.value
             if (chaining || double) {
                 if (chaining) count++ else { count = 1; base = pendingBase }
                 val dur = st0.track?.durationMs ?: 0L
@@ -434,7 +439,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 if (!c.pressed) { up = c; break }
             }
             val u = up
-            if (u != null && !moved && u.uptimeMillis - now < 300) { lastUp = u.uptimeMillis; lastUpPos = u.position } else lastUp = Long.MIN_VALUE / 2
+            if (u != null && !moved && u.uptimeMillis - now < 300) { lastUp = u.uptimeMillis; lastUpPos = u.position; lastUpFree = hiddenNow } else lastUp = Long.MIN_VALUE / 2
         }
     }
 
@@ -464,7 +469,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             tween(650, easing = FastOutSlowInEasing), label = "lyricsSide")
         val lyricsVisible = lyricsOn || side > 0.01f
         val areaW = if (landscape) w - w * lyricsWidth * side else w
-        val areaH = if (!landscape) h - h * 0.5f * side else h
+        val areaH = if (!landscape) h - h * lyricsHeight * side else h
         val titleSpace = if (settings.showTitle && !lyricsOn) with(density) { 72.dp.toPx() } * (1f - side) else 0f
         val clockSp = clockBaseSize(with(density) { minOf(w, h).toDp().value }) * settings.clockScale
         val clockTop = settings.showClock && settings.clockPos.name.startsWith("TOP")
@@ -787,7 +792,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     .fillMaxSize().padding(top = with(density) { (if (settings.showClock && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) clockSpace else 0f).toDp() })
             } else {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
-                    .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { (h * 0.5f).toDp() })
+                    .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { (h * (1f - lyricsHeight)).toDp() })
             }
             LyricsView(
                 lyrics, position, lyricsLook, centered = !landscape || only,
@@ -808,7 +813,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 val lyricsBeside = landscape && !only
                 Box(
                     m.border(1.5.dp, onBg.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                        .pointerInput(lyricsBeside) {
+                        .pointerInput(lyricsBeside, landscape, only, h) {
                             // two fingers: lyrics bigger / smaller; one finger sideways (next to the record): more or less room
                             awaitEachGesture {
                                 val d0 = awaitFirstDown(requireUnconsumed = false)
@@ -830,6 +835,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                             var n = it
                                             if (pressed > 1 && zoom != 1f) n = n.copy(lyricsScale = (n.lyricsScale * zoom).coerceIn(0.5f, 2.4f))
                                             if (pressed == 1 && lyricsBeside && pan.x != 0f) n = n.copy(lyricsWidth = (n.lyricsWidth + (if (n.lyricsLeft) pan.x else -pan.x) / w).coerceIn(0.25f, 0.7f))
+                                            // portrait: pull the lyrics box up for more lyrics (the record moves up), down for less
+                                            if (pressed == 1 && !landscape && !only && pan.y != 0f) n = n.copy(lyricsHeight = (n.lyricsHeight - pan.y / h).coerceIn(0.3f, 0.75f))
                                             n
                                         }
                                     }
@@ -838,7 +845,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             }
                         },
                 ) {
-                    Text("Lyrics  ·  zwei Finger = Größe" + (if (lyricsBeside) "  ·  seitlich ziehen = Platz" else "") + "  ·  antippen = Farben", color = onBg.copy(alpha = 0.7f),
+                    Text("Lyrics  ·  zwei Finger = Größe" + (if (lyricsBeside) "  ·  seitlich ziehen = Platz" else if (!landscape && !only) "  ·  hoch/runter ziehen = Platz" else "") + "  ·  antippen = Farben", color = onBg.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(10.dp))
                 }
             }
@@ -1013,7 +1020,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.DESIGN -> DesignPanel(art, track, settings.selectedDesignId, settings.hiddenDesigns, g, onEdit = { poke++; panel = Panel.EDIT }) { poke++ }
                                     Panel.EDIT -> EditPanel(design, art, g) { poke++ }
                                     Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g, startTab) { poke++ }
-                                    Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape, startTab, onArrange = { poke++; panel = Panel.ARRANGE }) { poke++ }
+                                    Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape, startTab, lyricsBelow = lyricsOn && !landscape && !only, onArrange = { poke++; panel = Panel.ARRANGE }) { poke++ }
                                     Panel.ARRANGE -> ArrangeHelp(g, settings.discOnTop, if (lyricsOn && landscape && !only) settings.lyricsLeft else null,
                                         onSides = { left -> poke++; Prefs.update { it.copy(lyricsLeft = left) } },
                                         onColors = { p, t -> poke++; openFromArrange(p, t) },
@@ -1695,7 +1702,7 @@ private fun ArrangeHelp(
     ) {
         // the one button that does it for you
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconChip(Icons.Rounded.Casino, "Zufällig anordnen", true, g, Modifier.weight(1.6f).testTag("shuffleArrange")) { shuffleArrangement() }
+            IconChip(Icons.Rounded.Casino, "Zufällig anordnen", true, g, Modifier.weight(1.5f).testTag("shuffleArrange")) { shuffleArrangement() }
             IconChip(Icons.Rounded.Refresh, "Standard", false, g, Modifier.weight(1f), onReset)
             IconChip(Icons.Rounded.Check, "Fertig", false, g, Modifier.weight(1f), onDone)
         }

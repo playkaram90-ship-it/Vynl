@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.14.0.apk`](apk/Vinyla-v2.14.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vinyla-v2.15.0.apk`](apk/Vinyla-v2.15.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -79,6 +79,10 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Mit Google synchronisieren (neu in 2.14)** – in den Einstellungen „Mit Google anmelden“: Fotos, eigene Platten, Designs, Einstellungen und Statistik sind auf Handy und Tablet gleich; Änderungen gehen automatisch mit (Firebase, jeder sieht nur seine eigenen Daten). Beim ersten Anmelden wird zusammengeführt, nichts geht verloren
 - **Lyrics wegwischen (neu in 2.14)** – Platte/Cover nach rechts wischen: Lyrics gleiten weg, die Platte wird groß; nach links: Lyrics kommen zurück
 - **Überrasch mich, geteilt (neu in 2.14)** – links „Überrasch mich“ ändert alles; rechts „Bild bleibt“ behält den Hintergrund – und passen die Farben schon zum Bild, auch die Farben, neu sind dann nur Schrift, Lyrics-Stil, Anordnung, Tonarm und Rahmen
+- **Knöpfe auf dem Handy (neu in 2.15)** – Tippen klappt jetzt auch, wenn der Finger beim Drücken leicht wackelt (vorher brach Android den Druck ab); zwei schnelle Taps auf einen Knopf werden nicht mehr als „5 s spulen“ gedeutet
+- **Hochformat: Lyrics-Platz ziehen (neu in 2.15)** – beim Anordnen den Lyrics-Kasten hoch/runter ziehen (oder Layout → „Platz für Lyrics“): mehr Lyrics, Platte rückt nach oben
+- **Plattenkiste spielt wirklich (neu in 2.15)** – Knöpfe „Abspielen“ und „Warteliste“; Vinyla prüft, ob der Song wirklich läuft, und probiert sonst den nächsten Weg (zuletzt: Suche in der Musik-App öffnen)
+- **Warteliste (neu in 2.15)** – Vinylas eigene Liste: kurz vor Ende eines Songs startet der nächste aus der Liste
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen

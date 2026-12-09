@@ -47,9 +47,24 @@ fun Modifier.glass(g: GlassColors, shape: Shape = RoundedCornerShape(50)): Modif
 
 /** Swallows touches that reach this area so they don't also hide the controls / skip songs behind it. */
 fun Modifier.blockParentGestures(): Modifier = pointerInput(Unit) {
+    // Taking every tiny finger wobble away would also cancel the button under the finger (Android cancels a
+    // press when its movement gets consumed) - so presses and lifts are always taken, movement only once it
+    // is a real drag. Before that, the screen behind ignores it anyway (it waits for the same distance).
+    val slop = viewConfiguration.touchSlop * 0.8f
     awaitPointerEventScope {
+        val downs = HashMap<androidx.compose.ui.input.pointer.PointerId, androidx.compose.ui.geometry.Offset>()
         while (true) {
-            awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
+            val ev = awaitPointerEvent(PointerEventPass.Main)
+            ev.changes.forEach { c ->
+                when {
+                    c.pressed && !c.previousPressed -> { downs[c.id] = c.position; c.consume() }
+                    !c.pressed -> { downs.remove(c.id); c.consume() }
+                    else -> {
+                        val d0 = downs[c.id]
+                        if (d0 == null || (c.position - d0).getDistance() > slop) { downs.remove(c.id); c.consume() }
+                    }
+                }
+            }
         }
     }
 }

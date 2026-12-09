@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -116,7 +120,8 @@ fun CrateDialog(onDismiss: () -> Unit) {
             reloadKey = version,
             onClose = onDismiss,
             onSearch = { searchOpen = true },
-            onPlay = { r -> MediaHub.playFromSearch(context, "${r.artist} ${r.title}".trim()) },
+            onPlay = { r -> MediaHub.playFromSearch(context, "${r.artist} ${r.title}".trim(), r.title, r.artist) },
+            onQueue = { r -> if (app.vynl.music.SongQueue.add(r.title, r.artist)) "Auf der Warteliste ✓ – kommt nach diesem Song" else "Steht schon auf der Warteliste" },
         )
     }
 }
@@ -158,6 +163,7 @@ fun CrateContent(
     onClose: () -> Unit,
     onSearch: () -> Unit,
     onPlay: (CrateRecord) -> String,
+    onQueue: ((CrateRecord) -> String)? = null,
     reloadKey: Int = 0,
     startIndex: Int = 0,
     pulledPreview: Float = 0f,
@@ -241,6 +247,7 @@ fun CrateContent(
                     SleeveQuad(i, project(wPx / 2 + x + shift, floorY, size, a * 74f, camera), dim, focus)
                 }
 
+                val quadsNow = androidx.compose.runtime.rememberUpdatedState(quads)
                 Canvas(
                     Modifier.fillMaxSize()
                         .pointerInput(n) {
@@ -257,9 +264,10 @@ fun CrateContent(
                                 scope.launch { pos.snapTo((pos.value - dx / step).coerceIn(-0.45f, n - 1 + 0.45f)) }
                             }
                         }
-                        .pointerInput(n, quads.size) {
+                        .pointerInput(n) {
                             detectTapGestures { o ->
-                                val hit = quads.asReversed().firstOrNull { it.contains(o.x, o.y) } ?: return@detectTapGestures
+                                // the sleeves move while you flip: always test against where they are now
+                                val hit = quadsNow.value.asReversed().firstOrNull { it.contains(o.x, o.y) } ?: return@detectTapGestures
                                 if (hit.focus && abs(pos.value - hit.index) < 0.2f) play(hit.index) else goTo(hit.index)
                             }
                         },
@@ -346,6 +354,22 @@ fun CrateContent(
                         color = if (info != null) Color(0xFFFFB86B) else Color.White.copy(alpha = 0.5f),
                         fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
                     )
+                    // big, clear buttons for the record in front
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CrateButton(Icons.Rounded.PlayArrow, "Abspielen", strong = true, tag = "cratePlay") { play(focused) }
+                        if (onQueue != null) CrateButton(Icons.AutoMirrored.Rounded.PlaylistAdd, "Warteliste", strong = false, tag = "crateQueue") {
+                            records.getOrNull(focused)?.let { info = onQueue(it) }
+                        }
+                    }
+                    val queue by app.vynl.music.SongQueue.items.collectAsStateWithLifecycle()
+                    if (queue.isNotEmpty()) {
+                        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Als Nächstes: " + queue.joinToString("  ·  ") { it.title }, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Text("  leeren", color = Color(0xFFFFB86B), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { app.vynl.music.SongQueue.clear() }.padding(6.dp))
+                        }
+                    }
                 }
             }
         }
@@ -452,4 +476,18 @@ private fun renderRecord(art: Bitmap?, rec: CrateRecord): Bitmap {
     c.restore()
     p.color = 0xFFDADADA.toInt(); c.drawCircle(cx, cx, r * 0.025f, p)
     return b
+}
+
+@Composable
+private fun CrateButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, strong: Boolean, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(if (strong) Color.White else Color.White.copy(alpha = 0.12f))
+            .clickable(onClick = onClick).testTag(tag)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (strong) Color.Black else Color.White, modifier = Modifier.size(20.dp))
+        Text(" $label", color = if (strong) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
 }
