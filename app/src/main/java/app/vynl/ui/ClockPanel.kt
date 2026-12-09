@@ -114,7 +114,8 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                     }
                 }
                 Label("Farbe", g)
-                Segmented(app.vynl.data.ClockColor.entries.map { it.label }, settings.clockColorMode.ordinal, g) { i -> set { it.copy(clockColorMode = app.vynl.data.ClockColor.entries[i]) } }
+                AutoMatchSwitch(g)
+                Segmented(app.vynl.data.ClockColor.entries.map { it.label }, settings.clockColorMode.ordinal, g) { i -> set { it.copy(clockColorMode = app.vynl.data.ClockColor.entries[i], autoMatch = it.autoMatch && i == 0) } }
                 if (settings.clockColorMode == app.vynl.data.ClockColor.CUSTOM) {
                     val suggestions = (NeonColors + ColorUtil.palette(art, 4)).distinct()
                     ColorPickerPro(settings.clockColor, { c -> set { it.copy(clockColor = c) } }, suggestions, g)
@@ -183,11 +184,11 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
         }
         if (settings.visualizer != Visualizer.OFF) {
             Label("Farbe vom Licht", g)
-            Segmented(LyricsColorMode.entries.map { it.label }, settings.vizColorMode.ordinal, g) { i -> set { it.copy(vizColorMode = LyricsColorMode.entries[i]) } }
+            Segmented(LyricsColorMode.entries.map { it.label }, settings.vizColorMode.ordinal, g) { i -> set { it.copy(vizColorMode = LyricsColorMode.entries[i], autoMatch = it.autoMatch && i == 0) } }
             if (settings.vizColorMode == LyricsColorMode.CUSTOM) {
                 ColorPickerPro(settings.vizColor, { c -> set { it.copy(vizColor = c) } }, NeonColors, g)
             } else if (settings.vizColorMode == LyricsColorMode.AUTO) {
-                Text("Passt sich bei jedem Lied automatisch ans Cover an.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+                AutoMatchSwitch(g)
             }
         }
         Label("Vintage: Staub & Kratzer  ·  ${(settings.dust * 100).roundToInt()} %", g)

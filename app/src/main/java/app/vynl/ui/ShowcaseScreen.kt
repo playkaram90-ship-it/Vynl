@@ -123,6 +123,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -143,6 +144,7 @@ import app.vynl.data.DesignStore
 import app.vynl.data.MAX_RPM
 import app.vynl.data.MIN_RPM
 import app.vynl.data.Prefs
+import app.vynl.data.matchAll
 import app.vynl.data.SpinSpeed
 import app.vynl.lyrics.LyricsRepo
 import app.vynl.music.MediaHub
@@ -262,7 +264,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     // "Neuer Look bei jedem Lied": the same song always gets the same look
     LaunchedEffect(st.track?.key, settings.autoLook) {
         val t = st.track
-        if (settings.autoLook && t != null) surprise(t.art, app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong())
+        if (settings.autoLook && t != null) surprise(t.art, app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong(), perSong = true)
     }
 
     // several own photos: another one for every new song
@@ -317,9 +319,21 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     LaunchedEffect(vizOn, st.isPlaying) {
         while (vizOn && isActive) { withFrameNanos { vizTime = it / 1_000_000 } }
     }
-    val vizAccent = remember(art, settings.vizColorMode, settings.vizColor) { vizColors(art, settings.vizColorMode, settings.vizColor) }
+    // the leading picture for every "passend" colour: your own photo when it is the background, otherwise the cover
+    val photoVer by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
+    val leadArt = remember(art, settings.bgMode, photoVer) {
+        if (settings.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.has()) app.vynl.data.PhotoBg.thumb(app.vynl.data.PhotoBg.current, 160, 160) ?: art else art
+    }
+    val frameColor = remember(leadArt, settings.autoMatch, settings.frameColor, onBg) {
+        if (!settings.autoMatch || leadArt == null) settings.frameColor else {
+            val pal = ColorUtil.palette(leadArt, 4)
+            val accent = pal.maxByOrNull { ColorUtil.saturation(it) } ?: ColorUtil.dominant(leadArt)
+            if (onBg.red < 0.5f) ColorUtil.pastel(accent) else ColorUtil.darkTint(accent, 0.35f)
+        }
+    }
+    val vizAccent = remember(leadArt, settings.vizColorMode, settings.vizColor) { vizColors(leadArt, settings.vizColorMode, settings.vizColor) }
     val dustBmp = remember(settings.dust) { if (settings.dust > 0.01f) VinylRenderer.renderDust(1024, settings.dust).asImageBitmap() else null }
-    val lyricsLook = rememberLyricsLook(settings, art, onBg)
+    val lyricsLook = rememberLyricsLook(settings, leadArt, onBg)
 
     // --- tonearm: follows playback, unless the user is holding it ---
     var armDrag by remember { mutableStateOf<Float?>(null) }
@@ -428,7 +442,18 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val landscape = w >= h
         val lyricsOn = settings.showLyrics
         // "Nur Lyrics": lyrics over the whole screen, small spinning record in the corner
-        val only = lyricsOn && settings.lyricsOnly
+        val onlyTarget = lyricsOn && settings.lyricsOnly
+        // morph between the two: the record flies (in a soft arc) and shrinks into the corner or grows back,
+        // the cover folds into it, the lyrics fade out in the old place and in at the new one
+        val morph = remember { Animatable(if (onlyTarget) 1f else 0f) }
+        LaunchedEffect(onlyTarget) {
+            morph.animateTo(if (onlyTarget) 1f else 0f, tween(800, easing = FastOutSlowInEasing))
+        }
+        val mv = morph.value
+        val morphing = mv > 0.003f && mv < 0.997f
+        val only = if (morphing) mv > 0.5f else onlyTarget
+        // lyrics and texts: gone in the middle of the morph
+        val lyricsFade = if (morphing) abs(mv * 2f - 1f) else 1f
         val miniR = minOf(w, h) * 0.085f
         val miniMargin = with(density) { 28.dp.toPx() }
         // area used by the record scene (the rest shows lyrics)
@@ -438,7 +463,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val clockSp = clockBaseSize(with(density) { minOf(w, h).toDp().value }) * settings.clockScale
         val clockTop = settings.showClock && settings.clockPos.name.startsWith("TOP")
         val clockBottom = settings.showClock && !clockTop
-        val clockSpace = if (settings.showClock && !only) with(density) { clockSp.dp.toPx() } * (1.25f + (if (settings.clockDate) 0.35f else 0f)) + with(density) { 24.dp.toPx() } else 0f
+        val clockSpace = if (settings.showClock && !(only && !morphing)) with(density) { clockSp.dp.toPx() } * (1.25f + (if (settings.clockDate) 0.35f else 0f)) + with(density) { 24.dp.toPx() } else 0f
         val sceneW0 = areaW * 0.92f
         val sceneH0 = (areaH - titleSpace - (if (lyricsOn && landscape && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) 0f else clockSpace)) * 0.9f
         val sceneW = sceneW0 * sceneZoom
@@ -448,7 +473,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val ox = areaW * 0.04f + drift.x + sceneX * w - sceneW0 * (sceneZoom - 1f) / 2f + (if (lyricsLeftNow) w - areaW else 0f)
         val oy = (areaH - titleSpace - (if (clockShift > 0f || clockBottom) clockSpace else 0f)) * 0.05f + clockShift + drift.y + sceneY * h - sceneH0 * (sceneZoom - 1f) / 2f
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f, discScale, coverScale, discOut)
-        val discPx = (((if (only) miniR else base.r) * 2 / 48f).roundToInt() * 48).coerceAtLeast(48)
+        val discPx = (((if (only && !morphing) miniR else base.r) * 2 / 48f).roundToInt() * 48).coerceAtLeast(48)
         val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
         val sheen = remember(discPx, settings.sheen) { VinylRenderer.renderSheen(discPx, settings.sheen).asImageBitmap() }
         val nativePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
@@ -642,10 +667,37 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     app.vynl.data.PhotoBg.render((texW * f).roundToInt().coerceAtLeast(1), (texH * f).roundToInt().coerceAtLeast(1), 0f, settings.photoDim)?.asImageBitmap()
                 } else texture ?: blur ?: art?.asImageBitmap()
             }
-            WindowGlass(snowy, Modifier.fillMaxSize(), lensView, drops = wet)
+            WindowGlass(snowy, Modifier.fillMaxSize(), lensView, drops = wet, calm = panel != Panel.NONE)
         }
 
-        if (only) Canvas(Modifier.fillMaxSize().then(gestures)) {
+        if (morphing) Canvas(Modifier.fillMaxSize()) {
+            val l = VinylRenderer.sceneLayout(sceneW, sceneH, slide.value, discScale, coverScale, discOut)
+            val t = mv
+            val fx = l.cx + ox; val fy = l.cy + oy
+            val mx = miniMargin + miniR + drift.x; val my = size.height - miniMargin - miniR + drift.y
+            val arc = kotlin.math.sin(t * Math.PI).toFloat() * minOf(size.width, size.height) * 0.07f
+            val cx = fx + (mx - fx) * t
+            val cy = fy + (my - fy) * t - arc
+            val r = l.r + (miniR - l.r) * t
+            // the cover and the tonearm fold into the record and fade
+            val fold = (1f - t * 1.7f).coerceIn(0f, 1f)
+            if (fold > 0.01f) {
+                drawIntoCanvas { c -> c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = fold }) }
+                val k = 0.55f + 0.45f * fold
+                scale(k, k, Offset(cx, cy)) {
+                    drawIntoCanvas { c ->
+                        val rect = android.graphics.RectF(l.sleeve.left + ox + (cx - fx), l.sleeve.top + oy + (cy - fy), l.sleeve.right + ox + (cx - fx), l.sleeve.bottom + oy + (cy - fy))
+                        VinylRenderer.drawSleeve(c.nativeCanvas, rect, art, nativePaint, settings.coverFrame, frameColor, coverTilt * fold)
+                    }
+                }
+                if (settings.showTonearm) {
+                    if (l.vertical) rotate(90f, Offset(cx, cy)) { drawTonearm(cx, cy, r, arm, settings.tonearmStyle) } else drawTonearm(cx, cy, r, arm, settings.tonearmStyle)
+                }
+                drawIntoCanvas { it.restore() }
+            }
+            drawCircle(Color.Black.copy(alpha = 0.2f), r, Offset(cx + r * 0.03f, cy + r * 0.06f))
+            drawDisc(disc, sheen, cx, cy, r, discPx, angle, dustBmp)
+        } else if (only) Canvas(Modifier.fillMaxSize().then(gestures)) {
             val cx = miniMargin + miniR + drift.x
             val cy = size.height - miniMargin - miniR + drift.y
             drawCircle(Color.Black.copy(alpha = 0.2f), miniR, Offset(cx + miniR * 0.03f, cy + miniR * 0.06f))
@@ -666,7 +718,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val sleeve = {
                 drawIntoCanvas { c ->
                     val rect = android.graphics.RectF(l.sleeve.left + ox, l.sleeve.top + oy, l.sleeve.right + ox, l.sleeve.bottom + oy)
-                    VinylRenderer.drawSleeve(c.nativeCanvas, rect, art, nativePaint, settings.coverFrame, settings.frameColor, coverTilt)
+                    VinylRenderer.drawSleeve(c.nativeCanvas, rect, art, nativePaint, settings.coverFrame, frameColor, coverTilt)
                 }
             }
             if (settings.discOnTop) { sleeve(); record() } else { record(); sleeve() }
@@ -691,8 +743,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val (x0, y0, boxW) = if (base.vertical) Triple(base.cx + ox - base.r, base.cy + oy + base.r + gap, base.r * 2)
                 else Triple(base.sleeve.left + ox, base.sleeve.bottom + oy + gap, sw)
             val titleSp = with(density) { (sw * 0.052f).toSp() }.value.coerceIn(12f, 24f)
-            val infoAlpha = ((slide.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
-            val (c1, c2) = remember(art, onBg) { autoLyricsColors(art, onBg.red > 0.5f).let { Color(it.first) to Color(it.second) } }
+            val infoAlpha = ((slide.value - 0.6f) / 0.4f).coerceIn(0f, 1f) * lyricsFade
+            val (c1, c2) = remember(leadArt, onBg) { autoLyricsColors(leadArt, onBg.red > 0.5f).let { Color(it.first) to Color(it.second) } }
             val gradient = settings.songInfo == app.vynl.data.SongInfo.GRADIENT
             val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2))
             Column(
@@ -726,7 +778,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
             }
             LyricsView(
-                lyrics, position, lyricsLook, centered = !landscape || only, modifier = m,
+                lyrics, position, lyricsLook, centered = !landscape || only,
+                modifier = m.graphicsLayer { alpha = lyricsFade; val k = 0.94f + 0.06f * lyricsFade; scaleX = k; scaleY = k },
                 mode = settings.lyricsMode, big = only, scale = settings.lyricsScale, fill = settings.lyricsFill,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
@@ -802,7 +855,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 
         if (only && track != null) {
             Column(
-                Modifier.align(Alignment.BottomStart)
+                Modifier.graphicsLayer { alpha = lyricsFade }.align(Alignment.BottomStart)
                     .padding(start = with(density) { (miniMargin + miniR * 2).toDp() } + 16.dp, bottom = with(density) { (miniMargin + miniR * 0.55f).toDp() })
                     .widthIn(max = 360.dp),
             ) {
@@ -837,7 +890,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 app.vynl.data.ClockPos.BOTTOM_RIGHT -> Alignment.BottomEnd
             }
             ClockView(
-                settings, art, onBg, androidx.compose.ui.unit.TextUnit(clockSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                settings, leadArt, onBg, androidx.compose.ui.unit.TextUnit(clockSp, androidx.compose.ui.unit.TextUnitType.Sp),
                 center = pos == app.vynl.data.ClockPos.TOP_CENTER,
                 alignEnd = pos == app.vynl.data.ClockPos.TOP_RIGHT || pos == app.vynl.data.ClockPos.BOTTOM_RIGHT,
                 modifier = Modifier.align(align).padding(horizontal = 14.dp, vertical = 8.dp)
@@ -1214,7 +1267,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
  * "Überrasch mich": a complete random look that still fits the cover - a pretty record (mostly the
  * cover-coloured ones), a background, sometimes a frame and a crooked cover, tonearm and lyrics font.
  */
-private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
+private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Boolean = false) {
     val r = kotlin.random.Random(seed)
     fun <T> List<T>.pick() = this[r.nextInt(size)]
     // read the cover: how bright, how colourful, warm or cool - and build everything from that
@@ -1253,9 +1306,11 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
     val accent = pal.maxByOrNull { ColorUtil.saturation(it) } ?: dom
     val frameColor = if (light) ColorUtil.pastel(accent) else ColorUtil.darkTint(accent, 0.35f)
     val (font, fx) = clockLooks.pick()
-    // your own photos join in: sometimes one of them, and another one if a photo is already showing
-    val usePhoto = app.vynl.data.PhotoBg.has() && (cur.bgMode == BgMode.PHOTO || r.nextInt(3) == 0)
-    if (usePhoto && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
+    // your own photo stays when it is showing ("Bild bleibt"); only "Wechselt pro Lied" or the button may take another one.
+    // A new look for every song never throws your photo away.
+    val keepPhoto = cur.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.has()
+    val usePhoto = keepPhoto || (!perSong && app.vynl.data.PhotoBg.has() && r.nextInt(3) == 0)
+    if (usePhoto && !perSong && (cur.photoRotate || !keepPhoto) && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
     Prefs.update {
         it.copy(
             selectedDesignId = records.pick(),
@@ -1266,41 +1321,10 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
             discOnTop = r.nextInt(3) == 0,
             tonearmStyle = arms.pick(),
             lyricsFont = app.vynl.data.LyricsFont.entries.pick(),
-            // every colour follows the cover
-            lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO,
-            vizColorMode = app.vynl.data.LyricsColorMode.AUTO,
-            clockColorMode = app.vynl.data.ClockColor.DARK,
             clockFont = font, clockEffect = fx,
-        )
+        ).matchAll() // every colour follows the leading picture: the photo when it is the background, else the cover
     }
-    // with your own photo behind it, the colours come from the photo instead
-    if (usePhoto) matchPhoto()
     MediaHub.refresh()
-}
-
-/**
- * Your own photo leads: lyrics, clock, music light and the cover frame all take their colours from it
- * (bright glowing tones on a dark picture, deep tones on a light one).
- */
-private fun matchPhoto() {
-    val pal = app.vynl.data.PhotoBg.palette(6)
-    if (pal.isEmpty()) return
-    val dark = !ColorUtil.isLight(app.vynl.data.PhotoBg.tone())
-    fun hsv(c: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
-    val vivid = pal.sortedByDescending { ColorUtil.saturation(it) }
-    val a1 = vivid.first()
-    // a second colour with a clearly different hue, for the clock
-    val a2 = vivid.drop(1).firstOrNull { val d = kotlin.math.abs(hsv(it)[0] - hsv(a1)[0]); minOf(d, 360f - d) > 35f && ColorUtil.saturation(it) > 0.15f } ?: a1
-    fun glow(c: Int): Int { val h = hsv(c); h[1] = h[1].coerceIn(0.45f, 0.9f); h[2] = if (dark) 0.95f else 0.45f; return android.graphics.Color.HSVToColor(h) }
-    Prefs.update {
-        it.copy(
-            lyricsColorMode = app.vynl.data.LyricsColorMode.CUSTOM, lyricsColor = glow(a1),
-            vizColorMode = app.vynl.data.LyricsColorMode.CUSTOM, vizColor = glow(a1),
-            clockColorMode = app.vynl.data.ClockColor.CUSTOM, clockColor = glow(a2),
-            coverFrame = if (it.coverFrame == app.vynl.data.CoverFrame.NONE) app.vynl.data.CoverFrame.COLOR else it.coverFrame,
-            frameColor = if (dark) ColorUtil.darkTint(a1, 0.35f) else ColorUtil.pastel(a1),
-        )
-    }
 }
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */
@@ -1311,7 +1335,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
     val s by Prefs.settings.collectAsStateWithLifecycle()
     // Android's photo picker: no permission needed, you only share the one picture you choose
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) { Prefs.update { it.copy(bgMode = BgMode.PHOTO) }; matchPhoto() }
+        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) { Prefs.update { it.copy(bgMode = BgMode.PHOTO).matchAll() } }
     }
     fun pick() = picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion) {
@@ -1343,7 +1367,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                     Box(
                         Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(10.dp))
                             .border(if (cur) 2.dp else 1.dp, if (cur) g.content else g.content.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                            .tap { onInteract(); app.vynl.data.PhotoBg.select(i); matchPhoto() },
+                            .tap { onInteract(); app.vynl.data.PhotoBg.select(i) },
                     ) {
                         androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         if (cur && thumbs.size > 1) Icon(Icons.Rounded.Close, "Entfernen", tint = Color.White,
@@ -1361,7 +1385,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                 onInteract(); Prefs.update { it.copy(photoRotate = i == 1) }
             }
             IconChip(Icons.Rounded.OpenWith, "Bild verschieben & zoomen", false, g, Modifier.fillMaxWidth()) { onInteract(); onAdjust() }
-            IconChip(Icons.Rounded.Colorize, "Alle Farben an dieses Bild anpassen", false, g, Modifier.fillMaxWidth()) { onInteract(); matchPhoto() }
+            AutoMatchSwitch(g, onInteract)
             Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
             GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
             Text("Abdunkeln  ·  ${(s.photoDim * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
@@ -1628,5 +1652,5 @@ private val clockLooks = listOf(
 private fun clockStyleFor(seed: Long) {
     val r = kotlin.random.Random(seed xor 0x5EEDL)
     val (font, fx) = clockLooks[r.nextInt(clockLooks.size)]
-    Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = app.vynl.data.ClockColor.DARK) }
+    Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = if (it.autoMatch) app.vynl.data.ClockColor.AUTO else app.vynl.data.ClockColor.DARK) }
 }

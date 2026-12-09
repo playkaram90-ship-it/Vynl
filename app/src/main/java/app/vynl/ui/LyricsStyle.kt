@@ -68,7 +68,7 @@ private fun fit(c: Int, darkBg: Boolean): Int {
     else AColor.HSVToColor(floatArrayOf(h[0], h[1].coerceAtLeast(0.65f), h[2].coerceIn(0.35f, 0.6f)))
 }
 
-private fun shiftHue(c: Int, deg: Float): Int { val h = hsv(c); h[0] = (h[0] + deg + 360f) % 360f; return AColor.HSVToColor(h) }
+internal fun shiftHue(c: Int, deg: Float): Int { val h = hsv(c); h[0] = (h[0] + deg + 360f) % 360f; return AColor.HSVToColor(h) }
 
 /** Two colours for the sung part, picked from the cover. Grey covers get a soft silver/graphite look. */
 fun autoLyricsColors(art: Bitmap?, darkBg: Boolean): Pair<Int, Int> {

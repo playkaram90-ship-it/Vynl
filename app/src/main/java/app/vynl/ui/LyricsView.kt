@@ -90,8 +90,8 @@ fun LyricsView(
     val clean = fill == app.vynl.data.LyricsFill.CLEAN
     val glow = if (clean) Shadow(look.sungA.copy(alpha = 0.28f), blurRadius = 14f) else Shadow(look.glow, blurRadius = 30f)
     when (state) {
-        is LyricsState.Synced -> if (mode == app.vynl.data.LyricsMode.FOCUS) {
-            FocusLyrics(state.lines, positionMs, look, big, livePosition ?: { positionMs }, modifier, scale, clean)
+        is LyricsState.Synced -> if (mode != app.vynl.data.LyricsMode.LIST) {
+            FocusLyrics(state.lines, positionMs, look, big, livePosition ?: { positionMs }, modifier, scale, clean, mode)
         } else {
             val lines = state.lines
             // Arabic songs look best centred; Latin text sits at the side in landscape

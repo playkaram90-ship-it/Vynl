@@ -39,7 +39,7 @@ enum class ClockFont(val label: String) {
 }
 
 /** Where the clock colour comes from. "Cover dunkel" = deep, dark tones of the cover. */
-enum class ClockColor(val label: String) { AUTO("Cover"), DARK("Dunkel"), WHITE("Schlicht"), CUSTOM("Eigene") }
+enum class ClockColor(val label: String) { AUTO("Passend"), DARK("Dunkel"), WHITE("Schlicht"), CUSTOM("Eigene") }
 
 /** How the clock is drawn. */
 enum class ClockEffect(val label: String) {
@@ -62,7 +62,7 @@ enum class Visualizer(val label: String) { OFF("Aus"), GLOW("Leuchtring"), BARS(
 enum class TonearmStyle(val label: String) { WHITE("Weiß"), CHROME("Metall"), WOOD("Holz"), BLACK_GOLD("Schwarz-Gold") }
 
 /** Where the lyrics colours come from. */
-enum class LyricsColorMode(val label: String) { AUTO("Vom Cover"), WHITE("Schlicht"), CUSTOM("Eigene") }
+enum class LyricsColorMode(val label: String) { AUTO("Passend"), WHITE("Schlicht"), CUSTOM("Eigene") }
 
 /** Font pairs: one for Latin text, one for Arabic. */
 enum class LyricsFont(val label: String) {
@@ -70,7 +70,7 @@ enum class LyricsFont(val label: String) {
 }
 
 /** How the lyrics move: scrolling list, or one big line at a time with words popping in. */
-enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus") }
+enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("Wort-Pop"), WAVE("Farbwelle") }
 
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
@@ -167,6 +167,11 @@ data class Settings(
     val photoDim: Float = 0.15f,
     /** Several own photos: a different one for every song. */
     val photoRotate: Boolean = false,
+    /**
+     * "Alles passt sich an": lyrics, music light, clock and cover frame take their colours from the leading
+     * picture - your own photo when it is the background, otherwise the cover of the song - new with every song.
+     */
+    val autoMatch: Boolean = true,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -248,6 +253,7 @@ object Prefs {
             photoBlur = sp.getFloat("photoBlur", d.photoBlur),
             photoDim = sp.getFloat("photoDim", d.photoDim),
             photoRotate = sp.getBoolean("photoRotate", d.photoRotate),
+            autoMatch = sp.getBoolean("autoMatch", d.autoMatch),
         )
     }
 
@@ -358,6 +364,15 @@ object Prefs {
             .putFloat("photoBlur", n.photoBlur)
             .putFloat("photoDim", n.photoDim)
             .putBoolean("photoRotate", n.photoRotate)
+            .putBoolean("autoMatch", n.autoMatch)
             .apply()
     }
 }
+
+/** Turns "Alles passt sich an" on: every colour follows the leading picture again. */
+fun Settings.matchAll(): Settings = copy(
+    autoMatch = true,
+    lyricsColorMode = LyricsColorMode.AUTO,
+    vizColorMode = LyricsColorMode.AUTO,
+    clockColorMode = ClockColor.AUTO,
+)

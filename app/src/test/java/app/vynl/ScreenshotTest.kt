@@ -353,6 +353,12 @@ class ScreenshotTest {
     @Test
     fun showcasePhone() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_phone") { app.vynl.ui.ShowcaseScreen() } }
 
+    private fun grab(name: String) = compose.activityRule.scenario.onActivity { a ->
+        val v = a.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b)); save(b, name)
+    }
+
     private fun save(b: Bitmap, name: String) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
 
@@ -452,6 +458,15 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsOnlyArabic() = lyricsModeShot("lyrics_only_arabic", app.vynl.data.LyricsMode.FOCUS, true, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyPop() = lyricsModeShot("lyrics_only_pop", app.vynl.data.LyricsMode.POP, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyWave() = lyricsModeShot("lyrics_only_wave", app.vynl.data.LyricsMode.WAVE, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsWaveBeside() = lyricsModeShot("lyrics_wave", app.vynl.data.LyricsMode.WAVE, false, false)
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsOnlyList() = lyricsModeShot("lyrics_only_list", app.vynl.data.LyricsMode.LIST, true, false)
@@ -770,12 +785,18 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun photoColorsMatch() {
         app.vynl.data.PhotoBg.set(fakePhoto())
-        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        app.vynl.data.PhotoBg.add(pinkArt())
+        app.vynl.data.PhotoBg.select(app.vynl.data.PhotoBg.slots().first())
+        val before = app.vynl.data.PhotoBg.current
+        playingWith(greenArt(), "Green Hours", "Mira")
+        // "Neuer Look bei jedem Lied" + "Bild bleibt": the photo must stay, colours follow the photo
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.5f, showLyrics = true, showClock = true, clockScale = 0.5f,
-            visualizer = app.vynl.data.Visualizer.GLOW, selectedDesignId = "preset_auto_floral") }
-        manualShot("photo_colors", listOf(" Hintergrund", "Alle Farben an dieses Bild anpassen"))
+            visualizer = app.vynl.data.Visualizer.GLOW, selectedDesignId = "preset_auto_floral", autoLook = true, photoRotate = false,
+            lyricsColorMode = app.vynl.data.LyricsColorMode.CUSTOM, autoMatch = false) }
+        manualShot("photo_colors", listOf(" Hintergrund"))
         val s = lastSettings!!
-        assertTrue(s.lyricsColorMode == app.vynl.data.LyricsColorMode.CUSTOM && s.clockColorMode == app.vynl.data.ClockColor.CUSTOM)
+        assertTrue("photo kept", s.bgMode == app.vynl.data.BgMode.PHOTO && app.vynl.data.PhotoBg.current == before)
+        assertTrue("all colours follow", s.autoMatch && s.lyricsColorMode == app.vynl.data.LyricsColorMode.AUTO && s.clockColorMode == app.vynl.data.ClockColor.AUTO)
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
@@ -830,6 +851,8 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2300)
         // swipe the record down: lyrics only
         compose.onRoot().performTouchInput { swipe(Offset(330f, 330f), Offset(335f, 560f), 300) }
+        compose.mainClock.advanceTimeBy(380)
+        grab("morph_mid") // the record on its way into the corner
         compose.mainClock.advanceTimeBy(1500)
         assertTrue("swipe down -> lyrics only", Prefs.settings.value.lyricsOnly)
         // tap the little record bottom left: back
@@ -985,7 +1008,7 @@ class ScreenshotTest {
         manualShot("clock_auto")
         // the clock got a style picked for this song, with colours from the cover
         val s = lastSettings!!
-        assertTrue(s.clockColorMode == app.vynl.data.ClockColor.DARK)
+        assertTrue(s.clockColorMode == app.vynl.data.ClockColor.AUTO) // "Alles passt sich an" is on by default
     }
 
     @Test fun discs() {

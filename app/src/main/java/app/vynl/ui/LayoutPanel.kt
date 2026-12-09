@@ -3,6 +3,8 @@ package app.vynl.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.AutoAwesome
+import app.vynl.data.matchAll
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Refresh
 import android.graphics.Bitmap
@@ -23,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,12 +93,13 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        if (settings.coverFrame != CoverFrame.NONE) AutoMatchSwitch(g)
         if (settings.coverFrame == CoverFrame.COLOR) {
             val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFF1C1C1E, 0xFFF4F1EA, 0xFF8E1F33, 0xFF1D3F8F, 0xFF2E7D5B).map { it.toInt() }).distinct()
-            ColorPickerPro(settings.frameColor, { c -> set { it.copy(frameColor = c) } }, suggestions, g)
+            ColorPickerPro(settings.frameColor, { c -> set { it.copy(frameColor = c, autoMatch = false) } }, suggestions, g)
             IconChip(Icons.Rounded.Colorize, "Rahmenfarbe vom Cover", false, g, Modifier.fillMaxWidth()) {
                 val c = ColorUtil.palette(art, 3).firstOrNull()?.let { ColorUtil.darkTint(it, 0.35f) } ?: 0xFF2B2B2B.toInt()
-                set { it.copy(frameColor = c) }
+                set { it.copy(frameColor = c, autoMatch = false) }
             }
         }
         LayoutChip("Ohne Rahmen", false, g, Modifier.fillMaxWidth()) { set { it.copy(coverFrame = CoverFrame.NONE) } }
@@ -140,4 +145,29 @@ fun IconChip(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: Stri
             .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
             .tap(onClick).padding(horizontal = 6.dp, vertical = 12.dp),
     )
+}
+
+/**
+ * "Alles passt sich an": one switch for lyrics, music light, clock and frame colours. They follow your
+ * own photo when it is the background, otherwise the cover of the song - and change with every song.
+ */
+@Composable
+fun AutoMatchSwitch(g: GlassColors, onInteract: () -> Unit = {}) {
+    val s by Prefs.settings.collectAsStateWithLifecycle()
+    val photo = s.bgMode == app.vynl.data.BgMode.PHOTO && app.vynl.data.PhotoBg.has()
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().testTag("autoMatch")) {
+        IconChip(Icons.Rounded.AutoAwesome, if (s.autoMatch) "Alles passt sich an  ·  An" else "Alles passt sich an  ·  Aus", s.autoMatch, g, Modifier.fillMaxWidth()) {
+            onInteract()
+            Prefs.update { if (it.autoMatch) it.copy(autoMatch = false) else it.matchAll() }
+        }
+        Text(
+            when {
+                !s.autoMatch -> "Aus: deine eigenen Farben bleiben, egal welches Lied läuft."
+                photo -> "Lyrics, Uhr, Licht und Rahmen nehmen die Farben aus deinem Hintergrundbild."
+                else -> "Lyrics, Uhr, Licht und Rahmen nehmen die Farben aus dem Cover – bei jedem Lied neu."
+            },
+            color = g.subtle, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 2.dp),
+        )
+    }
 }

@@ -63,8 +63,12 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
         Segmented(listOf("Mit Platte", "Nur Lyrics"), if (settings.lyricsOnly) 1 else 0, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsOnly = i == 1) }
         }
-        Text(if (settings.lyricsMode == LyricsMode.FOCUS) "Fokus: eine große Zeile, die Wörter erscheinen nacheinander, während sie gesungen werden."
-            else "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        Text(when (settings.lyricsMode) {
+                LyricsMode.FOCUS -> "Fokus: eine große Zeile, die Wörter steigen nacheinander auf, während sie gesungen werden."
+                LyricsMode.POP -> "Wort-Pop: jedes Wort ploppt genau dann auf, wenn es gesungen wird – mit kleinem Federn und Dreh."
+                LyricsMode.WAVE -> "Farbwelle: Buchstabe für Buchstabe läuft eine Farbwelle durch die Zeile, jeder Buchstabe hüpft kurz mit."
+                else -> "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich."
+            }, color = g.subtle, style = MaterialTheme.typography.bodySmall)
         Text("Größe  ·  ${(settings.lyricsScale * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g)
         Text("Füllung beim Singen", color = g.subtle, style = MaterialTheme.typography.labelMedium)
@@ -75,11 +79,9 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             else "Weich: Farbverlauf mit Glühen und weicher Kante.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
         if (tab == 1) {
-        IconChip(Icons.Rounded.Refresh, "Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
-            onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.AUTO) }
-        }
+        AutoMatchSwitch(g, onInteract)
         Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->
-            onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i]) }
+            onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i], autoMatch = it.autoMatch && i == 0) }
         }
         // preview of the gradient the sung line gets
         Box(
@@ -91,7 +93,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFFFF5A8A, 0xFFFFC83D, 0xFF34C759, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF7A1A).map { it.toInt() }).distinct()
             ColorPickerPro(settings.lyricsColor, { c -> onInteract(); Prefs.update { it.copy(lyricsColor = c) } }, suggestions, g)
         } else if (settings.lyricsColorMode == LyricsColorMode.AUTO) {
-            Text("Vynl sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
+            Text(if (settings.bgMode == app.vynl.data.BgMode.PHOTO) "Die Farben kommen aus deinem Hintergrundbild." else "Vynl sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
                 color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
         }

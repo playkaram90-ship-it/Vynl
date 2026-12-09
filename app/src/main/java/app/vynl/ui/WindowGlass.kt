@@ -41,13 +41,16 @@ private class Flake(var x: Float, var y: Float, val r: Float, val speed: Float, 
  * fewer drops plus snow falling outside ("Winterfenster"). Everything is drawn in code.
  */
 @Composable
-fun WindowGlass(winter: Boolean, modifier: Modifier = Modifier, view: ImageBitmap? = null, drops: Boolean = true) {
+fun WindowGlass(winter: Boolean, modifier: Modifier = Modifier, view: ImageBitmap? = null, drops: Boolean = true, calm: Boolean = false) {
+    val calmState = androidx.compose.runtime.rememberUpdatedState(calm)
     var tick by remember { mutableLongStateOf(0L) }
     val sim = remember(winter, drops) { GlassSim(winter, drops) }
     LaunchedEffect(sim) {
         var last = 0L
         while (isActive) {
             withFrameMillis { t ->
+                // while a panel is open the drops run at half the frame rate: scrolling and sliders stay smooth
+                if (calmState.value && last != 0L && t - last < 30L) return@withFrameMillis
                 val dt = if (last == 0L) 16L else (t - last).coerceIn(0L, 64L)
                 last = t
                 sim.step(dt / 1000f)

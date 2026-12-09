@@ -64,16 +64,36 @@ fun GlassSlider(
 ) {
     val cb = androidx.compose.runtime.rememberUpdatedState(onChange)
     val r = androidx.compose.runtime.rememberUpdatedState(range)
+    val valueState = androidx.compose.runtime.rememberUpdatedState(value)
     androidx.compose.foundation.Canvas(
-        modifier.fillMaxWidth().height(32.dp)
+        modifier.fillMaxWidth().height(40.dp)
             .pointerInput(Unit) {
-                // only a sideways drag (or a tap) moves the slider - swiping up/down scrolls the panel instead
+                // finger on the knob: it sticks to the finger right away, in any direction (no fight with scrolling).
+                // Elsewhere on the track: a sideways drag or a tap moves it - swiping up/down scrolls the panel instead.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val knob = 14.dp.toPx()
+                    fun xOf(v: Float): Float {
+                        val f = ((v - r.value.start) / (r.value.endInclusive - r.value.start)).coerceIn(0f, 1f)
+                        return knob + f * (size.width - 2 * knob)
+                    }
                     fun upd(x: Float) {
                         val f = ((x - knob) / (size.width - 2 * knob)).coerceIn(0f, 1f)
                         cb.value(r.value.start + f * (r.value.endInclusive - r.value.start))
+                    }
+                    val onKnob = kotlin.math.abs(down.position.x - xOf(valueState.value)) < knob + 18.dp.toPx()
+                    if (onKnob) {
+                        down.consume()
+                        // keep the spot where the knob was grabbed, so it does not jump under the finger
+                        val grab = down.position.x - xOf(valueState.value)
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) { c.consume(); break }
+                            if (c.position.x != c.previousPosition.x) upd(c.position.x - grab)
+                            c.consume()
+                        }
+                        return@awaitEachGesture
                     }
                     val start = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
                     if (start != null) {
@@ -121,8 +141,30 @@ fun Modifier.panelScroll(reserve: androidx.compose.ui.unit.Dp = 190.dp): Modifie
                 val track = size.height - 24.dp.toPx()
                 val thumb = (track * size.height / (size.height + max)).coerceAtLeast(28.dp.toPx())
                 val y = 12.dp.toPx() + (track - thumb) * state.value / max
-                drawRoundRect(Color.Gray.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(size.width - 6.dp.toPx(), y),
-                    androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(Color.Gray.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(size.width - 8.dp.toPx(), y),
+                    androidx.compose.ui.geometry.Size(5.dp.toPx(), thumb), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            }
+        }
+        .pointerInput(Unit) {
+            // the scroll bar can be grabbed (great with the S Pen): the empty strip along the right edge drags the panel
+            val scope = this
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (state.maxValue <= 0 || down.position.x < scope.size.width - 16.dp.toPx()) return@awaitEachGesture
+                down.consume()
+                val h = scope.size.height.toFloat()
+                fun jump(y: Float) {
+                    val f = ((y - 12.dp.toPx()) / (h - 24.dp.toPx())).coerceIn(0f, 1f)
+                    state.dispatchRawDelta(f * state.maxValue - state.value)
+                }
+                jump(down.position.y)
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                    c.consume()
+                    if (!c.pressed) break
+                    jump(c.position.y)
+                }
             }
         }
         .verticalScroll(state)
