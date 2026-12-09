@@ -232,7 +232,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vinyla 2.17 · ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vinyla 2.18 · ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }

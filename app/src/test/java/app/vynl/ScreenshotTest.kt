@@ -491,6 +491,66 @@ class ScreenshotTest {
         Prefs.update { Settings() }
     }
 
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun looksSaveShareApply() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        // look 1: karaoke lyrics, own record with glitter
+        val mine = app.vynl.data.VinylDesign(name = "Rosa", style = app.vynl.data.VinylStyle.entries[2], accent1 = 0xFFFF4F8B.toInt(), glitter = 0.6f)
+        app.vynl.data.DesignStore.save(mine)
+        Prefs.update { Settings().copy(selectedDesignId = mine.id, lyricsMode = app.vynl.data.LyricsMode.KARAOKE, showClock = true, rpm = 45f) }
+        app.vynl.data.Looks.save(ctx, "Sonntagabend")
+        Prefs.update { Settings().copy(selectedDesignId = "preset_auto_floral", lyricsMode = app.vynl.data.LyricsMode.KINO) }
+        app.vynl.data.Looks.save(ctx, "Kino-Nacht")
+        // share code round trip, also hidden inside a chat message
+        val look = app.vynl.data.Looks.looks.value.first { it.name == "Sonntagabend" }
+        val code = app.vynl.data.Looks.encode(look)
+        val back = app.vynl.data.Looks.decode("Hey schau mal 😍\n$code\nliebe Grüße")
+        assertTrue("decodes", back != null && back.name == "Sonntagabend" && back.design != null)
+        assertTrue("broken code", app.vynl.data.Looks.decode("VINYLA1:kaputt") == null)
+        // the device keeps its own things
+        Prefs.update { it.copy(orientation = app.vynl.data.Orientation.LANDSCAPE) }
+        val orient = Prefs.settings.value.orientation
+        app.vynl.data.Looks.apply(ctx, back!!)
+        val s = Prefs.settings.value
+        assertTrue("applied", s.lyricsMode == app.vynl.data.LyricsMode.KARAOKE && s.showClock && s.rpm == 45f && s.selectedDesignId == mine.id)
+        assertTrue("device stays", s.orientation == orient)
+        Prefs.update { Settings().copy(selectedDesignId = mine.id) }
+        manualShot("looks_panel", listOf("Looks"))
+        compose.onNodeWithTag("look_Kino-Nacht").performClick(); compose.mainClock.advanceTimeBy(500)
+        assertTrue("tap puts look on", Prefs.settings.value.lyricsMode == app.vynl.data.LyricsMode.KINO)
+        Prefs.update { Settings() }
+    }
+
+    private fun nightShot(name: String, morph: Long?) {
+        playingWith(blueArt(), "Midnight Drive", "The Neon Lights")
+        Prefs.update { Settings().copy(showClock = true, clockPos = app.vynl.data.ClockPos.TOP_RIGHT, clockFont = app.vynl.data.ClockFont.entries[1]) }
+        val keep = MediaHub.state.value
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2600)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        app.vynl.ui.NightClock.show()
+        compose.mainClock.advanceTimeBy(morph ?: 2500)
+        Thread.sleep(1500); compose.mainClock.advanceTimeBy(16)
+        shootRaw(name)
+        if (morph == null) {
+            compose.onNodeWithTag("nightClock").performClick(); compose.mainClock.advanceTimeBy(1200)
+            assertTrue("tap wakes", !app.vynl.ui.NightClock.on.value)
+        }
+        app.vynl.ui.NightClock.hide()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun nightClockTablet() = nightShot("night_clock_tablet", null)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun nightClockMorph() = nightShot("night_clock_morph", 520)
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun nightClockPhone() = nightShot("night_clock_phone", null)
+
     private fun crateShot(name: String, pulled: Float) {
         val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
         val recs = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
@@ -576,6 +636,27 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsOnlyList() = lyricsModeShot("lyrics_only_list", app.vynl.data.LyricsMode.LIST, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyKino() = lyricsModeShot("lyrics_only_kino", app.vynl.data.LyricsMode.KINO, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyFall() = lyricsModeShot("lyrics_only_fall", app.vynl.data.LyricsMode.FALL, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyDecode() = lyricsModeShot("lyrics_only_decode", app.vynl.data.LyricsMode.DECODE, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyDecodeArabic() = lyricsModeShot("lyrics_only_decodearabic", app.vynl.data.LyricsMode.DECODE, true, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyCollage() = lyricsModeShot("lyrics_only_collage", app.vynl.data.LyricsMode.COLLAGE, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyCollageBeside() = lyricsModeShot("lyrics_only_collagebeside", app.vynl.data.LyricsMode.COLLAGE, false, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyKinoArabic() = lyricsModeShot("lyrics_only_kinoarabic", app.vynl.data.LyricsMode.KINO, false, true)
 
 
     private fun layoutShot(name: String, f: (Prefs.() -> Unit)? = null, block: (app.vynl.data.Settings) -> app.vynl.data.Settings) {
@@ -753,7 +834,7 @@ class ScreenshotTest {
         if (open.isNotEmpty()) {
             compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
             compose.mainClock.advanceTimeBy(800)
-            val cats = mapOf(" Uhr" to "Uhr", " Effekte" to "Licht", " Hintergrund" to "Hintergrund", "Hintergrund" to "Hintergrund", " Lyrics" to "Lyrics")
+            val cats = mapOf("Looks" to "Looks", " Uhr" to "Uhr", " Effekte" to "Licht", " Hintergrund" to "Hintergrund", "Hintergrund" to "Hintergrund", " Lyrics" to "Lyrics")
             open.forEach { item ->
                 val cat = cats[item]
                 if (cat != null) openCat(cat) else compose.onNodeWithText(item).performClick()

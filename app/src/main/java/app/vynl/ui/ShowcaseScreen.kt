@@ -1,6 +1,7 @@
 package app.vynl.ui
 
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -22,6 +23,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -232,7 +235,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE, PHOTO }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE, PHOTO, LOOKS }
 
 /** Where record and cover are, to know what two fingers are resizing. */
 private class SceneHit(val cx: Float, val cy: Float, val r: Float, val left: Float, val top: Float, val right: Float, val bottom: Float, val discOnTop: Boolean)
@@ -313,6 +316,10 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var dreamNow by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(dream) { while (dream != null) { dreamNow = android.os.SystemClock.elapsedRealtime(); delay(2_000) } }
     val dreamP = dream?.progress(dreamNow) ?: 0f
+    // Nachtuhr: dark room, the clock glides big into the middle
+    val standOn by NightClock.on.collectAsStateWithLifecycle()
+    val standP by animateFloatAsState(if (standOn) 1f else 0f, tween(if (standOn) 1300 else 800, easing = FastOutSlowInEasing), label = "stand")
+    var clockRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val angle by rememberSpin(st.isPlaying, settings.rpm * (1f - 0.75f * dreamP))
 
     // music light: real loudness when allowed, otherwise a gentle pulse
@@ -377,7 +384,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist, { searchOpen = false }, duration)
-    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    // comes by itself on the charger when nobody touches the screen for 1½ minutes (in the screensaver after 20 s)
+    val (charging, _) = rememberCharging()
+    LaunchedEffect(settings.standAuto, charging, controls, poke, panel, interactive) {
+        if (settings.standAuto && (charging || !interactive) && !controls && panel == Panel.NONE) { delay(if (interactive) 90_000 else 20_000); NightClock.show() }
+    }
+    LaunchedEffect(standOn) { if (standOn) { controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     // while arranging with the fingers everything follows directly, otherwise it glides
@@ -943,9 +956,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     )
                                 }
                             }
-                        } else Modifier),
+                        } else Modifier)
+                    .onGloballyPositioned { clockRect = it.boundsInParent() }
+                    .graphicsLayer { alpha = if (standP > 0.001f) 0f else 1f },
             )
-        }
+        } else clockRect = null
 
         // hint for the tonearm when paused
         if (interactive && settings.showTonearm && !only && !st.isPlaying && track != null && armDrag == null && !controls) {
@@ -989,6 +1004,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         }
 
         dream?.let { d -> DreamOverlay(d, dreamP, interactive) }
+        NightClockOverlay(settings, leadArt, track, st.isPlaying, angle, clockRect, clockSp, interactive, standP)
 
         if (interactive) {
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
@@ -1040,6 +1056,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.PHOTO -> PhotoAdjustHelp(g, onReset = { poke++; app.vynl.data.PhotoBg.setFrame(1f, 0f, 0f) }) { poke++; panel = Panel.BACKGROUND }
                                     Panel.CLOCK -> ClockPanel(settings, art, g, startTab) { poke++ }
                                     Panel.EFFECTS -> EffectsPanel(settings, g) { poke++ }
+                                    Panel.LOOKS -> LooksPanel(art, g) { poke++ }
                                     Panel.NONE -> {}
                                 }
                             }
@@ -1118,6 +1135,7 @@ private val studioCats = listOf(
     StudioCat(Panel.EFFECTS, "Licht", Icons.Rounded.AutoAwesome),
     StudioCat(Panel.LAYOUT, "Layout", Icons.Rounded.Dashboard),
     StudioCat(Panel.SPEED, "Tempo", Icons.Rounded.Speed),
+    StudioCat(Panel.LOOKS, "Looks", Icons.Rounded.Bookmarks),
 )
 
 /** Tab bar of the studio: all areas side by side, the open one highlighted, X closes. */

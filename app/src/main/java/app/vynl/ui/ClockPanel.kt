@@ -1,5 +1,7 @@
 package app.vynl.ui
 
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import android.Manifest
@@ -65,6 +67,24 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
         when (tab) {
             0 -> {
                 Segmented(listOf("Uhr aus", "Uhr an"), if (settings.showClock) 1 else 0, g) { i -> set { it.copy(showClock = i == 1) } }
+                // Nachtuhr: the screen goes dark, the clock grows into the middle
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(g.content.copy(alpha = 0.06f)).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Nachtuhr", color = g.content, style = MaterialTheme.typography.labelLarge)
+                    Text("Wird dunkel, die Uhr wächst groß in die Mitte. Nachts noch dunkler, wandert ganz langsam, damit nichts einbrennt.",
+                        color = g.subtle, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        IconChip(androidx.compose.material.icons.Icons.Rounded.Bedtime, "Jetzt an", true, g, Modifier.weight(1f).testTag("standNow")) {
+                            onInteract(); NightClock.show()
+                        }
+                        IconChip(androidx.compose.material.icons.Icons.Rounded.BatteryChargingFull, "Beim Laden", settings.standAuto, g, Modifier.weight(1.2f).testTag("standAuto")) {
+                            set { it.copy(standAuto = !it.standAuto) }
+                        }
+                    }
+                    if (settings.standAuto) Text("Kommt von selbst, wenn das Gerät lädt und 1½ Minuten niemand etwas antippt.", color = g.subtle, style = MaterialTheme.typography.labelSmall)
+                }
                 Label("Wo?", g)
                 ClockPos.entries.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

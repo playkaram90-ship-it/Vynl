@@ -73,6 +73,10 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                 LyricsMode.STORY -> "Story: wie ein Lyrics-Sticker in einer Insta-Story – jedes Wort springt in seinem eigenen Farbkästchen hoch, leicht schräg."
                 LyricsMode.TYPE -> "Tippen: die Zeile wird live getippt, mit blinkendem Strich – wie die Schreibmaschinen-Schrift in Stories."
                 LyricsMode.KARAOKE -> "Karaoke: die ganze Zeile steht da, die Farbe läuft Wort für Wort genau mit dem Gesang durch."
+                LyricsMode.KINO -> "Kino: jedes Wort fliegt aus der Tiefe auf dich zu, unscharf und riesig, und wird scharf – wie ein Filmtitel."
+                LyricsMode.FALL -> "Fallen: die Wörter fallen von oben herein und hüpfen auf der Zeile aus; die alte Zeile fällt nach unten weg."
+                LyricsMode.DECODE -> "Decode: wirre Zeichen flackern wie in einem Hacker-Film und rasten genau beim Singen in die richtigen Buchstaben ein."
+                LyricsMode.COLLAGE -> "Collage: jede Zeile knallt wie ein Sticker irgendwo auf den Bildschirm, schräg und mal groß, mal klein – die alten bleiben blass dahinter."
                 else -> "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich."
             }, color = g.subtle, style = MaterialTheme.typography.bodySmall)
         SliderRow("Größe", "${(settings.lyricsScale * 100).toInt()} %", g) { m -> GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g, m) }

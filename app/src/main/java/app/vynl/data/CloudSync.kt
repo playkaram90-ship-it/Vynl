@@ -387,7 +387,7 @@ object CloudSync {
             val photosNow = PhotoBg.files().map { (i, f) -> "photo/$i" to hashOf(f) }.toMap()
             val photosChanged = photosNow != photosBefore || prefsJson(PhotoBg.prefs()).toString() != photoBefore
             withContext(Dispatchers.Main) {
-                if (settingsChanged) Prefs.init(app)
+                if (settingsChanged) { Prefs.init(app); Looks.reload(app) }
                 if (designsChanged) DesignStore.init(app)
                 if (localStats != null) StatsStore.dataFile()?.writeText(localStats)
                 StatsStore.init(app)

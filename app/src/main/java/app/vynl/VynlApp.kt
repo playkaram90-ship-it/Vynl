@@ -15,6 +15,7 @@ class VynlApp : Application() {
         app.vynl.data.CoverCache.init(this)
         app.vynl.data.PhotoBg.init(this)
         app.vynl.data.VinylAssets.init(this)
+        app.vynl.data.Looks.reload(this)
         app.vynl.lyrics.LyricsRepo.init(this)
         MediaHub.init(this)
         app.vynl.data.CloudSync.init(this)

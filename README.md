@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.17.0.apk`](apk/Vinyla-v2.17.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vinyla-v2.18.0.apk`](apk/Vinyla-v2.18.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -88,6 +88,9 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Neue Lyrics-Stile (neu in 2.16)** – „Story“ (jedes Wort im eigenen Farbkästchen wie ein Insta-Lyrics-Sticker), „Tippen“ (live getippt mit blinkendem Strich), „Karaoke“ (Farbe läuft genau mit dem Gesang durch)
 - **Farben von Bild oder Cover (neu in 2.16)** – mit Galeriebild im Hintergrund: wählen, ob Lyrics, Uhr & Co. die Farben vom Bild oder vom Cover nehmen
 - **Auszeichnungen im Regal (neu in 2.17)** – Gold-Platte ab 10×, Platin ab 25×, Diamant ab 50× gehört: Metallrahmen, Medaille in der Ecke, Glanz und Funkeln; die herausgezogene Platte glänzt in Gold/Platin/Diamant. „Deine Top 3“ auf einem Ehrenplatz mit Spotlights und #1–#3. Neue Auszeichnung beim Hören → kleine Meldung
+- **Vier neue Lyrics-Stile (neu in 2.18)** – *Kino* (Wörter fliegen unscharf aus der Tiefe und landen scharf), *Fallen* (Wörter fallen von oben und hüpfen auf die Zeile), *Decode* (Buchstaben flackern wie ein Code und rasten beim Singen ein), *Collage* (jede Zeile knallt wie ein Sticker irgendwo hin, die letzten bleiben blass stehen). Jeder Stil wechselt die Zeilen auf seine eigene Art (Story wischt zur Seite, Kino zoomt durch, Fallen lässt die alte Zeile runterfallen)
+- **Eigene Looks (neu in 2.18)** – Studio › Looks: den ganzen Stil (Platte, Farben, Lyrics, Uhr, Licht, Anordnung) unter einem Namen speichern, mit einem Tipp wieder anlegen, per Google auf alle Geräte. Teilen als Code zum Einfügen oder als .vinyla-Datei (inkl. eigener Bilder und Zeichnungen auf der Platte)
+- **Nachtuhr (neu in 2.18)** – Uhr › Nachtuhr: der Raum wird dunkel, die Uhr gleitet von ihrem Platz groß in die Mitte (Morph). Darunter Datum, nächster Wecker und Akku beim Laden, unten eine kleine drehende Platte mit dem Song. Nachts noch dunkler, wandert langsam gegen Einbrennen. Optional automatisch, wenn das Gerät lädt und 1½ Minuten niemand tippt (im Bildschirmschoner nach 20 s)
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen

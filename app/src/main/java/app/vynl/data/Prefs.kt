@@ -70,7 +70,7 @@ enum class LyricsFont(val label: String) {
 }
 
 /** How the lyrics move: scrolling list, or one big line at a time with words popping in. */
-enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("Wort-Pop"), WAVE("Farbwelle"), STORY("Story"), TYPE("Tippen"), KARAOKE("Karaoke") }
+enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("Wort-Pop"), WAVE("Farbwelle"), STORY("Story"), TYPE("Tippen"), KARAOKE("Karaoke"), KINO("Kino"), FALL("Fallen"), DECODE("Decode"), COLLAGE("Collage") }
 
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
@@ -178,6 +178,8 @@ data class Settings(
     val autoMatch: Boolean = true,
     /** Where "Überrasch mich" takes backgrounds from: 0 = mixed, 1 = only the app's, 2 = only my photos. */
     val surpriseBg: Int = 0,
+    /** Nachtuhr comes by itself when the device charges and nobody touches it for a while. */
+    val standAuto: Boolean = false,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -263,6 +265,7 @@ object Prefs {
             photoRotate = sp.getBoolean("photoRotate", d.photoRotate),
             autoMatch = sp.getBoolean("autoMatch", d.autoMatch),
             surpriseBg = sp.getInt("surpriseBg", d.surpriseBg),
+            standAuto = sp.getBoolean("standAuto", d.standAuto),
         )
     }
 
@@ -377,6 +380,7 @@ object Prefs {
             .putBoolean("photoRotate", n.photoRotate)
             .putBoolean("autoMatch", n.autoMatch)
             .putInt("surpriseBg", n.surpriseBg)
+            .putBoolean("standAuto", n.standAuto)
             .apply()
     }
 }
