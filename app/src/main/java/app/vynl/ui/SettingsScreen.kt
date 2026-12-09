@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -163,11 +165,43 @@ fun SettingsScreen() {
         }
 
         Section("Widgets & mehr")
-        Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "4 Größen zur Auswahl") {
+        Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …") {
             OutlinedButton(onClick = { widgetDialog = true }) { Text("Hinzufügen") }
         }
         Item(Icons.Rounded.Tune, "Widgets drehen sich", "Sieht lebendiger aus, braucht etwas mehr Akku") {
             Switch(s.animateWidgets, { v -> Prefs.update { it.copy(animateWidgets = v) } })
+        }
+        Item(Icons.Rounded.Lyrics, "Hintergrund vom Lyrics-Widget", null) {}
+        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Wie die App", "Cover", "Mein Foto").forEachIndexed { i, l ->
+                FilterChip(selected = s.lyricsWidgetBg == i, onClick = {
+                    Prefs.update { it.copy(lyricsWidgetBg = i) }
+                    app.vynl.widget.WidgetUpdater.requestUpdate(context)
+                }, label = { Text(l) })
+            }
+        }
+        var notifOk by remember { mutableStateOf(app.vynl.music.NowPlayingNote.allowed(context)) }
+        val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { ok ->
+            notifOk = ok
+            Prefs.update { it.copy(nowPlayingNotif = ok) }
+            app.vynl.music.NowPlayingNote.update(context, force = true)
+            if (!ok) Toast.makeText(context, "Benachrichtigungen sind für Vynl aus", Toast.LENGTH_SHORT).show()
+        }
+        Item(Icons.Rounded.NotificationsActive, "In den Benachrichtigungen", "Song und aktuelle Lyrics-Zeile, tippen öffnet die Platte") {
+            Switch(s.nowPlayingNotif && notifOk, { v ->
+                if (v && !app.vynl.music.NowPlayingNote.allowed(context) && android.os.Build.VERSION.SDK_INT >= 33) {
+                    notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    Prefs.update { it.copy(nowPlayingNotif = v) }
+                    notifOk = app.vynl.music.NowPlayingNote.allowed(context)
+                    app.vynl.music.NowPlayingNote.update(context, force = true)
+                }
+            })
+        }
+        Item(Icons.Rounded.GridView, "Kachel im Schnellmenü", "Oben runterwischen: Vynl-Kachel öffnet die Platte") {
+            OutlinedButton(onClick = { addTile(context) }) { Text("Hinzufügen") }
         }
         Item(Icons.Rounded.Bedtime, "Bildschirmschoner", "Platte zeigen, während das Gerät lädt") {
             OutlinedButton(onClick = {
@@ -191,7 +225,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vynl 2.7 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vynl 2.8 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }
@@ -203,7 +237,9 @@ fun SettingsScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(
+                        Triple("Lyrics", "Aktuelle Songzeile über Cover oder deinem Foto", app.vynl.widget.VinylWidgetLyrics::class.java),
                         Triple("Plattenhülle", "Cover mit herausfahrender Platte (groß, quer)", VinylWidgetScene::class.java),
+                        Triple("Cover", "Nur das Albumcover", app.vynl.widget.VinylWidgetCover::class.java),
                         Triple("Player", "Platte, Titel und Knöpfe", VinylWidgetMedium::class.java),
                         Triple("Plattenspieler", "Große Platte mit Fortschritt", VinylWidgetLarge::class.java),
                         Triple("Platte", "Nur die drehende Platte (klein)", VinylWidgetSmall::class.java),
@@ -257,4 +293,20 @@ private fun pinWidget(context: Context, cls: Class<*>) {
     } else {
         Toast.makeText(context, "Lange auf den Startbildschirm drücken → Widgets → Vynl", Toast.LENGTH_LONG).show()
     }
+}
+
+/** Asks the system to add the Vynl tile to the quick settings (Android 13+), otherwise explains how. */
+private fun addTile(context: Context) {
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val sbm = context.getSystemService(android.app.StatusBarManager::class.java)
+        val ok = runCatching {
+            sbm.requestAddTileService(
+                ComponentName(context, app.vynl.widget.VynlTile::class.java), "Vynl",
+                android.graphics.drawable.Icon.createWithResource(context, app.vynl.R.drawable.ic_vinyl),
+                context.mainExecutor,
+            ) { }
+        }.isSuccess
+        if (ok) return
+    }
+    Toast.makeText(context, "Oben zweimal runterwischen, Stift/+ antippen und „Vynl“ in die Kacheln ziehen", Toast.LENGTH_LONG).show()
 }

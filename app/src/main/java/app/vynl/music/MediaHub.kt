@@ -18,6 +18,8 @@ import app.vynl.data.CoverCache
 import app.vynl.data.Prefs
 import app.vynl.data.StatsStore
 import app.vynl.widget.WidgetUpdater
+import app.vynl.widget.VynlTile
+import app.vynl.lyrics.LyricsRepo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -87,6 +89,14 @@ object MediaHub {
         app = context.applicationContext
         refresh()
         if (android.os.Build.FINGERPRINT == "robolectric") return // no background ticker in tests
+        scope.launch {
+            // freshly loaded lyrics: show them on the widget / in the notification right away
+            LyricsRepo.state.collect {
+                lyricIdx = -2
+                WidgetUpdater.requestUpdate(app)
+                NowPlayingNote.update(app)
+            }
+        }
         scope.launch {
             var n = 0
             while (isActive) {
@@ -186,14 +196,39 @@ object MediaHub {
         onChanged()
     }
 
+    private var lyricIdx = -2
+    private var lastPlaying: Boolean? = null
+
     private fun onChanged() {
-        val key = _state.value.track?.key
+        val st = _state.value
+        val key = st.track?.key
         if (key != statKey) {
             statKey = key
             statPlayedMs = 0
             statCounted = false
+            // the lyrics widget and the notification show the sung line even when the app is closed
+            val t = st.track
+            if (t != null && (WidgetUpdater.hasLyricsWidget(app) || Prefs.settings.value.nowPlayingNotif)) {
+                runCatching { LyricsRepo.request(t.title, t.artist, t.album, t.durationMs) }
+            }
         }
         WidgetUpdater.requestUpdate(app)
+        NowPlayingNote.update(app)
+        if (lastPlaying != st.isPlaying || key != tileKey) {
+            lastPlaying = st.isPlaying; tileKey = key
+            VynlTile.poke(app)
+        }
+    }
+    private var tileKey: String? = null
+
+    /** Refreshes lyric widgets and the notification when the sung line changes. */
+    private fun followLyrics() {
+        val i = WidgetUpdater.lyricIndex(_state.value)
+        if (i != lyricIdx) {
+            lyricIdx = i
+            if (WidgetUpdater.hasLyricsWidget(app)) WidgetUpdater.requestUpdate(app)
+            NowPlayingNote.update(app)
+        }
     }
 
     private fun buildTrack(md: MediaMetadata): Track? {
@@ -261,6 +296,7 @@ object MediaHub {
                 WidgetUpdater.requestUpdate(app) // keep widget progress bars fresh
             }
         }
+        followLyrics()
         if (n % 5 == 0 && (!s.isPlaying || controller == null)) refresh()
     }
 

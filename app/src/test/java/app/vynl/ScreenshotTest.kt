@@ -1036,17 +1036,43 @@ class ScreenshotTest {
         playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val dens = ctx.resources.displayMetrics.density
-        listOf(Triple(0, 160, 160), Triple(1, 340, 160), Triple(2, 340, 340), Triple(3, 340, 175)).forEach { (k, wdp, hdp) ->
-            val w = (wdp * dens).toInt(); val h = (hdp * dens).toInt()
-            val parent = android.widget.FrameLayout(ctx)
-            val v = app.vynl.widget.WidgetUpdater.buildPreview(ctx, k).apply(ctx, parent)
-            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
-                android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
-            v.layout(0, 0, w, h)
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            Canvas(b).apply { drawColor(0xFF33507A.toInt()) }.also { v.draw(it) }
-            save(b, "widget_$k")
+        listOf(Triple(0, 160, 160), Triple(1, 340, 160), Triple(2, 340, 340), Triple(3, 340, 175), Triple(5, 170, 170)).forEach { (k, wdp, hdp) ->
+            widgetShot(k, wdp, hdp, "widget_$k")
         }
+    }
+
+    private fun widgetShot(k: Int, wdp: Int, hdp: Int, name: String): android.view.View {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dens = ctx.resources.displayMetrics.density
+        val w = (wdp * dens).toInt(); val h = (hdp * dens).toInt()
+        val parent = android.widget.FrameLayout(ctx)
+        val v = app.vynl.widget.WidgetUpdater.buildPreview(ctx, k, wdp, hdp).apply(ctx, parent)
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, w, h)
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { drawColor(0xFF33507A.toInt()) }.also { v.draw(it) }
+        save(b, name)
+        return v
+    }
+
+    @Test fun lyricsWidget() {
+        playingWith(blueArt(), "Get Lucky", "Daft Punk")
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        MediaHub.setStateForTest(MediaHub.state.value.copy(positionMs = 75_000, updateTime = SystemClock.elapsedRealtime()))
+        val st = MediaHub.state.value
+        val (_, line, _) = app.vynl.widget.WidgetUpdater.lyricLines(st)
+        assertTrue("a sung line at 1:15", !line.isNullOrBlank())
+        val v = widgetShot(4, 340, 175, "widget_lyrics")
+        assertTrue(v.findViewById<android.widget.TextView>(app.vynl.R.id.line).text.toString() == line)
+        widgetShot(4, 170, 120, "widget_lyrics_small")
+        widgetShot(4, 340, 340, "widget_lyrics_big")
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        Prefs.update { it.copy(lyricsWidgetBg = 2) }
+        widgetShot(4, 340, 175, "widget_lyrics_photo")
+        // paused: the last heard line stays
+        MediaHub.setStateForTest(st.copy(isPlaying = false, positionMs = 75_000))
+        assertTrue(app.vynl.widget.WidgetUpdater.lyricLines(MediaHub.state.value).second == line)
     }
 
     @Test fun settings() { shoot("screen_settings") { SettingsScreen() } }

@@ -88,6 +88,10 @@ data class Settings(
     val rpm: Float = 33.333f,
     val showTonearm: Boolean = true,
     val animateWidgets: Boolean = true,
+    /** Small Vynl notification while music plays (current lyric line, tap opens the record). */
+    val nowPlayingNotif: Boolean = true,
+    /** Background of the lyrics widget: 0 = like the app, 1 = blurred cover, 2 = own photo. */
+    val lyricsWidgetBg: Int = 0,
     val selectedDesignId: String = Presets.AUTO_ID,
     val bgMode: BgMode = BgMode.COVER_LIGHT,
     val orientation: Orientation = Orientation.AUTO,
@@ -188,6 +192,8 @@ object Prefs {
             rpm = sp.getFloat("rpm", legacy ?: d.rpm),
             showTonearm = sp.getBoolean("tonearm", d.showTonearm),
             animateWidgets = sp.getBoolean("animWidgets", d.animateWidgets),
+            nowPlayingNotif = sp.getBoolean("npNotif", d.nowPlayingNotif),
+            lyricsWidgetBg = sp.getInt("lyWidgetBg", d.lyricsWidgetBg),
             selectedDesignId = sp.getString("design", d.selectedDesignId) ?: d.selectedDesignId,
             bgMode = runCatching { BgMode.valueOf(sp.getString("bg", d.bgMode.name)!!) }.getOrDefault(d.bgMode),
             orientation = runCatching { Orientation.valueOf(sp.getString("orient", d.orientation.name)!!) }.getOrDefault(d.orientation),
@@ -296,6 +302,8 @@ object Prefs {
             .putFloat("rpm", n.rpm)
             .putBoolean("tonearm", n.showTonearm)
             .putBoolean("animWidgets", n.animateWidgets)
+            .putBoolean("npNotif", n.nowPlayingNotif)
+            .putInt("lyWidgetBg", n.lyricsWidgetBg)
             .putString("design", n.selectedDesignId)
             .putString("bg", n.bgMode.name)
             .putString("orient", n.orientation.name)

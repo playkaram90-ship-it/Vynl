@@ -27,6 +27,8 @@ class VinylWidgetSmall : BaseVinylWidget()
 class VinylWidgetMedium : BaseVinylWidget()
 class VinylWidgetLarge : BaseVinylWidget()
 class VinylWidgetScene : BaseVinylWidget()
+class VinylWidgetLyrics : BaseVinylWidget()
+class VinylWidgetCover : BaseVinylWidget()
 
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

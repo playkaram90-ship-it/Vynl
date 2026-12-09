@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.7.0.apk`](apk/Vynl-v2.7.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.8.0.apk`](apk/Vynl-v2.8.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -61,6 +61,10 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Uhr in dunklen Cover-Tönen (neu in 2.3)** – Farbe „Dunkel“; wird auch beim automatischen Uhr-Wechsel pro Lied benutzt
 - **Neues Studio (neu in 2.7)** – unten nur noch drei Knöpfe: Gestalten, Überrasch mich, Anordnen. „Gestalten“ öffnet alle Design-Bereiche mit einer Tab-Leiste (Platten, Farben, Hintergrund, Lyrics, Uhr, Licht, Layout, Tempo) – mit einem Tipp von einem Bereich zum nächsten; schlichte Icons statt Emojis
 - **Lyrics-Fokus mit einer Geste (neu in 2.7)** – Platte nach unten wischen = nur Lyrics; im Lyrics-Modus die kleine Platte unten links antippen oder nach oben wischen = Platte und Cover kommen zurück
+- **Lyrics-Widget (neu in 2.8)** – die gerade gesungene Zeile (davor und danach blass) über dem verschwommenen Cover oder deinem eigenen Foto, mit Cover, Titel und Play/Pause; frei in der Größe, beim Pausieren bleibt die zuletzt gehörte Zeile stehen
+- **Cover-Widget (neu in 2.8)** – nur das Albumcover, groß und mit runden Ecken
+- **Vynl in der Benachrichtigungsleiste (neu in 2.8)** – oben runterwischen: Song und aktuelle Lyrics-Zeile, Tippen öffnet direkt die Platte (abschaltbar in den Einstellungen)
+- **Kachel im Schnellmenü (neu in 2.8)** – „Vynl“-Kachel zeigt den laufenden Song und öffnet die Platte; in den Einstellungen mit einem Tipp hinzufügen
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen

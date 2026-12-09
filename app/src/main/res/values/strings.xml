@@ -8,5 +8,9 @@
     <string name="widget_desc_large">Großer Plattenspieler mit Fortschritt</string>
     <string name="widget_scene">Vynl – Plattenhülle</string>
     <string name="widget_desc_scene">Albumcover mit herausfahrender, drehender Platte</string>
+    <string name="widget_lyrics">Vynl – Lyrics</string>
+    <string name="widget_desc_lyrics">Die aktuelle Songzeile über deinem Bild</string>
+    <string name="widget_cover">Vynl – Cover</string>
+    <string name="widget_desc_cover">Nur das Albumcover, groß und sauber</string>
     <string name="nothing_playing">Gerade läuft nichts</string>
 </resources>

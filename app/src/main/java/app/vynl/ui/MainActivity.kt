@@ -49,14 +49,29 @@ class MainActivity : ComponentActivity() {
         Tab("Einstellungen", Icons.Rounded.Settings),
     )
 
+    companion object {
+        /** Open straight into the record (from the quick settings tile or the notification). */
+        const val EXTRA_SHOWCASE = "app.vynl.SHOWCASE"
+    }
+
+    private val showcaseAsk = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_SHOWCASE, false)) showcaseAsk.value++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val askShowcase = intent?.getBooleanExtra(EXTRA_SHOWCASE, false) == true
         enableEdgeToEdge()
         setContent {
             VynlTheme {
                 val settings by Prefs.settings.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart) }
+                var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart || askShowcase) }
+                val ask by showcaseAsk.collectAsStateWithLifecycle()
+                LaunchedEffect(ask) { if (ask > 0) showcase = true }
                 val view = LocalView.current
 
                 LaunchedEffect(showcase, settings.orientation) {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- only for the light around the record that moves with the music (reads loudness, records nothing) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -62,6 +63,25 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scene_info" />
         </receiver>
+
+        <receiver android:name=".widget.VinylWidgetLyrics" android:exported="false" android:label="@string/widget_lyrics">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lyrics_info" />
+        </receiver>
+
+        <receiver android:name=".widget.VinylWidgetCover" android:exported="false" android:label="@string/widget_cover">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cover_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.VynlTile"
+            android:exported="true"
+            android:icon="@drawable/ic_vinyl"
+            android:label="Vynl"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
 
         <receiver android:name=".widget.WidgetActionReceiver" android:exported="false" />
 
