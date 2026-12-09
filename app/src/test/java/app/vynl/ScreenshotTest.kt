@@ -343,6 +343,106 @@ class ScreenshotTest {
 
     private fun save(b: Bitmap, name: String) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
+
+    private fun pinkArt(): Bitmap {
+        val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, 400f, 0xFFFFB3CF.toInt(), 0xFFE0457B.toInt(), Shader.TileMode.CLAMP) }
+        c.drawRect(0f, 0f, 400f, 400f, p)
+        p.shader = null; p.color = 0xFFFFFFFF.toInt(); p.textSize = 40f; p.isFakeBoldText = true
+        c.drawText("BLOSSOM", 40f, 360f, p)
+        return b
+    }
+
+    private fun purpleArt(): Bitmap {
+        val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(0xFF2B1640.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val r = java.util.Random(11)
+        repeat(18) {
+            p.color = listOf(0xFF9B5DE5, 0xFFF15BB5, 0xFF6A4C93)[it % 3].toInt(); p.alpha = 150
+            c.drawCircle(r.nextFloat() * 400, r.nextFloat() * 400, 30 + r.nextFloat() * 70, p)
+        }
+        return b
+    }
+
+    private fun greenArt(): Bitmap {
+        val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(0xFF1E6F5C.toInt())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA7E3C8.toInt() }
+        c.drawRect(60f, 60f, 340f, 340f, p)
+        p.color = 0xFF29BB89.toInt(); c.drawCircle(200f, 200f, 100f, p)
+        return b
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun crate() = crateShot("crate", 0f)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun cratePulled() = crateShot("crate_pulled", 1f)
+
+    @Test
+    fun cratePhone() = crateShot("crate_phone", 0f)
+
+    private fun crateShot(name: String, pulled: Float) {
+        val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
+        val recs = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
+            "Get Lucky" to "Daft Punk", "Purple Haze" to "Nova", "The Homeless Wanderer" to "Emahoy Tsege Mariam Gebru",
+            "Green Light" to "Lorde", "Sunset" to "Kavinsky", "قصاد عيني" to "عمرو دياب", "Diaspora" to "Unknown").map { app.vynl.ui.CrateRecord(it.first, it.second) }
+        compose.setContent {
+            VynlTheme {
+                app.vynl.ui.CrateContent(recs, loader = { r -> arts[recs.indexOf(r)] }, onClose = {}, onSearch = {}, onPlay = { "" },
+                    startIndex = 3, pulledPreview = pulled)
+            }
+        }
+        shootRaw(name)
+    }
+
+    private fun autoDesign(name: String, id: String, art: Bitmap, bg: app.vynl.data.BgMode) {
+        playingWith(art, "Blossom", "Lena Rose")
+        Prefs.update { it.copy(showLyrics = false, bgMode = bg, selectedDesignId = id, tonearmStyle = app.vynl.data.TonearmStyle.CHROME, sheen = 0.7f) }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun autoFloralPink() = autoDesign("auto_floral_pink", "preset_auto_floral", pinkArt(), app.vynl.data.BgMode.COVER_LIGHT)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun autoFloralBlue() = autoDesign("auto_floral_blue", "preset_auto_lily", blueArt(), app.vynl.data.BgMode.COVER_DARK)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun autoSmoke() = autoDesign("auto_smoke", "preset_auto_smoke", purpleArt(), app.vynl.data.BgMode.COVER_DARK)
+
+    private fun lyricsModeShot(name: String, mode: app.vynl.data.LyricsMode, only: Boolean, arabic: Boolean) {
+        if (arabic) {
+            playingAt(blueArt(), "قصاد عيني", "عمرو دياب", 10_400)
+            app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|قصاد عيني", amrLyrics())
+        } else {
+            playingAt(purpleArt(), "Get Lucky", "Daft Punk", 52_500)
+            app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        }
+        Prefs.update {
+            it.copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsFont = app.vynl.data.LyricsFont.POSTER,
+                lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO, lyricsMode = mode, lyricsOnly = only)
+        }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+        Prefs.update { it.copy(lyricsMode = app.vynl.data.LyricsMode.LIST, lyricsOnly = false) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsFocus() = lyricsModeShot("lyrics_focus", app.vynl.data.LyricsMode.FOCUS, false, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyFocus() = lyricsModeShot("lyrics_only_focus", app.vynl.data.LyricsMode.FOCUS, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyArabic() = lyricsModeShot("lyrics_only_arabic", app.vynl.data.LyricsMode.FOCUS, true, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyList() = lyricsModeShot("lyrics_only_list", app.vynl.data.LyricsMode.LIST, true, false)
+
     @Test fun discs() {
         val art = fakeArt()
         Presets.all.forEach { d ->

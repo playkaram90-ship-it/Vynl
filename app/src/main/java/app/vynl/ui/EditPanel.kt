@@ -81,31 +81,48 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
             }
             EditTab.LABEL -> {
                 Segmented(LabelMode.entries.map { it.label }, base.labelMode.ordinal, g) { i -> edit { it.copy(labelMode = LabelMode.entries[i]) } }
-                if (base.labelMode != LabelMode.COVER) {
+                if (base.labelMode != LabelMode.COVER && base.labelMode != LabelMode.BIG_COVER) {
                     ColorPickerPro(base.labelColor, { c ->
-                        edit { it.copy(labelColor = c, labelTextColor = if (ColorUtil.isLight(c)) 0xFF1A1A1A.toInt() else 0xFFF2F2F2.toInt(), labelMode = if (it.labelMode == LabelMode.COVER) LabelMode.COLOR else it.labelMode) }
+                        edit { it.copy(labelColor = c, labelTextColor = if (ColorUtil.isLight(c)) 0xFF1A1A1A.toInt() else 0xFFF2F2F2.toInt(), labelMode = if (it.labelMode == LabelMode.COVER || it.labelMode == LabelMode.BIG_COVER) LabelMode.COLOR else it.labelMode) }
                     }, suggestions, g)
                 } else {
-                    Text("Das Label zeigt das Albumcover. Wähle „Songtitel“ oder „Farbiges Label“ für eigene Farben.",
+                    Text("Das Label zeigt das Albumcover. Wähle „Songtitel“ oder „Farbig“ für eigene Farben.",
                         color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 }
             }
             EditTab.MUSTER -> {
                 val styles = VinylStyle.entries.filter { !it.auto }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    styles.take(4).forEach { s -> StyleChip(s.label, base.style == s, g, Modifier.weight(1f)) { edit { it.copy(style = s) } } }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    styles.drop(4).forEach { s -> StyleChip(s.label, base.style == s, g, Modifier.weight(1f)) { edit { it.copy(style = s) } } }
+                styles.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { s -> StyleChip(s.label, base.style == s, g, Modifier.weight(1f)) { edit { it.copy(style = s) } } }
+                        repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                    }
                 }
                 if (base.style.usesAccents || base.style == VinylStyle.GALAXY) {
                     Segmented(listOf("Akzent 1", "Akzent 2"), accent - 1, g) { onInteract(); accent = it + 1 }
                     ColorPickerPro(if (accent == 1) base.accent1 else base.accent2, { c ->
                         edit { if (accent == 1) it.copy(accent1 = c) else it.copy(accent2 = c) }
                     }, suggestions, g)
-                    StyleChip("🎲  Muster neu mischen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(seed = Random.nextInt(1, 99999)) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StyleChip("✨  Farben vom Cover", false, g, Modifier.weight(1f)) {
+                            val autoStyle = when (base.style) {
+                                VinylStyle.FLORAL -> VinylStyle.AUTO_FLORAL
+                                VinylStyle.SMOKE -> VinylStyle.AUTO_SMOKE
+                                VinylStyle.SPLATTER -> VinylStyle.AUTO_SPLATTER
+                                VinylStyle.SPLIT -> VinylStyle.AUTO_SPLIT
+                                VinylStyle.GALAXY -> VinylStyle.AUTO_GALAXY
+                                else -> VinylStyle.AUTO
+                            }
+                            val r = VinylRenderer.resolve(base.copy(style = autoStyle), art)
+                            edit { it.copy(baseColor = r.baseColor, accent1 = r.accent1, accent2 = r.accent2) }
+                        }
+                        StyleChip("🎲  Neu mischen", false, g, Modifier.weight(1f)) { edit { it.copy(seed = Random.nextInt(1, 99999)) } }
+                    }
+                    if (base.style == VinylStyle.FLORAL) {
+                        Text("Gerade Zahl = Blüten, ungerade = Lilien – einfach neu mischen.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+                    }
                 } else {
-                    Text("Marmor, Splatter, Zweifarbig und Galaxie haben Akzentfarben.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+                    Text("Marmor, Splatter, Zweifarbig, Galaxie, Blumen und Rauchglas haben Akzentfarben.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

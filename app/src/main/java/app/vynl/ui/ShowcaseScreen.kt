@@ -263,7 +263,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var poke by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
     var playOpen by remember { mutableStateOf(false) }
-    if (playOpen) PlaySongDialog { playOpen = false }
+    if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
     LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS -> 20000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
@@ -272,6 +272,10 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val h = constraints.maxHeight.toFloat()
         val landscape = w >= h
         val lyricsOn = settings.showLyrics
+        // "Nur Lyrics": lyrics over the whole screen, small spinning record in the corner
+        val only = lyricsOn && settings.lyricsOnly
+        val miniR = minOf(w, h) * 0.085f
+        val miniMargin = with(density) { 28.dp.toPx() }
         // area used by the record scene (the rest shows lyrics)
         val areaW = if (lyricsOn && landscape) w * 0.56f else w
         val areaH = if (lyricsOn && !landscape) h * 0.5f else h
@@ -281,7 +285,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val ox = areaW * 0.04f + drift.x
         val oy = (areaH - titleSpace) * 0.05f + drift.y
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f)
-        val discPx = (base.r * 2).roundToInt().coerceAtLeast(1)
+        val discPx = ((if (only) miniR else base.r) * 2).roundToInt().coerceAtLeast(1)
         val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
         val sheen = remember(discPx, settings.sheen) { VinylRenderer.renderSheen(discPx, settings.sheen).asImageBitmap() }
         val nativePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
@@ -304,7 +308,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 var lastTheta = 0f
                 detectDragGestures(
                     onDragStart = { pos ->
-                        armMode = Prefs.settings.value.showTonearm && geoState.value.hit(pos)
+                        armMode = Prefs.settings.value.showTonearm && !(Prefs.settings.value.showLyrics && Prefs.settings.value.lyricsOnly) &&
+                            geoState.value.hit(pos)
                         dx = 0f
                         if (armMode) {
                             lastTheta = geoState.value.angle
@@ -353,7 +358,12 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             }
         }
 
-        Canvas(Modifier.fillMaxSize().then(gestures)) {
+        if (only) Canvas(Modifier.fillMaxSize().then(gestures)) {
+            val cx = miniMargin + miniR + drift.x
+            val cy = size.height - miniMargin - miniR + drift.y
+            drawCircle(Color.Black.copy(alpha = 0.2f), miniR, Offset(cx + miniR * 0.03f, cy + miniR * 0.06f))
+            drawDisc(disc, sheen, cx, cy, miniR, discPx, angle)
+        } else Canvas(Modifier.fillMaxSize().then(gestures)) {
             val l = VinylRenderer.sceneLayout(sceneW, sceneH, slide.value)
             val cx = l.cx + ox
             val cy = l.cy + oy
@@ -370,7 +380,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         }
 
         if (lyricsOn) {
-            val m = if (landscape) {
+            val m = if (only) {
+                Modifier.fillMaxSize().padding(horizontal = with(density) { (w * 0.08f).toDp() }, vertical = 24.dp)
+            } else if (landscape) {
                 Modifier.align(Alignment.CenterEnd).width(with(density) { (w - areaW).toDp() }).padding(end = 32.dp, start = 8.dp)
                     .fillMaxSize()
             } else {
@@ -378,11 +390,25 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
             }
             LyricsView(
-                lyrics, position, lyricsLook, centered = !landscape, modifier = m,
+                lyrics, position, lyricsLook, centered = !landscape || only, modifier = m,
+                mode = settings.lyricsMode, big = only,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
                 livePosition = { MediaHub.state.value.currentPosition() },
             )
+        }
+
+        if (only && track != null) {
+            Column(
+                Modifier.align(Alignment.BottomStart)
+                    .padding(start = with(density) { (miniMargin + miniR * 2).toDp() } + 16.dp, bottom = with(density) { (miniMargin + miniR * 0.55f).toDp() })
+                    .widthIn(max = 360.dp),
+            ) {
+                Text(track.title, color = onBg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = onBg.copy(alpha = 0.65f), style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
 
         if (settings.showTitle && !lyricsOn && track != null) {
@@ -398,7 +424,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         }
 
         // hint for the tonearm when paused
-        if (interactive && settings.showTonearm && !st.isPlaying && track != null && armDrag == null && !controls) {
+        if (interactive && settings.showTonearm && !only && !st.isPlaying && track != null && armDrag == null && !controls) {
             val pulse by rememberInfiniteTransition(label = "hint").animateFloat(0.35f, 0.8f,
                 infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
             Text(
@@ -425,7 +451,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             IconButton(onClick = { poke++; Prefs.update { it.copy(showLyrics = !it.showLyrics) } }) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
-                            IconButton(onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Song abspielen") }
+                            IconButton(onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
                             if (settings.showLyrics) IconButton(onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
                             IconButton(onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
                             IconButton(onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }

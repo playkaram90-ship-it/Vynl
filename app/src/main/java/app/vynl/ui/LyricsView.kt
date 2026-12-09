@@ -79,11 +79,16 @@ fun LyricsView(
     onSearch: (() -> Unit)? = null,
     /** Exact playback position for every frame, so the karaoke fill moves smoothly. */
     livePosition: (() -> Long)? = null,
+    mode: app.vynl.data.LyricsMode = app.vynl.data.LyricsMode.LIST,
+    /** Fullscreen lyrics: bigger text. */
+    big: Boolean = false,
 ) {
     val color = look.base
     val glow = Shadow(look.glow, blurRadius = 30f)
     when (state) {
-        is LyricsState.Synced -> {
+        is LyricsState.Synced -> if (mode == app.vynl.data.LyricsMode.FOCUS) {
+            FocusLyrics(state.lines, positionMs, look, big, livePosition ?: { positionMs }, modifier)
+        } else {
             val lines = state.lines
             // Arabic songs look best centred; Latin text sits at the side in landscape
             val rtlSong = remember(lines) { lines.count { isRtl(it.text) } * 2 > lines.count { it.text.isNotBlank() } }
@@ -147,8 +152,8 @@ fun LyricsView(
                         val style = TextStyle(
                             fontFamily = look.font.family(rtl),
                             fontWeight = look.font.weight(rtl),
-                            fontSize = (if (centered) 30.sp else 36.sp) * k,
-                            lineHeight = (if (centered) 38.sp else 46.sp) * k,
+                            fontSize = (if (big) 44.sp else if (centered) 30.sp else 36.sp) * k,
+                            lineHeight = (if (big) 54.sp else if (centered) 38.sp else 46.sp) * k,
                             textAlign = if (center) TextAlign.Center else TextAlign.Start,
                             textDirection = TextDirection.Content,
                             color = color,

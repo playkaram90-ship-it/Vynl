@@ -9,6 +9,8 @@ enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpaci
     AUTO_SOLID("Auto Uni", false, false, true),
     AUTO_SPLIT("Auto Zweifarbig", false, false, true),
     AUTO_GALAXY("Auto Galaxie", false, false, true),
+    AUTO_FLORAL("Auto Blumen", false, false, true),
+    AUTO_SMOKE("Auto Rauchglas", false, false, true),
     CLASSIC("Klassisch", false, false),
     COLOR("Farbig", false, true),
     SPLATTER("Splatter", true, true),
@@ -17,9 +19,10 @@ enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpaci
     GALAXY("Galaxie", true, false),
     PICTURE("Bild-Vinyl", false, false),
     FLORAL("Blumen", true, false),
+    SMOKE("Rauchglas", true, true),
 }
 
-enum class LabelMode(val label: String) { TEXT("Songtitel"), COVER("Albumcover"), COLOR("Farbiges Label") }
+enum class LabelMode(val label: String) { TEXT("Songtitel"), COVER("Cover"), COLOR("Farbig"), BIG_COVER("Cover XL") }
 
 data class VinylDesign(
     val id: String = UUID.randomUUID().toString(),
@@ -67,6 +70,9 @@ object Presets {
         VinylDesign("preset_auto_solid", "Auto Uni", VinylStyle.AUTO_SOLID, labelMode = LabelMode.TEXT, builtIn = true),
         VinylDesign("preset_auto_split", "Auto Zweifarbig", VinylStyle.AUTO_SPLIT, labelMode = LabelMode.TEXT, builtIn = true),
         VinylDesign("preset_auto_galaxy", "Auto Galaxie", VinylStyle.AUTO_GALAXY, labelMode = LabelMode.TEXT, seed = 21, builtIn = true),
+        VinylDesign("preset_auto_floral", "Auto Blumen", VinylStyle.AUTO_FLORAL, labelMode = LabelMode.TEXT, seed = 8, builtIn = true),
+        VinylDesign("preset_auto_lily", "Auto Lilien", VinylStyle.AUTO_FLORAL, labelMode = LabelMode.TEXT, seed = 7, builtIn = true),
+        VinylDesign("preset_auto_smoke", "Auto Rauchglas", VinylStyle.AUTO_SMOKE, labelMode = LabelMode.BIG_COVER, builtIn = true),
         VinylDesign("preset_clear", "Klar mit Splatter", VinylStyle.SPLATTER, baseColor = 0xFFE6E6E6.toInt(),
             accent1 = 0xFF111111.toInt(), accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f, labelMode = LabelMode.TEXT,
             labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt(), seed = 3, builtIn = true),

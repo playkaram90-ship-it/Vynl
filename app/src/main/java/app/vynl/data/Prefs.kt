@@ -31,6 +31,9 @@ enum class LyricsFont(val label: String) {
     CLASSIC("Klassisch"), MODERN("Modern"), POSTER("Plakat"), ELEGANT("Elegant"), HAND("Handschrift"), MARKER("Marker"),
 }
 
+/** How the lyrics move: scrolling list, or one big line at a time with words popping in. */
+enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus") }
+
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
 enum class Orientation(val label: String) { AUTO("Automatisch"), LANDSCAPE("Quer"), PORTRAIT("Hoch") }
@@ -52,6 +55,9 @@ data class Settings(
     val lyricsAlign: LyricsAlign = LyricsAlign.AUTO,
     /** Strength of the light reflection on the record, 0 = off. */
     val sheen: Float = 0.55f,
+    val lyricsMode: LyricsMode = LyricsMode.LIST,
+    /** Lyrics over the whole screen, only a small spinning record in the corner. */
+    val lyricsOnly: Boolean = false,
 ) {
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
 }
@@ -82,6 +88,8 @@ object Prefs {
             lyricsFont = enumOr(sp.getString("lyFont", null), d.lyricsFont),
             lyricsAlign = enumOr(sp.getString("lyAlign", null), d.lyricsAlign),
             sheen = sp.getFloat("sheen", d.sheen),
+            lyricsMode = enumOr(sp.getString("lyMode", null), d.lyricsMode),
+            lyricsOnly = sp.getBoolean("lyOnly", d.lyricsOnly),
         )
     }
 
@@ -108,6 +116,8 @@ object Prefs {
             .putString("lyFont", n.lyricsFont.name)
             .putString("lyAlign", n.lyricsAlign.name)
             .putFloat("sheen", n.sheen)
+            .putString("lyMode", n.lyricsMode.name)
+            .putBoolean("lyOnly", n.lyricsOnly)
             .apply()
     }
 }

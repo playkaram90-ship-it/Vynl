@@ -27,6 +27,7 @@ import kotlin.random.Random
 
 object VinylRenderer {
     const val LABEL_RATIO = 0.36f
+    const val BIG_LABEL_RATIO = 0.56f
 
     /** Renders the (unrotated) record. Rotate this bitmap to animate it. */
     fun renderDisc(size: Int, designIn: VinylDesign, art: Bitmap?, labelTitle: String? = null, labelArtist: String? = null): Bitmap {
@@ -36,7 +37,7 @@ object VinylRenderer {
         val r = size / 2f
         val cx = r
         val cy = r
-        val labelR = r * LABEL_RATIO
+        val labelR = r * if (design.labelMode == LabelMode.BIG_COVER) BIG_LABEL_RATIO else LABEL_RATIO
         val rnd = Random(design.seed)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
@@ -52,7 +53,8 @@ object VinylRenderer {
 
         when (design.style) {
             VinylStyle.CLASSIC -> fillBase(design.baseColor)
-            VinylStyle.AUTO, VinylStyle.AUTO_SPLATTER, VinylStyle.AUTO_SOLID, VinylStyle.AUTO_SPLIT, VinylStyle.AUTO_GALAXY -> fillBase(design.baseColor)
+            VinylStyle.AUTO, VinylStyle.AUTO_SPLATTER, VinylStyle.AUTO_SOLID, VinylStyle.AUTO_SPLIT, VinylStyle.AUTO_GALAXY,
+            VinylStyle.AUTO_FLORAL, VinylStyle.AUTO_SMOKE -> fillBase(design.baseColor)
             VinylStyle.COLOR -> {
                 fillBase(design.baseColor)
                 // soft depth so translucent colours look like pressed vinyl
@@ -149,6 +151,47 @@ object VinylRenderer {
                 c.drawCircle(cx, cy, r, p)
                 p.shader = null
             }
+            VinylStyle.SMOKE -> {
+                // smoked translucent vinyl: the cover glows through, blurred and darkened
+                if (art != null) {
+                    val tiny = Bitmap.createScaledBitmap(art, 10, 10, true)
+                    val soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(tiny, 40, 40, true), size, size, true)
+                    p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+                    c.drawBitmap(soft, 0f, 0f, p)
+                }
+                p.reset(); p.isAntiAlias = true
+                p.color = withAlpha(design.baseColor, design.opacity.coerceIn(0.35f, 0.95f))
+                c.drawCircle(cx, cy, r, p)
+                // smoky swirls
+                p.style = Paint.Style.STROKE
+                p.strokeCap = Paint.Cap.ROUND
+                p.maskFilter = BlurMaskFilter(r * 0.05f, BlurMaskFilter.Blur.NORMAL)
+                // marbled smoke: wide soft bands in the accent colours, thin bright wisps on top
+                repeat(26) {
+                    val path = Path()
+                    val base = r * (0.3f + rnd.nextFloat() * 0.66f)
+                    val a0 = rnd.nextFloat() * 6.283f
+                    val len = 18 + rnd.nextInt(22)
+                    val wob = 2f + rnd.nextFloat() * 3f
+                    val ph = rnd.nextFloat() * 6f
+                    for (k in 0..len) {
+                        val a = a0 + k * 0.11f
+                        val rr2 = base + sin(a * wob + ph) * r * (0.05f + 0.05f * (it % 3))
+                        val x = cx + cos(a) * rr2
+                        val y = cy + sin(a) * rr2
+                        if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    when (it % 4) {
+                        0 -> { p.strokeWidth = r * (0.10f + rnd.nextFloat() * 0.1f); p.color = withAlpha(design.accent1, 0.45f); p.maskFilter = BlurMaskFilter(r * 0.07f, BlurMaskFilter.Blur.NORMAL) }
+                        1 -> { p.strokeWidth = r * (0.08f + rnd.nextFloat() * 0.08f); p.color = withAlpha(design.accent2, 0.4f); p.maskFilter = BlurMaskFilter(r * 0.06f, BlurMaskFilter.Blur.NORMAL) }
+                        2 -> { p.strokeWidth = r * (0.05f + rnd.nextFloat() * 0.06f); p.color = 0x44000000; p.maskFilter = BlurMaskFilter(r * 0.05f, BlurMaskFilter.Blur.NORMAL) }
+                        else -> { p.strokeWidth = r * (0.008f + rnd.nextFloat() * 0.014f); p.color = 0x55FFFFFF; p.maskFilter = BlurMaskFilter(r * 0.012f, BlurMaskFilter.Blur.NORMAL) }
+                    }
+                    c.drawPath(path, p)
+                }
+                p.maskFilter = null
+                p.style = Paint.Style.FILL
+            }
             VinylStyle.PICTURE -> {
                 if (art != null) {
                     drawCenterCrop(c, art, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
@@ -199,7 +242,7 @@ object VinylRenderer {
         c.restore()
 
         // ---- label ----
-        if (design.labelMode == LabelMode.COVER && art != null) {
+        if ((design.labelMode == LabelMode.COVER || design.labelMode == LabelMode.BIG_COVER) && art != null) {
             c.save()
             c.clipPath(Path().apply { addCircle(cx, cy, labelR, Path.Direction.CW) })
             drawCenterCrop(c, art, RectF(cx - labelR, cy - labelR, cx + labelR, cy + labelR), p)
@@ -707,6 +750,13 @@ object VinylRenderer {
         c.drawCircle(px, py, r * if (style == TonearmStyle.WHITE) 0.07f else 0.075f, p)
     }
 
+    /** A flower colour: keeps the hue, makes it bright enough to bloom on black vinyl. */
+    private fun bloom(c: Int, minV: Float): Int {
+        val h = FloatArray(3)
+        Color.colorToHSV(c, h)
+        return Color.HSVToColor(floatArrayOf(h[0], h[1].coerceIn(0.25f, 0.75f), h[2].coerceAtLeast(minV)))
+    }
+
     private fun mix(a: Int, b: Int, t: Float): Int = Color.argb(
         255,
         (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
@@ -750,6 +800,9 @@ object VinylRenderer {
                 VinylStyle.AUTO_SOLID -> l.copy(style = VinylStyle.COLOR, baseColor = base, opacity = 0.55f)
                 VinylStyle.AUTO_SPLIT -> l.copy(style = VinylStyle.SPLIT, baseColor = 0xFF151515.toInt(), accent1 = 0xFFE8E8E8.toInt(), accent2 = 0xFF888888.toInt(), opacity = 0.9f)
                 VinylStyle.AUTO_GALAXY -> l.copy(style = VinylStyle.GALAXY, baseColor = 0xFF0C0C0E.toInt(), accent1 = 0xFF9A9A9A.toInt(), accent2 = 0xFF5A5A5A.toInt())
+                VinylStyle.AUTO_FLORAL -> d.copy(style = VinylStyle.FLORAL, baseColor = 0xFF121212.toInt(), accent1 = 0xFFF2EEE6.toInt(), accent2 = 0xFF9A9A9A.toInt(),
+                    labelColor = 0xFFEDEBE6.toInt(), labelTextColor = 0xFF222222.toInt())
+                VinylStyle.AUTO_SMOKE -> l.copy(style = VinylStyle.SMOKE, baseColor = 0xFF101010.toInt(), opacity = 0.7f, accent1 = 0xFFBDBDBD.toInt(), accent2 = 0xFF5E5E5E.toInt())
                 VinylStyle.AUTO -> l.copy(style = VinylStyle.MARBLE, baseColor = base, accent1 = 0xFFFFFFFF.toInt(), accent2 = 0xFF555555.toInt(), opacity = 0.6f)
                 else -> l.copy(style = VinylStyle.SPLATTER, baseColor = base, accent1 = 0xFF151515.toInt(), accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f)
             }
@@ -765,6 +818,15 @@ object VinylRenderer {
             VinylStyle.AUTO_SOLID -> label(main).copy(style = VinylStyle.COLOR, baseColor = main, opacity = 0.82f)
             VinylStyle.AUTO_SPLIT -> label(main).copy(style = VinylStyle.SPLIT, baseColor = main, accent1 = second, accent2 = light, opacity = 0.9f)
             VinylStyle.AUTO_GALAXY -> label(main).copy(style = VinylStyle.GALAXY, baseColor = ColorUtil.darkTint(main, 0.12f), accent1 = main, accent2 = second)
+            VinylStyle.AUTO_FLORAL -> {
+                // flowers in the cover colours on black vinyl, pastel label
+                val f1 = bloom(main, 0.82f)
+                val f2 = bloom(if (second != main) second else light, 0.62f)
+                d.copy(style = VinylStyle.FLORAL, baseColor = 0xFF121110.toInt(), accent1 = f1, accent2 = f2,
+                    labelColor = ColorUtil.pastel(main), labelTextColor = ColorUtil.darkTint(main, 0.22f))
+            }
+            VinylStyle.AUTO_SMOKE -> d.copy(style = VinylStyle.SMOKE, baseColor = ColorUtil.darkTint(main, 0.14f), opacity = 0.62f,
+                accent1 = bloom(main, 0.78f), accent2 = bloom(second, 0.6f), labelColor = 0xFF8E8E93.toInt(), labelTextColor = 0xFFF2F2F2.toInt())
             else -> label(main).copy(style = VinylStyle.MARBLE, baseColor = main, accent1 = light, accent2 = second, opacity = 0.88f)
         }
     }

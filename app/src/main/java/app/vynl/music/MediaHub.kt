@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
+import app.vynl.data.CoverCache
 import app.vynl.data.Prefs
 import app.vynl.data.StatsStore
 import app.vynl.widget.WidgetUpdater
@@ -215,6 +216,7 @@ object MediaHub {
         if (key != artKey) {
             artKey = key
             artCache = (rawArt ?: uri?.let { loadUri(it) })?.let { scale(it) }
+            CoverCache.save(title, artist, artCache)
         }
         return Track(title, artist, album, duration, artCache)
     }

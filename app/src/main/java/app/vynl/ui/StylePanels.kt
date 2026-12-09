@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import app.vynl.data.LyricsAlign
 import app.vynl.data.LyricsColorMode
 import app.vynl.data.LyricsFont
+import app.vynl.data.LyricsMode
 import app.vynl.data.Prefs
 import app.vynl.data.Settings
 import app.vynl.data.TonearmStyle
@@ -49,6 +50,15 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             .heightIn(max = 470.dp).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text("Ansicht", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(LyricsMode.entries.map { it.label }, settings.lyricsMode.ordinal, g) { i ->
+            onInteract(); Prefs.update { it.copy(lyricsMode = LyricsMode.entries[i]) }
+        }
+        Segmented(listOf("Mit Platte", "Nur Lyrics"), if (settings.lyricsOnly) 1 else 0, g) { i ->
+            onInteract(); Prefs.update { it.copy(lyricsOnly = i == 1) }
+        }
+        Text(if (settings.lyricsMode == LyricsMode.FOCUS) "Fokus: eine große Zeile, die Wörter erscheinen nacheinander, während sie gesungen werden."
+            else "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
         Text("Farbe", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i]) }

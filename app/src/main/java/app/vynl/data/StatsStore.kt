@@ -9,7 +9,7 @@ import java.io.File
 import java.time.LocalDate
 
 data class DayStat(val plays: Int = 0, val ms: Long = 0)
-data class SongStat(val title: String, val artist: String, val plays: Int = 0, val ms: Long = 0)
+data class SongStat(val title: String, val artist: String, val plays: Int = 0, val ms: Long = 0, val last: Long = 0)
 
 data class StatsSnapshot(
     val days: Map<String, DayStat> = emptyMap(),
@@ -20,6 +20,8 @@ data class StatsSnapshot(
     val totalMs get() = days.values.sumOf { it.ms }
     fun day(date: LocalDate) = days[date.toString()] ?: DayStat()
     fun topSongs(n: Int) = songs.values.sortedWith(compareByDescending<SongStat> { it.plays }.thenByDescending { it.ms }).take(n)
+    /** Songs for the record crate: most recently heard first. */
+    fun recentSongs(n: Int) = songs.values.sortedWith(compareByDescending<SongStat> { it.last }.thenByDescending { it.plays }).take(n)
     fun topArtists(n: Int) = artists.entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
 }
 
@@ -43,7 +45,7 @@ object StatsStore {
         val song = s.songs[key] ?: SongStat(title, artist)
         _stats.value = s.copy(
             days = s.days + (today() to d.copy(ms = d.ms + ms)),
-            songs = s.songs + (key to song.copy(ms = song.ms + ms)),
+            songs = s.songs + (key to song.copy(ms = song.ms + ms, last = System.currentTimeMillis())),
         )
         if (++dirtyTicks >= 30) persist()
     }
@@ -73,7 +75,7 @@ object StatsStore {
         val o = JSONObject()
         o.put("days", JSONObject().also { j -> s.days.forEach { (k, v) -> j.put(k, JSONObject().put("p", v.plays).put("ms", v.ms)) } })
         o.put("songs", JSONObject().also { j ->
-            s.songs.forEach { (k, v) -> j.put(k, JSONObject().put("t", v.title).put("a", v.artist).put("p", v.plays).put("ms", v.ms)) }
+            s.songs.forEach { (k, v) -> j.put(k, JSONObject().put("t", v.title).put("a", v.artist).put("p", v.plays).put("ms", v.ms).put("l", v.last)) }
         })
         o.put("artists", JSONObject().also { j -> s.artists.forEach { (k, v) -> j.put(k, v) } })
         runCatching { file.writeText(o.toString()) }
@@ -84,12 +86,12 @@ object StatsStore {
         o.optJSONObject("days")?.let { j -> j.keys().forEach { k -> val v = j.getJSONObject(k); days[k] = DayStat(v.optInt("p"), v.optLong("ms")) } }
         val songs = mutableMapOf<String, SongStat>()
         o.optJSONObject("songs")?.let { j ->
-            j.keys().forEach { k -> val v = j.getJSONObject(k); songs[k] = SongStat(v.optString("t"), v.optString("a"), v.optInt("p"), v.optLong("ms")) }
+            j.keys().forEach { k -> val v = j.getJSONObject(k); songs[k] = SongStat(v.optString("t"), v.optString("a"), v.optInt("p"), v.optLong("ms"), v.optLong("l")) }
         }
         val artists = mutableMapOf<String, Int>()
         o.optJSONObject("artists")?.let { j -> j.keys().forEach { k -> artists[k] = j.optInt(k) } }
         return StatsSnapshot(days, songs, artists)
     }
 
-    private fun songKey(title: String, artist: String) = "${artist.trim().lowercase()}|${title.trim().lowercase()}"
+    fun songKey(title: String, artist: String) = "${artist.trim().lowercase()}|${title.trim().lowercase()}"
 }

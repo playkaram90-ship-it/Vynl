@@ -4,8 +4,18 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.5.0.apk`](apk/Vynl-v1.5.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.6.0.apk`](apk/Vynl-v1.6.0.apk) (Android 8.0+)
 
+<p>
+<img src="docs/crate.png" width="560">
+<img src="docs/crate_pulled.png" width="560">
+</p>
+<p>
+<img src="docs/auto_floral_smoke.png" width="760">
+</p>
+<p>
+<img src="docs/lyrics_modes.png" width="760">
+</p>
 <p>
 <img src="docs/deko_tablet.png" width="560">
 <img src="docs/deko_phone.png" width="190">
@@ -33,6 +43,17 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **Plattenkiste (neu in 1.6)** – alle Songs, die du gehört hast, stehen als Plattenhüllen in einer Holzkiste,
+  echt in 3D (perspektivisch gedreht). Wischen = durchblättern (mit Schwung), Hülle antippen = die Platte rutscht
+  heraus und der Song startet in YouTube Music bzw. deiner Musik-App. Öffnen über das Plattenkisten-Symbol oben rechts.
+  Vynl merkt sich dafür die Cover der gehörten Songs (nur auf dem Gerät).
+- **Auto-Blumen & Auto-Rauchglas (neu)** – Blumenplatten, deren Blüten automatisch die Farbe des Covers bekommen
+  (pinkes Cover → pinke Blüten, blau/grün → blau/grün); Rauchglas-Vinyl, bei dem das Cover marmoriert durchscheint,
+  mit großem Cover-Label („Cover XL“). Im Farben-Editor: **„✨ Farben vom Cover“** schlägt die Farben neu vor,
+  danach jede Farbe frei anpassbar; „Neu mischen“ wechselt zwischen Blüten und Lilien.
+- **Neue Lyrics-Ansichten (neu)** – „Liste“ (wie bisher) oder **„Fokus“**: eine Zeile groß in der Mitte, jedes Wort
+  steigt beim Singen auf und leuchtet, die nächste Zeile wartet klein darunter. Dazu **„Nur Lyrics“**: der Text füllt
+  den ganzen Bildschirm, die Platte dreht sich klein unten links weiter.
 - **Deko-Modus** (Startbildschirm) – Vollbild, Plattenhülle mit herausfahrender Platte, Tonarm, Hintergrund
   aus den Coverfarben (hell, dunkel, unscharfes Cover, schwarz, weiß). Bei Songwechsel fährt die Platte in die Hülle
   und mit dem neuen Album wieder heraus. Quer- und Hochformat, Einbrenn-Schutz für OLED,
@@ -53,7 +74,7 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Neue Platten:** Blumen Vintage (gemalte Blüten, Blätter und Ranken auf schwarzem Vinyl), Lilien,
   Espresso (braunes Vinyl, cremefarbenes Label) und Rosé; „Blumen“ auch als eigener Stil im Designer.
   **Spiegelung** einstellbar (Licht-Reflexe auf den Rillen wie bei einem Foto), im Deko-Modus unter dem Design-Knopf.
-- **Song abspielen** – Song oder Künstler eintippen (oder einen deiner meistgehörten antippen), Vynl startet ihn in
+- **Song abspielen** – in der Plattenkiste über die Lupe: Song oder Künstler eintippen (oder einen deiner meistgehörten antippen), Vynl startet ihn in
   YouTube Music (Premium) bzw. deiner Musik-App und zeigt ihn als Platte.
 - **Flüssiges Karaoke** – die Füllung gleitet Bild für Bild mit weicher Kante durch die Zeile (auch durch verbundene
   arabische Buchstaben), Zeilenwechsel gleiten weich in die Mitte.
