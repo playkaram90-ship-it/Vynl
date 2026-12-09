@@ -4,23 +4,32 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.0.0.apk`](apk/Vynl-v1.0.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.1.0.apk`](apk/Vynl-v1.1.0.apk) (Android 8.0+)
 
 <p>
-<img src="docs/now_playing.png" width="260">
-<img src="docs/designs.png" width="520">
+<img src="docs/deko_tablet.png" width="560">
+<img src="docs/deko_phone.png" width="190">
 </p>
+
+**Die Idee:** Spotify, YouTube Music & Co. laufen im Hintergrund – Vynl macht aus Tablet oder Handy ein
+Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht sich, Farben passen sich dem Cover an.
 
 ## Funktionen
 
-- **Spielt gerade** – drehende Platte mit Albumcover als Label, Tonarm der sich beim Abspielen auflegt und mit dem
+- **Deko-Modus** (Startbildschirm) – Vollbild, Plattenhülle mit herausfahrender Platte, Tonarm, Hintergrund
+  aus den Coverfarben (hell, dunkel, unscharfes Cover, schwarz, weiß). Bei Songwechsel fährt die Platte in die Hülle
+  und mit dem neuen Album wieder heraus. Quer- und Hochformat, Einbrenn-Schutz für OLED,
+  auch als **Bildschirmschoner** beim Laden. Einmal tippen = Bedienung, doppelt tippen = Play/Pause, wischen = Song wechseln.
+- **Auto-Vinyl** – Farbe und Muster der Platte werden aus dem Cover berechnet (farbiges Marmor-Vinyl,
+  bei Schwarz-Weiß-Covern klares Vinyl mit Splatter); Label mit Songtitel und Künstler.
+- **Player** – drehende Platte mit Albumcover als Label, Tonarm der sich beim Abspielen auflegt und mit dem
   Songfortschritt nach innen wandert, Play/Pause, Vor/Zurück, Spulen, Hintergrund in der Coverfarbe.
   - Tippen auf die Platte = Play/Pause, wischen = nächster/vorheriger Song
   - Vollbild-/Querformat-Modus („Plattenspieler auf dem Tisch“), Bildschirm-anlassen-Option
   - „Now Spinning“-Bild teilen (Instagram-Story-Format)
-- **Vinyl-Designer** – 8 Vorlagen + eigene Designs: Klassisch, Farbig (transparent), Splatter, Marmor, Zweifarbig,
+- **Vinyl-Designer** – 10 Vorlagen + eigene Designs: Klassisch, Farbig (transparent), Splatter, Marmor, Zweifarbig,
   Galaxie, Bild-Vinyl. Farben, Transparenz, Muster würfeln, Label als Cover oder farbig.
-- **Widgets** in 3 Größen (Platte · Player · Plattenspieler) mit Steuerung, Fortschritt und drehender Platte.
+- **Widgets** in 4 Größen (Platte · Player · Plattenspieler · Plattenhülle mit Cover) mit Steuerung, Fortschritt und drehender Platte.
 - **Statistik** – Songs & Hörzeit heute / 7 Tage / gesamt, Wochen-Diagramm, Top-Songs und Top-Künstler.
 - Komplett offline, keine Werbung, kein Tracking.
 
