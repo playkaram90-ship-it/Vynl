@@ -250,6 +250,12 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         if (settings.autoLook && t != null) surprise(t.art, app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong())
     }
 
+    // "Uhr passt sich jedem Lied an": a fitting clock style per song (same song = same style)
+    LaunchedEffect(st.track?.key, settings.clockAuto) {
+        val t = st.track
+        if (settings.clockAuto && t != null) clockStyleFor(app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong())
+    }
+
     LaunchedEffect(settings.showLyrics, st.track?.key) {
         if (settings.showLyrics) st.track.let { LyricsRepo.request(it?.title, it?.artist, it?.album, it?.durationMs ?: 0) }
     }
@@ -1173,4 +1179,24 @@ private fun ArrangeHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> Unit)
             LayoutChip("✓  Fertig", true, g, Modifier.weight(1f), onDone)
         }
     }
+}
+
+/** Font + effect pairs that look good together; colours always come from the cover. */
+private val clockLooks = listOf(
+    app.vynl.data.ClockFont.THIN to app.vynl.data.ClockEffect.REFLECT,
+    app.vynl.data.ClockFont.THIN to app.vynl.data.ClockEffect.SHADOW,
+    app.vynl.data.ClockFont.ELEGANT to app.vynl.data.ClockEffect.GRADIENT,
+    app.vynl.data.ClockFont.HAND to app.vynl.data.ClockEffect.NEON,
+    app.vynl.data.ClockFont.DIGITAL to app.vynl.data.ClockEffect.NEON,
+    app.vynl.data.ClockFont.POSTER to app.vynl.data.ClockEffect.SHADOW,
+    app.vynl.data.ClockFont.POSTER to app.vynl.data.ClockEffect.OUTLINE,
+    app.vynl.data.ClockFont.MODERN to app.vynl.data.ClockEffect.GRADIENT,
+    app.vynl.data.ClockFont.CLASSIC to app.vynl.data.ClockEffect.REFLECT,
+    app.vynl.data.ClockFont.MARKER to app.vynl.data.ClockEffect.SHADOW,
+)
+
+private fun clockStyleFor(seed: Long) {
+    val r = kotlin.random.Random(seed xor 0x5EEDL)
+    val (font, fx) = clockLooks[r.nextInt(clockLooks.size)]
+    Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = app.vynl.data.LyricsColorMode.AUTO) }
 }

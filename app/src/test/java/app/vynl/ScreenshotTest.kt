@@ -87,6 +87,7 @@ class ScreenshotTest {
     }
 
     private var lastPlaying: PlayerState? = null
+    private var lastSettings: Settings? = null
 
     private fun playingWith(art: Bitmap, title: String, artist: String) {
         lastPlaying = null
@@ -622,6 +623,7 @@ class ScreenshotTest {
         }
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
         shootRaw(name)
+        lastSettings = Prefs.settings.value
         Prefs.update { Settings() }
         app.vynl.music.SleepTimer.cancel()
     }
@@ -802,6 +804,18 @@ class ScreenshotTest {
         playingWith(greenArt(), "Green Hours", "Mira")
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral", songInfo = app.vynl.data.SongInfo.PLAIN) }
         manualShot("song_info_phone")
+    }
+
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun clockAutoPerSong() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(showClock = true, clockAuto = true, clockFont = app.vynl.data.ClockFont.MODERN, clockEffect = app.vynl.data.ClockEffect.PLAIN,
+            bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral") }
+        manualShot("clock_auto")
+        // the clock got a style picked for this song, with colours from the cover
+        val s = lastSettings!!
+        assertTrue(s.clockColorMode == app.vynl.data.LyricsColorMode.AUTO)
     }
 
     @Test fun discs() {

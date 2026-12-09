@@ -130,6 +130,8 @@ data class Settings(
     val clockSeconds: Boolean = false,
     val clockDate: Boolean = true,
     /** Clock moved by hand, as fraction of the screen. */
+    /** With every new song the clock gets its own matching style (font, effect, colours from the cover). */
+    val clockAuto: Boolean = false,
     val clockDX: Float = 0f,
     val clockDY: Float = 0f,
     // --- effects ---
@@ -211,6 +213,7 @@ object Prefs {
             clock24h = sp.getBoolean("cl24", d.clock24h),
             clockSeconds = sp.getBoolean("clSec", d.clockSeconds),
             clockDate = sp.getBoolean("clDate", d.clockDate),
+            clockAuto = sp.getBoolean("clAuto", d.clockAuto),
             clockDX = sp.getFloat("clDX", d.clockDX),
             clockDY = sp.getFloat("clDY", d.clockDY),
             visualizer = enumOr(sp.getString("viz", null), d.visualizer),
@@ -275,6 +278,7 @@ object Prefs {
             .putBoolean("cl24", n.clock24h)
             .putBoolean("clSec", n.clockSeconds)
             .putBoolean("clDate", n.clockDate)
+            .putBoolean("clAuto", n.clockAuto)
             .putFloat("clDX", n.clockDX)
             .putFloat("clDY", n.clockDY)
             .putString("viz", n.visualizer.name)

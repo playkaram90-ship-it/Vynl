@@ -83,6 +83,10 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () 
                 }
             }
             1 -> {
+                Label("Bei jedem neuen Lied", g)
+                Segmented(listOf("Mein Stil bleibt", "Passt sich an"), if (settings.clockAuto) 1 else 0, g) { i -> set { it.copy(clockAuto = i == 1, showClock = true) } }
+                if (settings.clockAuto) Text("Schrift, Effekt und Farben wechseln mit jedem Lied passend zum Cover. Größe und Platz bleiben.",
+                    color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 Label("Schrift", g)
                 ClockFont.entries.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

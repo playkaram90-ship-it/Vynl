@@ -58,6 +58,7 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **Uhr passt sich jedem Lied an (neu in 2.2)** – auf Wunsch wechselt die Uhr bei jedem Lied Schrift, Effekt und Farben passend zum Cover; Größe und Platz bleiben
 - **Titel & Interpret unter dem Cover (neu in 2.2)** – klein und schlicht oder im Farbverlauf aus den Cover-Farben (Layout → Anordnung)
 - **✌ Anordnen mit den Fingern (neu in 2.2)** – „Anordnen“ antippen oder lange auf den Bildschirm drücken: ein Finger verschiebt, zwei Finger zoomen Platte, Cover, Lyrics, Uhr oder die ganze Szene; Cover mit zwei Fingern drehen = schräg
 - **Musik-Licht in Farbe (neu in 2.2)** – Farbe vom Cover (wechselt mit jedem Lied, zwei Farbtöne), weiß oder eigene Farbe
