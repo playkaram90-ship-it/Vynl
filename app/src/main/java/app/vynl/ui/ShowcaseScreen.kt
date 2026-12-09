@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -458,9 +459,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val miniR = minOf(w, h) * 0.085f
         val miniMargin = with(density) { 28.dp.toPx() }
         // area used by the record scene (the rest shows lyrics)
-        val areaW = if (lyricsOn && landscape) w * (1f - lyricsWidth) else w
-        val areaH = if (lyricsOn && !landscape) h * 0.5f else h
-        val titleSpace = if (settings.showTitle && !lyricsOn) with(density) { 72.dp.toPx() } else 0f
+        // swiping the lyrics away / back: the record grows into the free space (and shrinks back) smoothly
+        val side by androidx.compose.animation.core.animateFloatAsState(if (lyricsOn) 1f else 0f,
+            tween(650, easing = FastOutSlowInEasing), label = "lyricsSide")
+        val lyricsVisible = lyricsOn || side > 0.01f
+        val areaW = if (landscape) w - w * lyricsWidth * side else w
+        val areaH = if (!landscape) h - h * 0.5f * side else h
+        val titleSpace = if (settings.showTitle && !lyricsOn) with(density) { 72.dp.toPx() } * (1f - side) else 0f
         val clockSp = clockBaseSize(with(density) { minOf(w, h).toDp().value }) * settings.clockScale
         val clockTop = settings.showClock && settings.clockPos.name.startsWith("TOP")
         val clockBottom = settings.showClock && !clockTop
@@ -470,7 +475,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val sceneW = sceneW0 * sceneZoom
         val sceneH = sceneH0 * sceneZoom
         val clockShift = if (clockTop && !(lyricsOn && landscape && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT)) clockSpace else 0f
-        val lyricsLeftNow = lyricsOn && landscape && !only && settings.lyricsLeft
+        val lyricsLeftNow = lyricsVisible && landscape && !only && settings.lyricsLeft
         val ox = areaW * 0.04f + drift.x + sceneX * w - sceneW0 * (sceneZoom - 1f) / 2f + (if (lyricsLeftNow) w - areaW else 0f)
         val oy = (areaH - titleSpace - (if (clockShift > 0f || clockBottom) clockSpace else 0f)) * 0.05f + clockShift + drift.y + sceneY * h - sceneH0 * (sceneZoom - 1f) / 2f
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f, discScale, coverScale, discOut)
@@ -559,6 +564,12 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             // record swiped down: only the lyrics, big
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             Prefs.update { it.copy(showLyrics = true, lyricsOnly = true) }
+                        } else if (onScene && panelState.value == Panel.NONE && abs(dx) > size.width * 0.12f && abs(dx) > abs(dy) * 1.3f &&
+                            !(Prefs.settings.value.showLyrics && Prefs.settings.value.lyricsOnly) &&
+                            ((dx > 0 && Prefs.settings.value.showLyrics) || (dx < 0 && !Prefs.settings.value.showLyrics))) {
+                            // record/cover swiped right: lyrics away, record big - swiped left: lyrics back
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            Prefs.update { it.copy(showLyrics = dx < 0) }
                         } else if (abs(dx) > size.width * 0.15f) {
                             if (dx < 0) MediaHub.next() else MediaHub.previous()
                         }
@@ -767,20 +778,27 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             }
         }
 
-        if (lyricsOn) {
+        if (lyricsVisible) {
             val m = if (only) {
                 Modifier.fillMaxSize().padding(horizontal = with(density) { (w * 0.08f).toDp() }, vertical = 24.dp)
             } else if (landscape) {
-                Modifier.align(if (lyricsLeftNow) Alignment.CenterStart else Alignment.CenterEnd).width(with(density) { (w - areaW).toDp() })
+                Modifier.align(if (lyricsLeftNow) Alignment.CenterStart else Alignment.CenterEnd).width(with(density) { (w * lyricsWidth).toDp() })
                     .padding(end = if (lyricsLeftNow) 8.dp else 32.dp, start = if (lyricsLeftNow) 32.dp else 8.dp)
                     .fillMaxSize().padding(top = with(density) { (if (settings.showClock && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) clockSpace else 0f).toDp() })
             } else {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
-                    .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
+                    .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { (h * 0.5f).toDp() })
             }
             LyricsView(
                 lyrics, position, lyricsLook, centered = !landscape || only,
-                modifier = m.graphicsLayer { alpha = lyricsFade; val k = 0.94f + 0.06f * lyricsFade; scaleX = k; scaleY = k },
+                modifier = m.graphicsLayer {
+                    alpha = lyricsFade * side; val k = (0.94f + 0.06f * lyricsFade) * (0.92f + 0.08f * side); scaleX = k; scaleY = k
+                    // slide out to the side the lyrics live on (or down, in portrait)
+                    if (!only) {
+                        if (landscape) translationX = (1f - side) * w * lyricsWidth * 0.5f * (if (lyricsLeftNow) -1f else 1f)
+                        else translationY = (1f - side) * h * 0.25f
+                    }
+                },
                 mode = settings.lyricsMode, big = only, scale = settings.lyricsScale, fill = settings.lyricsFill,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
@@ -1041,13 +1059,19 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Modifier.glass(g, RoundedCornerShape(24.dp)).fillMaxWidth().blockParentGestures().padding(6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    mains.forEach { (icon, label, i) -> Tile(icon, label, i == 0 && studio, g, Modifier.weight(1f).testTag("bar_$label")) { act(i) } }
+                                    mains.forEach { (icon, label, i) ->
+                                        if (i == 1) SplitSurprise(g, tall = true, Modifier.weight(1.25f), { act(1) }, { poke++; surpriseStyle(art) })
+                                        else Tile(icon, label, i == 0 && studio, g, Modifier.weight(1f).testTag("bar_$label")) { act(i) }
+                                    }
                                 } else Row(
                                     pill.blockParentGestures().padding(horizontal = 10.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    mains.forEach { (icon, label, i) -> Box(Modifier.testTag("bar_$label")) { Chip(icon, label, i == 0 && studio, g) { act(i) } } }
+                                    mains.forEach { (icon, label, i) ->
+                                        if (i == 1) SplitSurprise(g, tall = false, Modifier, { act(1) }, { poke++; surpriseStyle(art) })
+                                        else Box(Modifier.testTag("bar_$label")) { Chip(icon, label, i == 0 && studio, g) { act(i) } }
+                                    }
                                 }
                             }
                         }
@@ -1267,7 +1291,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
  * "Überrasch mich": a complete random look that still fits the cover - a pretty record (mostly the
  * cover-coloured ones), a background, sometimes a frame and a crooked cover, tonearm and lyrics font.
  */
-private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Boolean = false) {
+private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Boolean = false, keepBg: Boolean = false) {
     val r = kotlin.random.Random(seed)
     fun <T> List<T>.pick() = this[r.nextInt(size)]
     // read the cover: how bright, how colourful, warm or cool - and build everything from that
@@ -1316,11 +1340,11 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Bool
         2 -> hasPhoto
         else -> hasPhoto && r.nextInt(2) == 0
     }
-    if (usePhoto && !perSong && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
+    if (usePhoto && !perSong && !keepBg && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
     Prefs.update {
         it.copy(
             selectedDesignId = records.pick(),
-            bgMode = if (usePhoto) BgMode.PHOTO else backgrounds.pick(),
+            bgMode = if (keepBg) cur.bgMode else if (usePhoto) BgMode.PHOTO else backgrounds.pick(),
             coverFrame = if (art == null) app.vynl.data.CoverFrame.NONE else frames.pick(),
             frameColor = frameColor,
             coverTilt = if (r.nextInt(3) == 0) (if (r.nextBoolean()) -5f else 5f) else 0f,
@@ -1331,6 +1355,63 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Bool
         ).matchAll() // every colour follows the leading picture: the photo when it is the background, else the cover
     }
     MediaHub.refresh()
+}
+
+/**
+ * The right half of "Überrasch mich": the picture behind stays. If the colours already follow it
+ * ("Alles passt sich an"), they stay too - only fonts, the arrangement, tonearm, frame and the way the
+ * lyrics appear change. Otherwise everything but the background gets a new look.
+ */
+private fun surpriseStyle(art: Bitmap?) {
+    val cur = Prefs.settings.value
+    if (!cur.autoMatch) {
+        surprise(art, keepBg = true)
+        shuffleArrangement()
+        return
+    }
+    val r = kotlin.random.Random(System.nanoTime())
+    fun <T> List<T>.pickOther(now: T) = filter { it != now }.ifEmpty { this }.let { it[r.nextInt(it.size)] }
+    shuffleArrangement()
+    val (font, fx) = clockLooks.filter { it.first != cur.clockFont || it.second != cur.clockEffect }.let { it[r.nextInt(it.size)] }
+    Prefs.update {
+        it.copy(
+            lyricsFont = app.vynl.data.LyricsFont.entries.pickOther(cur.lyricsFont),
+            lyricsMode = app.vynl.data.LyricsMode.entries.pickOther(cur.lyricsMode),
+            clockFont = font, clockEffect = fx,
+            tonearmStyle = app.vynl.data.TonearmStyle.entries.pickOther(cur.tonearmStyle),
+            coverFrame = if (art == null) cur.coverFrame else app.vynl.data.CoverFrame.entries.pickOther(cur.coverFrame),
+        )
+    }
+    MediaHub.refresh()
+}
+
+/** "Überrasch mich", split in two: left changes everything, right keeps the picture (and fitting colours). */
+@Composable
+private fun SplitSurprise(g: GlassColors, tall: Boolean, modifier: Modifier, onAll: () -> Unit, onStyle: () -> Unit) {
+    val c = g.content
+    Row(
+        modifier.then(if (tall) Modifier.heightIn(min = 58.dp) else Modifier).clip(RoundedCornerShape(if (tall) 16.dp else 50.dp))
+            .background(c.copy(alpha = 0.1f)).height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        @Composable
+        fun Half(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tag: String, m: Modifier, onClick: () -> Unit) {
+            if (tall) Column(
+                m.fillMaxHeight().tap(onClick).padding(vertical = 8.dp, horizontal = 2.dp).testTag(tag),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(icon, null, Modifier.size(22.dp), tint = c)
+                Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, color = c,
+                    overflow = TextOverflow.Clip, modifier = Modifier.padding(top = 3.dp))
+            } else Row(m.tap(onClick).padding(horizontal = 12.dp, vertical = 11.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(18.dp), tint = c)
+                Text(" $text", style = MaterialTheme.typography.labelLarge, maxLines = 1, color = c)
+            }
+        }
+        Half(Icons.Rounded.Casino, if (tall) "Alles neu" else "Überrasch mich", "bar_Überrasch mich", if (tall) Modifier.weight(1f) else Modifier, onAll)
+        Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(c.copy(alpha = 0.3f)))
+        Half(Icons.Rounded.AutoAwesome, if (tall) "Bild bleibt" else "Bild bleibt", "surpriseStyle", if (tall) Modifier.weight(1f) else Modifier, onStyle)
+    }
 }
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */

@@ -17,5 +17,6 @@ class VynlApp : Application() {
         app.vynl.data.VinylAssets.init(this)
         app.vynl.lyrics.LyricsRepo.init(this)
         MediaHub.init(this)
+        app.vynl.data.CloudSync.init(this)
     }
 }

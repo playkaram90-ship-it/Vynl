@@ -870,6 +870,27 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun surpriseKeepsPicture() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, selectedDesignId = "preset_auto_floral") }
+        manualShot("surprise_split", listOf(" Hintergrund"))
+        // colours follow the photo: right half keeps photo, record and colours - only style and arrangement change
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.PHOTO, selectedDesignId = "preset_auto_floral", autoMatch = true) }
+        val before = Prefs.settings.value
+        compose.onNodeWithTag("surpriseStyle").performClick(); compose.mainClock.advanceTimeBy(300)
+        val after = Prefs.settings.value
+        assertTrue("photo stays", after.bgMode == app.vynl.data.BgMode.PHOTO)
+        assertTrue("record stays", after.selectedDesignId == before.selectedDesignId)
+        assertTrue("style changed", after.lyricsFont != before.lyricsFont && after.lyricsMode != before.lyricsMode)
+        // colours not matched: everything new except the picture
+        Prefs.update { it.copy(autoMatch = false) }
+        repeat(4) { compose.onNodeWithTag("surpriseStyle").performClick(); compose.mainClock.advanceTimeBy(300) }
+        assertTrue("photo still stays", Prefs.settings.value.bgMode == app.vynl.data.BgMode.PHOTO)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun snowOnly() {
         app.vynl.data.PhotoBg.set(fakePhoto())
         playingWith(pinkArt(), "Blossom", "Lena Rose")
@@ -929,6 +950,30 @@ class ScreenshotTest {
         compose.onRoot().performTouchInput { click(Offset(90f, 730f)) }
         compose.mainClock.advanceTimeBy(1500)
         assertTrue("tap mini record -> back", !Prefs.settings.value.lyricsOnly)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsSwipeAside() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        // swipe the record to the right: lyrics go, record grows
+        compose.onRoot().performTouchInput { swipe(Offset(330f, 400f), Offset(620f, 410f), 250) }
+        compose.mainClock.advanceTimeBy(300)
+        grab("lyrics_aside_mid")
+        compose.mainClock.advanceTimeBy(1200)
+        assertTrue("swipe right -> lyrics hidden", !Prefs.settings.value.showLyrics)
+        grab("lyrics_aside_big")
+        // and to the left: lyrics are back
+        compose.onRoot().performTouchInput { swipe(Offset(640f, 400f), Offset(330f, 410f), 250) }
+        compose.mainClock.advanceTimeBy(1500)
+        assertTrue("swipe left -> lyrics back", Prefs.settings.value.showLyrics)
         Prefs.update { Settings() }
     }
 

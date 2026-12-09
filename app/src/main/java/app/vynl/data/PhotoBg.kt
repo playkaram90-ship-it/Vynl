@@ -67,6 +67,19 @@ object PhotoBg {
 
     private fun bump() { _version.value = _version.value + 1 }
 
+    /** File name of each filled slot (used by the cloud sync). */
+    fun files(): Map<Int, File> = slots().associateWith { fileOf(it) }
+    fun fileFor(i: Int): File = fileOf(i)
+    fun prefs(): android.content.SharedPreferences? = sp
+
+    /** Forget everything held in memory and read the photos again (after the sync replaced the files). */
+    fun reloadFromDisk() {
+        cache.clear(); small.clear()
+        currentSlot = sp?.getInt("current", 0) ?: 0
+        if (!fileOf(currentSlot).exists()) currentSlot = slots().firstOrNull() ?: 0
+        bump()
+    }
+
     // zoom (1..4) and position (-1..1 each way) of a photo
     private fun getF(k: String, d: Float) = sp?.getFloat(k, d) ?: mem[k] ?: d
     fun zoom(i: Int = currentSlot) = getF("z$i", 1f)

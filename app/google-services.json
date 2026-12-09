@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "483385488446",
+    "project_id": "vinyla-ab30c",
+    "storage_bucket": "vinyla-ab30c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:483385488446:android:72e5f5fee3384e018c4d6f",
+        "android_client_info": {
+          "package_name": "app.vynl"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "483385488446-j4ksoa1edll2qq8duc20bkr21gvje08o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.vynl",
+            "certificate_hash": "9eb2ab4db4d0fa9f47ab2c0cb58af9fddb4b2eea"
+          }
+        },
+        {
+          "client_id": "483385488446-66bsdbbl29r137eef7h47a560eh4q85i.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBVoVmyVqZucImN0WaqQTU8xMHE5fap_7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "483385488446-66bsdbbl29r137eef7h47a560eh4q85i.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

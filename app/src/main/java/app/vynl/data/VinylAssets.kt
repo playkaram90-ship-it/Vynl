@@ -19,6 +19,8 @@ object VinylAssets {
         dir = File(context.filesDir, "vinyl").apply { mkdirs() }
     }
 
+    fun dir(): File? = dir
+
     fun load(name: String?): Bitmap? {
         if (name == null) return null
         cache[name]?.let { return it }

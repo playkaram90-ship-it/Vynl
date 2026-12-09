@@ -36,6 +36,22 @@ object StatsStore {
         _stats.value = runCatching { parse(JSONObject(file.readText())) }.getOrDefault(StatsSnapshot())
     }
 
+    fun dataFile(): File? = if (::file.isInitialized) file else null
+
+    /** Takes in stats from another device: per day and per song the bigger number wins (never counted twice). */
+    fun mergeJson(text: String) {
+        val o = runCatching { parse(JSONObject(text)) }.getOrNull() ?: return
+        val s = _stats.value
+        val days = s.days.toMutableMap()
+        o.days.forEach { (k, v) -> val m = days[k]; days[k] = if (m == null) v else DayStat(maxOf(m.plays, v.plays), maxOf(m.ms, v.ms)) }
+        val songs = s.songs.toMutableMap()
+        o.songs.forEach { (k, v) -> val m = songs[k]; songs[k] = if (m == null) v else m.copy(plays = maxOf(m.plays, v.plays), ms = maxOf(m.ms, v.ms), last = maxOf(m.last, v.last)) }
+        val artists = s.artists.toMutableMap()
+        o.artists.forEach { (k, v) -> artists[k] = maxOf(artists[k] ?: 0, v) }
+        _stats.value = StatsSnapshot(days, songs, artists)
+        persist()
+    }
+
     private fun today() = LocalDate.now().toString()
 
     fun addListening(title: String, artist: String, ms: Long) {

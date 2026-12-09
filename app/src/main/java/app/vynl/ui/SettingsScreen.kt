@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -111,6 +115,9 @@ fun SettingsScreen() {
                 }
             }
         }
+
+        Section("Auf allen Geräten")
+        CloudSyncCard()
 
         Section("Platte")
         Item(Icons.Rounded.Speed, "Drehgeschwindigkeit", "${s.rpm.roundToInt()} Umdrehungen pro Minute") {}
@@ -225,7 +232,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vinyla 2.13 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vinyla 2.14 · ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }
@@ -309,4 +316,47 @@ private fun addTile(context: Context) {
         if (ok) return
     }
     Toast.makeText(context, "Oben zweimal runterwischen, Stift/+ antippen und „Vinyla“ in die Kacheln ziehen", Toast.LENGTH_LONG).show()
+}
+
+@Composable
+private fun CloudSyncCard() {
+    val cs by app.vynl.data.CloudSync.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var working by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(top = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (cs.signedIn) Icons.Rounded.CloudDone else Icons.Rounded.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (cs.signedIn) "Synchronisiert mit Google" else "Mit Google synchronisieren", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (cs.signedIn) cs.email ?: "" else "Fotos, Designs, Platten, Einstellungen und Statistik auf Handy und Tablet gleich",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (cs.busy || working) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            if (cs.signedIn) {
+                val last = if (cs.lastSync > 0) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(cs.lastSync)) else "–"
+                Text("Zuletzt abgeglichen: $last · Änderungen gehen automatisch mit", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = { app.vynl.data.CloudSync.syncNow() }, enabled = !cs.busy) { Text("Jetzt abgleichen") }
+                    OutlinedButton(onClick = { scope.launch { app.vynl.data.CloudSync.signOut(context) } }) { Text("Abmelden") }
+                }
+            } else {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        val act = context as? android.app.Activity ?: return@Button
+                        working = true
+                        scope.launch { app.vynl.data.CloudSync.signIn(act); working = false }
+                    },
+                    enabled = cs.available && !working,
+                    modifier = Modifier.testTag("googleSignIn"),
+                ) { Text(if (cs.available) "Mit Google anmelden" else "Auf diesem Gerät nicht verfügbar") }
+            }
+            cs.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+    }
 }
