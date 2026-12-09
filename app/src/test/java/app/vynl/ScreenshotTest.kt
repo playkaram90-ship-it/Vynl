@@ -800,6 +800,34 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun manyPhotos() {
+        repeat(12) { k -> app.vynl.data.PhotoBg.add(if (k % 2 == 0) fakePhoto() else pinkArt()) }
+        assertTrue("more than 6 photos", app.vynl.data.PhotoBg.count() >= 12)
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, selectedDesignId = "preset_auto_floral") }
+        manualShot("many_photos", listOf(" Hintergrund"))
+        app.vynl.data.PhotoBg.slots().drop(1).forEach { app.vynl.data.PhotoBg.remove(it) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun surpriseSources() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, selectedDesignId = "preset_auto_floral", surpriseBg = 1) }
+        manualShot("surprise_source", listOf(" Hintergrund"))
+        compose.onNodeWithTag("surpriseBg").assertExists()
+        // "Nur App": the surprise never picks a gallery photo (manualShot reset the settings)
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.PHOTO, surpriseBg = 1) }
+        repeat(6) { compose.onNodeWithTag("bar_Überrasch mich").performClick(); compose.mainClock.advanceTimeBy(300) }
+        assertTrue("only app backgrounds", Prefs.settings.value.bgMode != app.vynl.data.BgMode.PHOTO)
+        // "Nur Galerie": always a photo
+        Prefs.update { it.copy(surpriseBg = 2) }
+        repeat(4) { compose.onNodeWithTag("bar_Überrasch mich").performClick(); compose.mainClock.advanceTimeBy(300) }
+        assertTrue("only gallery photos", Prefs.settings.value.bgMode == app.vynl.data.BgMode.PHOTO)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun snowOnly() {
         app.vynl.data.PhotoBg.set(fakePhoto())
         playingWith(pinkArt(), "Blossom", "Lena Rose")

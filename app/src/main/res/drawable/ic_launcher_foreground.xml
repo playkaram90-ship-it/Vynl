@@ -1,10 +1,34 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF111111" android:pathData="M54,22a32,32 0 1,0 0.01,0z" />
-    <path android:strokeColor="#33FFFFFF" android:strokeWidth="0.8" android:pathData="M54,27a27,27 0 1,0 0.01,0z" />
-    <path android:strokeColor="#33FFFFFF" android:strokeWidth="0.8" android:pathData="M54,32a22,22 0 1,0 0.01,0z" />
-    <path android:strokeColor="#33FFFFFF" android:strokeWidth="0.8" android:pathData="M54,37a17,17 0 1,0 0.01,0z" />
-    <path android:fillColor="#FFFFB547" android:pathData="M54,42a12,12 0 1,0 0.01,0z" />
-    <path android:fillColor="#FF111111" android:pathData="M54,52a2,2 0 1,0 0.01,0z" />
-    <path android:fillColor="#22FFFFFF" android:pathData="M54,22a32,32 0 0,1 22.6,9.4L54,54z" />
+    <!-- soft shadow -->
+    <path android:fillColor="#227B2FF7" android:pathData="M55,27a30,30 0 1,0 0,60a30,30 0 1,0 0,-60z" />
+    <!-- the record: purple into pink -->
+    <path android:pathData="M54,24a30,30 0 1,0 0,60a30,30 0 1,0 0,-60z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="28" android:startY="28" android:endX="80" android:endY="80">
+                <item android:offset="0" android:color="#FF7B2FF7" />
+                <item android:offset="0.55" android:color="#FFB33DD6" />
+                <item android:offset="1" android:color="#FFFF5FA2" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- grooves -->
+    <path android:strokeColor="#40FFFFFF" android:strokeWidth="0.9" android:fillColor="#00000000"
+        android:pathData="M54,28a26,26 0 1,0 0,52a26,26 0 1,0 0,-52z" />
+    <path android:strokeColor="#33FFFFFF" android:strokeWidth="0.8" android:fillColor="#00000000"
+        android:pathData="M54,32.5a21.5,21.5 0 1,0 0,43a21.5,21.5 0 1,0 0,-43z" />
+    <path android:strokeColor="#2BFFFFFF" android:strokeWidth="0.7" android:fillColor="#00000000"
+        android:pathData="M54,37a17,17 0 1,0 0,34a17,17 0 1,0 0,-34z" />
+    <!-- light reflection -->
+    <path android:strokeColor="#73FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M35,42a22,22 0 0,1 12,-12" />
+    <path android:strokeColor="#40FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M73,66a22,22 0 0,1 -12,12" />
+    <!-- white label with a pink hole -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,43a11,11 0 1,0 0,22a11,11 0 1,0 0,-22z" />
+    <path android:fillColor="#FFFF5FA2" android:pathData="M54,51.4a2.6,2.6 0 1,0 0,5.2a2.6,2.6 0 1,0 0,-5.2z" />
+    <!-- little sparkle -->
+    <path android:fillColor="#FFFF5FA2"
+        android:pathData="M78,26c0.6,3.4 1.6,4.4 5,5c-3.4,0.6 -4.4,1.6 -5,5c-0.6,-3.4 -1.6,-4.4 -5,-5c3.4,-0.6 4.4,-1.6 5,-5z" />
 </vector>

@@ -99,7 +99,7 @@ fun SettingsScreen() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Einrichtung abschließen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (!st.hasPermission) {
-                        Text("Vynl muss sehen dürfen, welcher Song läuft.")
+                        Text("Vinyla muss sehen dürfen, welcher Song läuft.")
                         Button(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
                             Text("Musik-Erkennung erlauben")
                         }
@@ -187,7 +187,7 @@ fun SettingsScreen() {
             notifOk = ok
             Prefs.update { it.copy(nowPlayingNotif = ok) }
             app.vynl.music.NowPlayingNote.update(context, force = true)
-            if (!ok) Toast.makeText(context, "Benachrichtigungen sind für Vynl aus", Toast.LENGTH_SHORT).show()
+            if (!ok) Toast.makeText(context, "Benachrichtigungen sind für Vinyla aus", Toast.LENGTH_SHORT).show()
         }
         Item(Icons.Rounded.NotificationsActive, "In den Benachrichtigungen", "Song und aktuelle Lyrics-Zeile, tippen öffnet die Platte") {
             Switch(s.nowPlayingNotif && notifOk, { v ->
@@ -200,7 +200,7 @@ fun SettingsScreen() {
                 }
             })
         }
-        Item(Icons.Rounded.GridView, "Kachel im Schnellmenü", "Oben runterwischen: Vynl-Kachel öffnet die Platte") {
+        Item(Icons.Rounded.GridView, "Kachel im Schnellmenü", "Oben runterwischen: Vinyla-Kachel öffnet die Platte") {
             OutlinedButton(onClick = { addTile(context) }) { Text("Hinzufügen") }
         }
         Item(Icons.Rounded.Bedtime, "Bildschirmschoner", "Platte zeigen, während das Gerät lädt") {
@@ -213,7 +213,7 @@ fun SettingsScreen() {
             Item(Icons.Rounded.BatteryChargingFull, "Alles eingerichtet", "Musik-Erkennung und Hintergrund sind erlaubt") {}
         }
 
-        Section("So bedienst du Vynl")
+        Section("So bedienst du Vinyla")
         Text(
             "• Einmal tippen: Bedienung ein-/ausblenden\n" +
                 "• Doppelt tippen: Play / Pause\n" +
@@ -225,7 +225,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vynl 2.10 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vinyla 2.12 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }
@@ -291,22 +291,22 @@ private fun pinWidget(context: Context, cls: Class<*>) {
     if (mgr.isRequestPinAppWidgetSupported) {
         mgr.requestPinAppWidget(ComponentName(context, cls), null, null)
     } else {
-        Toast.makeText(context, "Lange auf den Startbildschirm drücken → Widgets → Vynl", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Lange auf den Startbildschirm drücken → Widgets → Vinyla", Toast.LENGTH_LONG).show()
     }
 }
 
-/** Asks the system to add the Vynl tile to the quick settings (Android 13+), otherwise explains how. */
+/** Asks the system to add the Vinyla tile to the quick settings (Android 13+), otherwise explains how. */
 private fun addTile(context: Context) {
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         val sbm = context.getSystemService(android.app.StatusBarManager::class.java)
         val ok = runCatching {
             sbm.requestAddTileService(
-                ComponentName(context, app.vynl.widget.VynlTile::class.java), "Vynl",
+                ComponentName(context, app.vynl.widget.VynlTile::class.java), "Vinyla",
                 android.graphics.drawable.Icon.createWithResource(context, app.vynl.R.drawable.ic_vinyl),
                 context.mainExecutor,
             ) { }
         }.isSuccess
         if (ok) return
     }
-    Toast.makeText(context, "Oben zweimal runterwischen, Stift/+ antippen und „Vynl“ in die Kacheln ziehen", Toast.LENGTH_LONG).show()
+    Toast.makeText(context, "Oben zweimal runterwischen, Stift/+ antippen und „Vinyla“ in die Kacheln ziehen", Toast.LENGTH_LONG).show()
 }

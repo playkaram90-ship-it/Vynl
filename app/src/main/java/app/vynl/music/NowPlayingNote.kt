@@ -17,7 +17,7 @@ import app.vynl.ui.MainActivity
 import app.vynl.widget.WidgetUpdater
 
 /**
- * A quiet Vynl entry in the notification shade while music plays: song, the lyric line that is sung
+ * A quiet Vinyla entry in the notification shade while music plays: song, the lyric line that is sung
  * right now, and a tap opens the record.
  */
 object NowPlayingNote {
@@ -65,7 +65,7 @@ object NowPlayingNote {
         val text = line ?: t.artist
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_vinyl)
-            .setContentTitle(t.title.ifBlank { "Vynl" })
+            .setContentTitle(t.title.ifBlank { "Vinyla" })
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(if (line != null && next.isNotEmpty()) "$line\n$next" else text))
             .setSubText(if (line != null) t.artist else null)

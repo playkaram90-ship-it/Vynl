@@ -38,7 +38,7 @@ object ShareUtil {
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textSize = 60f
         }
-        c.drawText(fit(track?.title ?: "Vynl", tp, w - 120f), w / 2f, 1040f, tp)
+        c.drawText(fit(track?.title ?: "Vinyla", tp, w - 120f), w / 2f, 1040f, tp)
         tp.typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         tp.textSize = 42f
         tp.alpha = 200
@@ -53,7 +53,7 @@ object ShareUtil {
         val file = File(dir, "vynl_now_spinning.png")
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".share", file)
-        val text = track?.let { "${it.title} – ${it.artist}" } ?: "Vynl"
+        val text = track?.let { "${it.title} – ${it.artist}" } ?: "Vinyla"
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)

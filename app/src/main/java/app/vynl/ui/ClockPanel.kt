@@ -175,7 +175,7 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
                 else launcher.launch(Manifest.permission.RECORD_AUDIO)
             }
             Text(
-                if (settings.realBeat) (if (working) "Das Licht folgt dem echten Beat. Android fragt dafür nach „Audio aufnehmen“ – Vynl liest aber nur die Lautstärke, es wird nichts aufgenommen oder gespeichert."
+                if (settings.realBeat) (if (working) "Das Licht folgt dem echten Beat. Android fragt dafür nach „Audio aufnehmen“ – Vinyla liest aber nur die Lautstärke, es wird nichts aufgenommen oder gespeichert."
                 else "Echter Beat ist an, aber das Handy gibt gerade keine Musikdaten frei – dann pulsiert es sanft.")
                 else "Sanft: ruhiges Pulsieren, ganz ohne Erlaubnis. „Echter Beat“ hört auf die Musik (fragt einmal nach Erlaubnis).",
                 color = g.subtle, style = MaterialTheme.typography.bodySmall,

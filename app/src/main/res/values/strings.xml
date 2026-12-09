@@ -1,16 +1,16 @@
 <resources>
-    <string name="app_name">Vynl</string>
-    <string name="widget_small">Vynl – Platte</string>
-    <string name="widget_medium">Vynl – Player</string>
-    <string name="widget_large">Vynl – Plattenspieler</string>
+    <string name="app_name">Vinyla</string>
+    <string name="widget_small">Vinyla – Platte</string>
+    <string name="widget_medium">Vinyla – Player</string>
+    <string name="widget_large">Vinyla – Plattenspieler</string>
     <string name="widget_desc_small">Drehende Platte mit Cover – tippen für Play/Pause</string>
     <string name="widget_desc_medium">Platte, Titel und Steuerung</string>
     <string name="widget_desc_large">Großer Plattenspieler mit Fortschritt</string>
-    <string name="widget_scene">Vynl – Plattenhülle</string>
+    <string name="widget_scene">Vinyla – Plattenhülle</string>
     <string name="widget_desc_scene">Albumcover mit herausfahrender, drehender Platte</string>
-    <string name="widget_lyrics">Vynl – Lyrics</string>
+    <string name="widget_lyrics">Vinyla – Lyrics</string>
     <string name="widget_desc_lyrics">Die aktuelle Songzeile über deinem Bild</string>
-    <string name="widget_cover">Vynl – Cover</string>
+    <string name="widget_cover">Vinyla – Cover</string>
     <string name="widget_desc_cover">Nur das Albumcover, groß und sauber</string>
     <string name="nothing_playing">Gerade läuft nichts</string>
 </resources>

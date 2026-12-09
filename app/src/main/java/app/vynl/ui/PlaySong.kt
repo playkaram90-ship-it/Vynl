@@ -35,7 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vynl.data.StatsStore
 import app.vynl.music.MediaHub
 
-/** Type a song (or pick one you listened to a lot) and Vynl starts it in YouTube Music / your music app. */
+/** Type a song (or pick one you listened to a lot) and Vinyla starts it in YouTube Music / your music app. */
 @Composable
 fun PlaySongDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -52,7 +52,7 @@ fun PlaySongDialog(onDismiss: () -> Unit) {
         title = { Text("Song abspielen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Läuft über YouTube Music (oder deine Musik-App) – Vynl zeigt ihn dann als Platte.",
+                Text("Läuft über YouTube Music (oder deine Musik-App) – Vinyla zeigt ihn dann als Platte.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,

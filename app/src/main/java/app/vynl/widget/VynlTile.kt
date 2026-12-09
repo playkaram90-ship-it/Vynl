@@ -11,7 +11,7 @@ import android.service.quicksettings.TileService
 import app.vynl.music.MediaHub
 import app.vynl.ui.MainActivity
 
-/** "Vynl" tile in the quick settings (pull down from the top): shows what plays, a tap opens the record. */
+/** "Vinyla" tile in the quick settings (pull down from the top): shows what plays, a tap opens the record. */
 class VynlTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
@@ -21,7 +21,7 @@ class VynlTile : TileService() {
     private fun refresh() {
         val tile = qsTile ?: return
         val st = MediaHub.state.value
-        tile.label = "Vynl"
+        tile.label = "Vinyla"
         tile.state = if (st.isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = st.track?.title?.ifBlank { null } ?: "Plattenspieler"

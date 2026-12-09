@@ -311,7 +311,7 @@ object VinylRenderer {
                 textSize = labelR * 0.15f
             }
             val maxW = labelR * 1.45f
-            val title = labelTitle?.takeIf { it.isNotBlank() } ?: "Vynl"
+            val title = labelTitle?.takeIf { it.isNotBlank() } ?: "Vinyla"
             val lines = wrap(title, tp, maxW, 2)
             var y = cy - labelR * 0.32f - (lines.size - 1) * tp.textSize * 0.6f
             lines.forEach { c.drawText(it, cx, y, tp); y += tp.textSize * 1.15f }

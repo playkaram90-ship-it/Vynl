@@ -200,7 +200,7 @@ object LyricsRepo {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 10000
-        c.setRequestProperty("User-Agent", "Vynl/1.3 (Android lyrics display)")
+        c.setRequestProperty("User-Agent", "Vinyla/1.3 (Android lyrics display)")
         return try {
             val code = c.responseCode
             code to (if (code == 200) c.inputStream.bufferedReader().readText() else "")

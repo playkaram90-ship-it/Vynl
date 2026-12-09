@@ -233,7 +233,7 @@ object WidgetUpdater {
             rv.setTextViewText(
                 R.id.line,
                 line ?: when {
-                    !st.hasPermission -> "Tippen, um Vynl einzurichten"
+                    !st.hasPermission -> "Tippen, um Vinyla einzurichten"
                     t == null -> ctx.getString(R.string.nothing_playing)
                     LyricsRepo.state.value is LyricsState.Loading -> "Lyrics werden geladen …"
                     LyricsRepo.state.value is LyricsState.Instrumental -> "Instrumental"
@@ -274,12 +274,12 @@ object WidgetUpdater {
         rv.setTextViewText(
             R.id.artist,
             when {
-                !st.hasPermission -> "Tippen, um Vynl einzurichten"
+                !st.hasPermission -> "Tippen, um Vinyla einzurichten"
                 t != null -> t.artist
                 else -> "Starte Musik in einer beliebigen App"
             },
         )
-        if (kind == Kind.MEDIUM) rv.setTextViewText(R.id.app, st.appLabel ?: "Vynl")
+        if (kind == Kind.MEDIUM) rv.setTextViewText(R.id.app, st.appLabel ?: "Vinyla")
         rv.setImageViewResource(R.id.play, if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
         rv.setOnClickPendingIntent(R.id.play, action(ctx, WidgetActionReceiver.ACTION_PLAY_PAUSE, 1))
         rv.setOnClickPendingIntent(R.id.next, action(ctx, WidgetActionReceiver.ACTION_NEXT, 2))

@@ -92,7 +92,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFFFF5A8A, 0xFFFFC83D, 0xFF34C759, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF7A1A).map { it.toInt() }).distinct()
             ColorPickerPro(settings.lyricsColor, { c -> onInteract(); Prefs.update { it.copy(lyricsColor = c) } }, suggestions, g)
         } else if (settings.lyricsColorMode == LyricsColorMode.AUTO) {
-            Text(if (settings.bgMode == app.vynl.data.BgMode.PHOTO) "Die Farben kommen aus deinem Hintergrundbild." else "Vynl sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
+            Text(if (settings.bgMode == app.vynl.data.BgMode.PHOTO) "Die Farben kommen aus deinem Hintergrundbild." else "Vinyla sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
                 color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
         }

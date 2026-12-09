@@ -1307,9 +1307,15 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Bool
     val (font, fx) = clockLooks.pick()
     // your own photo stays when it is showing ("Bild bleibt"); only "Wechselt pro Lied" or the button may take another one.
     // A new look for every song never throws your photo away.
-    val keepPhoto = cur.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.has()
-    val usePhoto = keepPhoto || (!perSong && app.vynl.data.PhotoBg.has() && r.nextInt(3) == 0)
-    if (usePhoto && !perSong && (cur.photoRotate || !keepPhoto) && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
+    // Where backgrounds come from is your choice: mixed, only the app's, or only your gallery photos.
+    val hasPhoto = app.vynl.data.PhotoBg.has()
+    val keepPhoto = perSong && cur.bgMode == BgMode.PHOTO && hasPhoto && cur.surpriseBg != 1
+    val usePhoto = keepPhoto || when (cur.surpriseBg) {
+        1 -> false
+        2 -> hasPhoto
+        else -> hasPhoto && r.nextInt(2) == 0
+    }
+    if (usePhoto && !perSong && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
     Prefs.update {
         it.copy(
             selectedDesignId = records.pick(),
@@ -1327,6 +1333,7 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Bool
 }
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAdjust: () -> Unit = {}, onInteract: () -> Unit) {
     val context = LocalContext.current
@@ -1353,14 +1360,16 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Hintergrund", style = MaterialTheme.typography.labelLarge)
+        if (app.vynl.data.PhotoBg.has()) SurpriseSource(s.surpriseBg, g, onInteract)
         if (selected == BgMode.PHOTO) {
-            // your photos: tap = show it, ✕ = remove, + = add another (up to 6)
+            // your photos: tap = show it, ✕ = remove, + = add another (up to 30)
             val thumbs = androidx.compose.runtime.produceState<List<Pair<Int, ImageBitmap>>>(emptyList(), photoVersion) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     app.vynl.data.PhotoBg.slots().mapNotNull { i -> app.vynl.data.PhotoBg.thumb(i, 120, 80)?.let { i to it.asImageBitmap() } }
                 }
             }.value
-            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // all your photos as a small grid (no sideways scrolling), up to 30
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 thumbs.forEach { (i, img) ->
                     val cur = i == app.vynl.data.PhotoBg.current
                     Box(
@@ -1656,4 +1665,23 @@ private fun clockStyleFor(seed: Long) {
     val r = kotlin.random.Random(seed xor 0x5EEDL)
     val (font, fx) = clockLooks[r.nextInt(clockLooks.size)]
     Prefs.update { it.copy(clockFont = font, clockEffect = fx, clockColorMode = if (it.autoMatch) app.vynl.data.ClockColor.AUTO else app.vynl.data.ClockColor.DARK) }
+}
+
+/** Which backgrounds "Überrasch mich" may pick: mixed, only the app's own, or only your gallery photos. */
+@Composable
+private fun SurpriseSource(sel: Int, g: GlassColors, onInteract: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Casino, null, Modifier.padding(end = 8.dp).size(18.dp), tint = g.subtle)
+        Segmented(listOf("Gemischt", "Nur App", "Nur Galerie"), sel, g, Modifier.weight(1f).testTag("surpriseBg")) { i ->
+            onInteract(); Prefs.update { it.copy(surpriseBg = i) }
+        }
+    }
+    Text(
+        when (sel) {
+            1 -> "„Überrasch mich“ nimmt nur die Hintergründe der App."
+            2 -> "„Überrasch mich“ nimmt nur deine Bilder aus der Galerie."
+            else -> "„Überrasch mich“ mischt: mal ein App-Hintergrund, mal eins deiner Bilder."
+        },
+        color = g.subtle, style = MaterialTheme.typography.bodySmall,
+    )
 }

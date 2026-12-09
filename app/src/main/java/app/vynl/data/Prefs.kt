@@ -88,7 +88,7 @@ data class Settings(
     val rpm: Float = 33.333f,
     val showTonearm: Boolean = true,
     val animateWidgets: Boolean = true,
-    /** Small Vynl notification while music plays (current lyric line, tap opens the record). */
+    /** Small Vinyla notification while music plays (current lyric line, tap opens the record). */
     val nowPlayingNotif: Boolean = true,
     /** Background of the lyrics widget: 0 = like the app, 1 = blurred cover, 2 = own photo. */
     val lyricsWidgetBg: Int = 0,
@@ -172,6 +172,8 @@ data class Settings(
      * picture - your own photo when it is the background, otherwise the cover of the song - new with every song.
      */
     val autoMatch: Boolean = true,
+    /** Where "Überrasch mich" takes backgrounds from: 0 = mixed, 1 = only the app's, 2 = only my photos. */
+    val surpriseBg: Int = 0,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -254,6 +256,7 @@ object Prefs {
             photoDim = sp.getFloat("photoDim", d.photoDim),
             photoRotate = sp.getBoolean("photoRotate", d.photoRotate),
             autoMatch = sp.getBoolean("autoMatch", d.autoMatch),
+            surpriseBg = sp.getInt("surpriseBg", d.surpriseBg),
         )
     }
 
@@ -365,6 +368,7 @@ object Prefs {
             .putFloat("photoDim", n.photoDim)
             .putBoolean("photoRotate", n.photoRotate)
             .putBoolean("autoMatch", n.autoMatch)
+            .putInt("surpriseBg", n.surpriseBg)
             .apply()
     }
 }

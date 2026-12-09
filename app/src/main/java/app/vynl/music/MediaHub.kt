@@ -318,7 +318,7 @@ object MediaHub {
 
     /**
      * Start a song by name in the music app. If the running app's session supports it, it starts quietly in
-     * the background (Vynl stays in front); otherwise the app is asked via Android's "play from search".
+     * the background (Vinyla stays in front); otherwise the app is asked via Android's "play from search".
      * Returns a short German message for the user.
      */
     fun playFromSearch(context: Context, query: String): String {

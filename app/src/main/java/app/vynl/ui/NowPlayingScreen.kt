@@ -146,7 +146,7 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
                     Controls(st.isPlaying)
                     if (st.hasPermission && track == null) {
                         Text(
-                            "Starte Musik in Spotify, YouTube Music, Deezer oder einer anderen App – Vynl legt automatisch die Platte auf.",
+                            "Starte Musik in Spotify, YouTube Music, Deezer oder einer anderen App – Vinyla legt automatisch die Platte auf.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -163,7 +163,7 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
 @Composable
 private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onShare: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Vynl", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("Vinyla", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Spacer(Modifier.weight(1f))
         var playOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         if (playOpen) CrateDialog { playOpen = false }
@@ -262,8 +262,8 @@ fun PermissionCard() {
         Column(Modifier.padding(16.dp)) {
             Text("Musik erkennen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Damit Vynl sieht, welcher Song in deinen Apps läuft, braucht es Zugriff auf Benachrichtigungen. " +
-                    "Vynl liest nur die Musik-Infos – nichts wird gesendet.",
+                "Damit Vinyla sieht, welcher Song in deinen Apps läuft, braucht es Zugriff auf Benachrichtigungen. " +
+                    "Vinyla liest nur die Musik-Infos – nichts wird gesendet.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
