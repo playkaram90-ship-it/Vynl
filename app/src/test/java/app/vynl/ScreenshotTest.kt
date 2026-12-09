@@ -323,6 +323,21 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tonearmGold() = armShot(app.vynl.data.TonearmStyle.BLACK_GOLD, app.vynl.data.BgMode.COVER_LIGHT)
 
+    private fun designShot(id: String, bg: app.vynl.data.BgMode, arm: app.vynl.data.TonearmStyle, sheen: Float) {
+        playingWith(greyArt(), "Midnight Drive", "Vynl")
+        Prefs.update { it.copy(showLyrics = false, bgMode = bg, selectedDesignId = id, tonearmStyle = arm, sheen = sheen) }
+        shoot("design_$id") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun floralScene() = designShot("preset_floral", app.vynl.data.BgMode.WHITE, app.vynl.data.TonearmStyle.WOOD, 0.7f)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lilyScene() = designShot("preset_lily", app.vynl.data.BgMode.BLACK, app.vynl.data.TonearmStyle.CHROME, 0.7f)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun espressoScene() = designShot("preset_espresso", app.vynl.data.BgMode.COVER_LIGHT, app.vynl.data.TonearmStyle.CHROME, 0.9f)
+
     @Test
     fun showcasePhone() { playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr."); shoot("showcase_phone") { app.vynl.ui.ShowcaseScreen() } }
 

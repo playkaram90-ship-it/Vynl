@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
@@ -261,6 +262,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var panel by remember { mutableStateOf(Panel.NONE) }
     var poke by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
+    var playOpen by remember { mutableStateOf(false) }
+    if (playOpen) PlaySongDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
     LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS -> 20000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
@@ -280,7 +283,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f)
         val discPx = (base.r * 2).roundToInt().coerceAtLeast(1)
         val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
-        val sheen = remember(discPx) { VinylRenderer.renderSheen(discPx).asImageBitmap() }
+        val sheen = remember(discPx, settings.sheen) { VinylRenderer.renderSheen(discPx, settings.sheen).asImageBitmap() }
         val nativePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
         val geo = ArmGeometry(base.cx + ox, base.cy + oy, base.r, base.vertical, arm)
         val geoState = rememberUpdatedState(geo)
@@ -378,6 +381,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 lyrics, position, lyricsLook, centered = !landscape, modifier = m,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
+                livePosition = { MediaHub.state.value.currentPosition() },
             )
         }
 
@@ -421,6 +425,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             IconButton(onClick = { poke++; Prefs.update { it.copy(showLyrics = !it.showLyrics) } }) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
+                            IconButton(onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Song abspielen") }
                             if (settings.showLyrics) IconButton(onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
                             IconButton(onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
                             IconButton(onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
@@ -546,7 +551,11 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, g: Glas
             }
         }
         Text("Tonarm", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
-        TonearmPicker(Prefs.settings.collectAsStateWithLifecycle().value.tonearmStyle, g, onInteract)
+        val s by Prefs.settings.collectAsStateWithLifecycle()
+        TonearmPicker(s.tonearmStyle, g, onInteract)
+        Text("Spiegelung  ·  ${(s.sheen * 100).roundToInt()} %", style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+        GlassSlider(s.sheen, { v -> onInteract(); Prefs.update { it.copy(sheen = v) } }, 0f..1f, g)
     }
 }
 

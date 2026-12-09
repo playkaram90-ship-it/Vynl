@@ -142,6 +142,13 @@ object VinylRenderer {
                     c.drawCircle(cx + cos(ang) * dist, cy + sin(ang) * dist, r * (0.002f + rnd.nextFloat() * 0.006f), p)
                 }
             }
+            VinylStyle.FLORAL -> {
+                fillBase(design.baseColor)
+                p.reset(); p.isAntiAlias = true
+                p.shader = RadialGradient(cx, cy, r, intArrayOf(0x00000000, 0x00000000, 0x30000000), floatArrayOf(0f, 0.75f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(cx, cy, r, p)
+                p.shader = null
+            }
             VinylStyle.PICTURE -> {
                 if (art != null) {
                     drawCenterCrop(c, art, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
@@ -259,6 +266,13 @@ object VinylRenderer {
         p.color = 0x44000000
         c.drawCircle(cx, cy, labelR, p)
 
+        if (design.style == VinylStyle.FLORAL) {
+            c.save()
+            c.clipPath(Path().apply { addCircle(cx, cy, r * 0.985f, Path.Direction.CW) })
+            drawFlowers(c, cx, cy, r, design)
+            c.restore()
+        }
+
         // spindle hole
         p.reset(); p.isAntiAlias = true
         p.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
@@ -266,15 +280,152 @@ object VinylRenderer {
         return bmp
     }
 
-    /** Static light reflection drawn on top of the spinning disc. */
-    fun renderSheen(size: Int): Bitmap {
+    // ---------------- flowers (style FLORAL) ----------------
+
+    private fun lighten(c: Int, t: Float) = mix(c, 0xFFFFFFFF.toInt(), t)
+    private fun shade(c: Int, t: Float) = mix(c, 0xFF000000.toInt(), t)
+
+    /** Two clusters of painted flowers with leaves and stems, like a printed picture disc. */
+    private fun drawFlowers(c: Canvas, cx: Float, cy: Float, r: Float, d: VinylDesign) {
+        val rnd = Random(d.seed * 31 + 7)
+        val lily = d.seed % 2 == 1
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val leaf = mix(0xFF5F6B4C.toInt(), d.accent1, 0.12f)
+        val stem = mix(0xFF6B5A3C.toInt(), d.accent1, 0.2f)
+        val start = rnd.nextFloat() * 360f
+        for (cluster in 0 until 2) {
+            val center = start + cluster * 180f + rnd.nextFloat() * 30f
+            val span = if (lily) 80f else 130f
+            // stems
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+            p.color = withAlpha(stem, 0.9f); p.strokeWidth = r * 0.006f
+            repeat(if (lily) 3 else 7) {
+                val a0 = Math.toRadians((center - span / 2 + rnd.nextFloat() * span).toDouble())
+                val a1 = a0 + (rnd.nextFloat() - 0.5f) * 0.8f
+                val r0 = r * (0.55f + rnd.nextFloat() * 0.35f)
+                val r1 = r * (0.5f + rnd.nextFloat() * 0.45f)
+                val path = Path()
+                path.moveTo(cx + cos(a0).toFloat() * r0, cy + sin(a0).toFloat() * r0)
+                path.quadTo(cx + cos((a0 + a1) / 2).toFloat() * (r0 + r1) * 0.62f, cy + sin((a0 + a1) / 2).toFloat() * (r0 + r1) * 0.62f,
+                    cx + cos(a1).toFloat() * r1, cy + sin(a1).toFloat() * r1)
+                c.drawPath(path, p)
+            }
+            p.style = Paint.Style.FILL
+            // leaves
+            repeat(if (lily) 7 else 16) {
+                val a = Math.toRadians((center - span / 2 + rnd.nextFloat() * span).toDouble())
+                val dist = r * (0.5f + rnd.nextFloat() * 0.42f)
+                val len = r * (if (lily) 0.12f else 0.08f) * (1f + rnd.nextFloat() * 0.8f)
+                petal(c, p, cx + cos(a).toFloat() * dist, cy + sin(a).toFloat() * dist, len, len * 0.38f,
+                    rnd.nextFloat() * 360f, shade(leaf, 0.25f), lighten(leaf, 0.15f), pointed = true, shadow = r)
+            }
+            // small blossoms / buds
+            repeat(if (lily) 3 else 14) {
+                val a = Math.toRadians((center - span / 2 + rnd.nextFloat() * span).toDouble())
+                val dist = r * (0.48f + rnd.nextFloat() * 0.46f)
+                val col = if (rnd.nextFloat() < 0.6f) d.accent1 else d.accent2
+                flower(c, p, cx + cos(a).toFloat() * dist, cy + sin(a).toFloat() * dist, r * (0.03f + rnd.nextFloat() * 0.03f),
+                    col, 5, false, rnd.nextFloat() * 72f, r)
+            }
+            // big flowers
+            val big = if (lily) 2 else 6
+            repeat(big) { i ->
+                val a = Math.toRadians((center - span / 2 + span * (i + 0.5f) / big + (rnd.nextFloat() - 0.5f) * 14f).toDouble())
+                val dist = r * (if (lily) 0.6f else 0.52f) + rnd.nextFloat() * r * 0.3f
+                val col = if (i % 2 == 0) d.accent1 else d.accent2
+                val size = r * if (lily) (0.2f + rnd.nextFloat() * 0.07f) else (0.09f + rnd.nextFloat() * 0.07f)
+                flower(c, p, cx + cos(a).toFloat() * dist, cy + sin(a).toFloat() * dist, size, col,
+                    if (lily) 6 else 5, lily, rnd.nextFloat() * 72f, r)
+            }
+        }
+    }
+
+    private fun petal(c: Canvas, p: Paint, x: Float, y: Float, len: Float, w: Float, rot: Float, inner: Int, outer: Int,
+                      pointed: Boolean, shadow: Float) {
+        c.save()
+        c.rotate(rot, x, y)
+        val path = Path()
+        if (pointed) {
+            path.moveTo(x, y)
+            path.cubicTo(x + len * 0.25f, y - w, x + len * 0.75f, y - w * 0.8f, x + len, y)
+            path.cubicTo(x + len * 0.75f, y + w * 0.8f, x + len * 0.25f, y + w, x, y)
+        } else {
+            path.moveTo(x, y)
+            path.cubicTo(x + len * 0.2f, y - w * 1.1f, x + len * 1.05f, y - w * 1.2f, x + len, y)
+            path.cubicTo(x + len * 1.05f, y + w * 1.2f, x + len * 0.2f, y + w * 1.1f, x, y)
+        }
+        p.style = Paint.Style.FILL
+        p.color = 0xFF000000.toInt()
+        p.setShadowLayer(shadow * 0.018f, shadow * 0.004f, shadow * 0.008f, 0x66000000)
+        p.shader = LinearGradient(x, y, x + len, y, inner, outer, Shader.TileMode.CLAMP)
+        c.drawPath(path, p)
+        p.clearShadowLayer()
+        p.shader = null
+        // vein
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = maxOf(0.6f, w * 0.06f)
+        p.color = withAlpha(shade(inner, 0.25f), 0.45f)
+        c.drawLine(x + len * 0.08f, y, x + len * 0.85f, y, p)
+        p.style = Paint.Style.FILL
+        c.restore()
+    }
+
+    private fun flower(c: Canvas, p: Paint, x: Float, y: Float, size: Float, color: Int, petals: Int, lily: Boolean, rot: Float, r: Float) {
+        val inner = if (lily) mix(color, 0xFFFFF2C0.toInt(), 0.45f) else shade(color, 0.28f)
+        val outer = if (lily) shade(color, 0.1f) else lighten(color, 0.18f)
+        repeat(petals) { k ->
+            val a = rot + k * 360f / petals
+            petal(c, p, x, y, size, size * (if (lily) 0.3f else 0.55f), a, inner, outer, pointed = lily, shadow = r)
+        }
+        if (lily) {
+            // stamens
+            p.style = Paint.Style.STROKE; p.strokeWidth = size * 0.03f
+            repeat(6) { k ->
+                val a = Math.toRadians((rot + 20f + k * 55f).toDouble())
+                val ex = x + cos(a).toFloat() * size * 0.55f
+                val ey = y + sin(a).toFloat() * size * 0.55f
+                p.color = 0xFF9CB06A.toInt(); c.drawLine(x, y, ex, ey, p)
+                p.style = Paint.Style.FILL; p.color = 0xFF8A3B1E.toInt()
+                c.drawOval(RectF(ex - size * 0.05f, ey - size * 0.025f, ex + size * 0.05f, ey + size * 0.025f), p)
+                p.style = Paint.Style.STROKE
+            }
+            p.style = Paint.Style.FILL
+            // speckles
+            p.color = withAlpha(shade(color, 0.45f), 0.6f)
+            val rr = Random((x * 13 + y).toInt())
+            repeat(14) {
+                val a = rr.nextFloat() * 6.283f
+                val d = size * (0.15f + rr.nextFloat() * 0.45f)
+                c.drawCircle(x + cos(a) * d, y + sin(a) * d, size * 0.018f, p)
+            }
+        } else {
+            p.style = Paint.Style.FILL
+            p.color = 0xFFC99A2E.toInt()
+            c.drawCircle(x, y, size * 0.2f, p)
+            p.color = 0xFF7A4E12.toInt()
+            val rr = Random((x * 7 + y).toInt())
+            repeat(9) {
+                val a = rr.nextFloat() * 6.283f
+                val d = size * rr.nextFloat() * 0.17f
+                c.drawCircle(x + cos(a) * d, y + sin(a) * d, size * 0.03f, p)
+            }
+        }
+    }
+
+    /**
+     * Static light reflection drawn on top of the spinning disc: two soft light wedges (like a lamp
+     * reflected in the grooves), stronger towards the edge, plus a thin bright rim. strength 0 = off.
+     */
+    fun renderSheen(size: Int, strength: Float = 0.55f): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (strength <= 0.01f) return bmp
         val c = Canvas(bmp)
         val r = size / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun w(a: Float) = Color.argb((255 * a * strength).toInt().coerceIn(0, 255), 255, 255, 255)
         p.shader = SweepGradient(r, r,
-            intArrayOf(0x00FFFFFF, 0x24FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x24FFFFFF, 0x00FFFFFF, 0x00FFFFFF),
-            floatArrayOf(0f, 0.08f, 0.2f, 0.5f, 0.58f, 0.7f, 1f))
+            intArrayOf(w(0f), w(0.25f), w(0.95f), w(0.25f), w(0f), w(0f), w(0.18f), w(0.7f), w(0.18f), w(0f), w(0f)),
+            floatArrayOf(0f, 0.035f, 0.08f, 0.125f, 0.18f, 0.44f, 0.495f, 0.55f, 0.605f, 0.67f, 1f))
         c.save()
         val ring = Path().apply {
             fillType = Path.FillType.EVEN_ODD
@@ -282,9 +433,21 @@ object VinylRenderer {
             addCircle(r, r, r * LABEL_RATIO, Path.Direction.CW)
         }
         c.clipPath(ring)
-        c.rotate(-35f, r, r)
+        c.rotate(-40f, r, r)
         c.drawCircle(r, r, r, p)
         c.restore()
+        // fade towards the label, strongest in the outer grooves
+        p.shader = RadialGradient(r, r, r, intArrayOf(0x22000000, 0x88000000.toInt(), 0xFF000000.toInt(), 0xDD000000.toInt()),
+            floatArrayOf(LABEL_RATIO, 0.55f, 0.85f, 1f), Shader.TileMode.CLAMP)
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        c.drawCircle(r, r, r, p)
+        p.xfermode = null
+        p.shader = null
+        // thin rim light
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = r * 0.006f
+        p.color = w(0.35f)
+        c.drawCircle(r, r, r * 0.992f, p)
         return bmp
     }
 
@@ -321,7 +484,7 @@ object VinylRenderer {
 
     /** Sleeve + spinning record as one bitmap (widgets, share card). */
     fun renderScene(w: Int, h: Int, disc: Bitmap, art: Bitmap?, angle: Float, bgColor: Int?, arm: Float = 22f, corner: Float = 0f,
-                    armStyle: TonearmStyle = TonearmStyle.WHITE): Bitmap {
+                    armStyle: TonearmStyle = TonearmStyle.WHITE, sheen: Float = 0.55f): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -340,10 +503,7 @@ object VinylRenderer {
         c.drawBitmap(disc, null, dst, p)
         c.restore()
         // sheen
-        p.shader = SweepGradient(l.cx, l.cy, intArrayOf(0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF, 0x00FFFFFF),
-            floatArrayOf(0f, 0.1f, 0.22f, 0.5f, 0.6f, 0.72f))
-        c.drawCircle(l.cx, l.cy, l.r, p)
-        p.shader = null
+        c.drawBitmap(renderSheen(dst.width().toInt().coerceAtLeast(1), sheen), null, dst, p)
         drawSleeve(c, l.sleeve, art, p)
         if (l.vertical) { c.save(); c.rotate(90f, l.cx, l.cy) }
         drawTonearm(c, l.cx, l.cy, l.r, arm, armStyle)

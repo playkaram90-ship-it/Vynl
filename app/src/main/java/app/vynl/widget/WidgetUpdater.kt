@@ -29,6 +29,7 @@ object WidgetUpdater {
     private var discKey: Any? = null
     private var disc: Bitmap? = null
     private var sheen: Bitmap? = null
+    private var sheenFor = -1f
     private var bgKey: Any? = null
     private var bgColor: Int = 0xFF1A1A1E.toInt()
 
@@ -61,7 +62,10 @@ object WidgetUpdater {
             disc = VinylRenderer.renderDisc(DISC_SIZE, design, art, st.track?.title, st.track?.artist)
             discKey = key
         }
-        if (sheen == null) sheen = VinylRenderer.renderSheen(DISC_SIZE)
+        if (sheen == null || sheenFor != app.vynl.data.Prefs.settings.value.sheen) {
+            sheenFor = app.vynl.data.Prefs.settings.value.sheen
+            sheen = VinylRenderer.renderSheen(DISC_SIZE, sheenFor)
+        }
         if (bgKey !== art) {
             bgKey = art
             bgColor = if (art != null) ColorUtil.darkTint(ColorUtil.dominant(art)) else 0xFF1A1A1E.toInt()
@@ -80,7 +84,7 @@ object WidgetUpdater {
         val st = MediaHub.state.value
         val disc = VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title, st.track?.artist)
         bgColor = st.track?.art?.let { ColorUtil.darkTint(ColorUtil.dominant(it)) } ?: 0xFF1A1A1E.toInt()
-        return build(ctx, Kind.entries[kindIndex], VinylRenderer.renderFrame(disc, VinylRenderer.renderSheen(DISC_SIZE), 30f), st)
+        return build(ctx, Kind.entries[kindIndex], VinylRenderer.renderFrame(disc, VinylRenderer.renderSheen(DISC_SIZE, app.vynl.data.Prefs.settings.value.sheen), 30f), st)
     }
 
     private fun build(ctx: Context, kind: Kind, frame: Bitmap, st: PlayerState): RemoteViews {
@@ -95,7 +99,7 @@ object WidgetUpdater {
                 640, 330, disc ?: VinylRenderer.renderDisc(DISC_SIZE, DesignStore.current(), st.track?.art, st.track?.title, st.track?.artist),
                 st.track?.art, MediaHub.widgetAngle, bg,
                 arm = app.vynl.ui.armAngle(st.isPlaying, st.progress()), corner = 44f,
-                armStyle = app.vynl.data.Prefs.settings.value.tonearmStyle,
+                armStyle = app.vynl.data.Prefs.settings.value.tonearmStyle, sheen = app.vynl.data.Prefs.settings.value.sheen,
             )
             rv.setImageViewBitmap(R.id.vinyl, scene)
             rv.setOnClickPendingIntent(R.id.vinyl, openApp)

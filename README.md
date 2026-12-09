@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.4.0.apk`](apk/Vynl-v1.4.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.5.0.apk`](apk/Vynl-v1.5.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/deko_tablet.png" width="560">
@@ -23,6 +23,9 @@ in der App und als Widget auf dem Startbildschirm.
 </p>
 <p>
 <img src="docs/tonearm_styles.png" width="760">
+</p>
+<p>
+<img src="docs/new_designs.png" width="760">
 </p>
 
 **Die Idee:** Spotify, YouTube Music & Co. laufen im Hintergrund – Vynl macht aus Tablet oder Handy ein
@@ -47,6 +50,13 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
   besten leuchten, die gesungene Zeile bekommt einen Farbverlauf und Glow), schlicht oder **eigene Farbe**.
   **6 Schriften** mit passender arabischer Schrift: Klassisch, Modern, Plakat (Anton / Lalezar), Elegant (DM Serif / Amiri),
   Handschrift (Pacifico / Aref Ruqaa), Marker (Permanent Marker / Rakkas). Arabische Songs stehen automatisch mittig.
+- **Neue Platten:** Blumen Vintage (gemalte Blüten, Blätter und Ranken auf schwarzem Vinyl), Lilien,
+  Espresso (braunes Vinyl, cremefarbenes Label) und Rosé; „Blumen“ auch als eigener Stil im Designer.
+  **Spiegelung** einstellbar (Licht-Reflexe auf den Rillen wie bei einem Foto), im Deko-Modus unter dem Design-Knopf.
+- **Song abspielen** – Song oder Künstler eintippen (oder einen deiner meistgehörten antippen), Vynl startet ihn in
+  YouTube Music (Premium) bzw. deiner Musik-App und zeigt ihn als Platte.
+- **Flüssiges Karaoke** – die Füllung gleitet Bild für Bild mit weicher Kante durch die Zeile (auch durch verbundene
+  arabische Buchstaben), Zeilenwechsel gleiten weich in die Mitte.
 - **4 Tonarme zur Auswahl** – Weiß, Metall (Chrom), Holz (mit Messing) und Schwarz-Gold; im Deko-Modus unter dem
   Design-Knopf oder in den Einstellungen.
 - **Farben live ändern** – im Deko-Modus auf „Farben“: Vinyl, Label und Muster mit großem Farbfeld, Regenbogen-Leiste,

@@ -275,6 +275,41 @@ object MediaHub {
     fun previous() { (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
     fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
 
+    const val YT_MUSIC = "com.google.android.apps.youtube.music"
+    const val SPOTIFY = "com.spotify.music"
+
+    /**
+     * Start a song by name in the music app. If the running app's session supports it, it starts quietly in
+     * the background (Vynl stays in front); otherwise the app is asked via Android's "play from search".
+     * Returns a short German message for the user.
+     */
+    fun playFromSearch(context: Context, query: String): String {
+        val q = query.trim()
+        if (q.isEmpty()) return ""
+        val c = controller
+        val actions = c?.playbackState?.actions ?: 0L
+        if (c != null && actions and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L) {
+            runCatching { c.transportControls.playFromSearch(q, android.os.Bundle()); return "Läuft gleich in ${appLabel(c.packageName)} ▸" }
+        }
+        val pm = context.packageManager
+        val target = listOfNotNull(c?.packageName, YT_MUSIC, SPOTIFY).firstOrNull { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+        }
+        val search = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(android.app.SearchManager.QUERY, q)
+            .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (target != null) search.setPackage(target)
+        val ok = runCatching { context.startActivity(search); true }.getOrDefault(false)
+        if (ok) return "Wird in ${target?.let { appLabel(it) } ?: "deiner Musik-App"} gestartet ▸"
+        // last resort: open the YouTube Music search page
+        return runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://music.youtube.com/search?q=" + android.net.Uri.encode(q)))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "YouTube Music Suche geöffnet"
+        }.getOrDefault("Keine Musik-App gefunden")
+    }
+
     fun openPlayer(context: Context) {
         val c = controller
         runCatching {

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Button
@@ -164,6 +165,9 @@ private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onSh
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Vynl", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Spacer(Modifier.weight(1f))
+        var playOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        if (playOpen) PlaySongDialog { playOpen = false }
+        IconButton(onClick = { playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Song abspielen") }
         IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Teilen") }
         androidx.compose.material3.FilledTonalButton(onClick = onToggleFullscreen) {
             Icon(Icons.Rounded.Fullscreen, null, Modifier.size(18.dp))

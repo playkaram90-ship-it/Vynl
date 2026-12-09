@@ -189,16 +189,16 @@ private fun DesignEditor(initial: VinylDesign, art: android.graphics.Bitmap?, on
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
             if (!d.style.auto && (d.style.usesAccents || d.style == VinylStyle.PICTURE)) {
-                Section(if (d.style == VinylStyle.SPLIT) "Farbe rechts" else "Akzentfarbe 1")
+                Section(when (d.style) { VinylStyle.SPLIT -> "Farbe rechts"; VinylStyle.FLORAL -> "Blütenfarbe 1"; else -> "Akzentfarbe 1" })
                 ColorPicker(d.accent1) { d = d.copy(accent1 = it) }
-                Section(if (d.style == VinylStyle.SPLIT) "Naht" else "Akzentfarbe 2")
+                Section(when (d.style) { VinylStyle.SPLIT -> "Naht"; VinylStyle.FLORAL -> "Blütenfarbe 2"; else -> "Akzentfarbe 2" })
                 ColorPicker(d.accent2) { d = d.copy(accent2 = it) }
             }
             if (d.style.usesOpacity) {
                 Section("Transparenz des Vinyls")
                 Slider(d.opacity, { d = d.copy(opacity = it) }, valueRange = 0.35f..1f)
             }
-            if (d.style in setOf(VinylStyle.SPLATTER, VinylStyle.MARBLE, VinylStyle.GALAXY)) {
+            if (d.style in setOf(VinylStyle.SPLATTER, VinylStyle.MARBLE, VinylStyle.GALAXY, VinylStyle.FLORAL)) {
                 OutlinedButton(onClick = { d = d.copy(seed = Random.nextInt(100000)) }, modifier = Modifier.padding(top = 8.dp)) {
                     Icon(Icons.Rounded.Casino, null)
                     Spacer(Modifier.width(8.dp))

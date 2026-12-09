@@ -50,6 +50,8 @@ data class Settings(
     val lyricsColor: Int = 0xFFFF5A8A.toInt(),
     val lyricsFont: LyricsFont = LyricsFont.CLASSIC,
     val lyricsAlign: LyricsAlign = LyricsAlign.AUTO,
+    /** Strength of the light reflection on the record, 0 = off. */
+    val sheen: Float = 0.55f,
 ) {
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
 }
@@ -79,6 +81,7 @@ object Prefs {
             lyricsColor = sp.getInt("lyColor", d.lyricsColor),
             lyricsFont = enumOr(sp.getString("lyFont", null), d.lyricsFont),
             lyricsAlign = enumOr(sp.getString("lyAlign", null), d.lyricsAlign),
+            sheen = sp.getFloat("sheen", d.sheen),
         )
     }
 
@@ -104,6 +107,7 @@ object Prefs {
             .putInt("lyColor", n.lyricsColor)
             .putString("lyFont", n.lyricsFont.name)
             .putString("lyAlign", n.lyricsAlign.name)
+            .putFloat("sheen", n.sheen)
             .apply()
     }
 }

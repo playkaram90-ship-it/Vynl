@@ -103,7 +103,8 @@ fun Turntable(
         val w = constraints.maxWidth
         val discPx = (w * if (showTonearm) 0.86f else 0.96f).roundToInt()
         val disc = rememberDisc(discPx, design, art, labelTitle, labelArtist)
-        val sheen = remember(discPx) { if (discPx > 0) VinylRenderer.renderSheen(discPx).asImageBitmap() else null }
+        val sheenStrength = app.vynl.data.Prefs.settings.collectAsState().value.sheen
+        val sheen = remember(discPx, sheenStrength) { if (discPx > 0) VinylRenderer.renderSheen(discPx, sheenStrength).asImageBitmap() else null }
 
         var angle by remember { mutableFloatStateOf(0f) }
         val spin = animateFloatAsState(if (isPlaying) 1f else 0f, tween(if (isPlaying) 900 else 1400), label = "spin")

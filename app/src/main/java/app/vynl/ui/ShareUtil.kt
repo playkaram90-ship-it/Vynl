@@ -29,7 +29,7 @@ object ShareUtil {
         val sceneH = 640
         val l = VinylRenderer.sceneLayout(sceneW.toFloat(), sceneH.toFloat())
         val disc = VinylRenderer.renderDisc((l.r * 2).toInt(), design, track?.art, track?.title, track?.artist)
-        val scene = VinylRenderer.renderScene(sceneW, sceneH, disc, track?.art, 35f, null, armStyle = app.vynl.data.Prefs.settings.value.tonearmStyle)
+        val scene = VinylRenderer.renderScene(sceneW, sceneH, disc, track?.art, 35f, null, armStyle = app.vynl.data.Prefs.settings.value.tonearmStyle, sheen = app.vynl.data.Prefs.settings.value.sheen)
         c.drawBitmap(scene, (w - sceneW) / 2f, 260f, p)
 
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {

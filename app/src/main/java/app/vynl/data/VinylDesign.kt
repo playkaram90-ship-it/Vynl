@@ -16,6 +16,7 @@ enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpaci
     SPLIT("Zweifarbig", true, true),
     GALAXY("Galaxie", true, false),
     PICTURE("Bild-Vinyl", false, false),
+    FLORAL("Blumen", true, false),
 }
 
 enum class LabelMode(val label: String) { TEXT("Songtitel"), COVER("Albumcover"), COLOR("Farbiges Label") }
@@ -81,6 +82,16 @@ object Presets {
             accent1 = 0xFF8E5CFF.toInt(), accent2 = 0xFF29B6F6.toInt(), seed = 21, builtIn = true),
         VinylDesign("preset_picture", "Bild-Vinyl", VinylStyle.PICTURE, labelMode = LabelMode.COLOR,
             labelColor = 0xFF111111.toInt(), labelTextColor = 0xFFFFFFFF.toInt(), builtIn = true),
+        VinylDesign("preset_espresso", "Espresso", VinylStyle.COLOR, baseColor = 0xFF5A3216.toInt(), opacity = 0.88f,
+            labelMode = LabelMode.TEXT, labelColor = 0xFFF1E6D3.toInt(), labelTextColor = 0xFF3B2414.toInt(), builtIn = true),
+        VinylDesign("preset_rose", "Rosé", VinylStyle.COLOR, baseColor = 0xFFC2566F.toInt(), opacity = 0.8f,
+            labelMode = LabelMode.TEXT, labelColor = 0xFFF4EDE4.toInt(), labelTextColor = 0xFF6B2236.toInt(), builtIn = true),
+        VinylDesign("preset_floral", "Blumen Vintage", VinylStyle.FLORAL, baseColor = 0xFF121110.toInt(),
+            accent1 = 0xFFF2E1BE.toInt(), accent2 = 0xFF8E1F33.toInt(), labelMode = LabelMode.TEXT,
+            labelColor = 0xFFF1E3C8.toInt(), labelTextColor = 0xFF3A2A1E.toInt(), seed = 8, builtIn = true),
+        VinylDesign("preset_lily", "Lilien", VinylStyle.FLORAL, baseColor = 0xFF0E0E0F.toInt(),
+            accent1 = 0xFFE0577F.toInt(), accent2 = 0xFFE7A08C.toInt(), labelMode = LabelMode.TEXT,
+            labelColor = 0xFFE7AFC0.toInt(), labelTextColor = 0xFF3A1A24.toInt(), seed = 7, builtIn = true),
         VinylDesign("preset_gold", "Goldene Schallplatte", VinylStyle.COLOR, baseColor = 0xFFD4A537.toInt(),
             opacity = 1f, labelMode = LabelMode.COLOR, labelColor = 0xFF7A0019.toInt(),
             labelTextColor = 0xFFF5D67B.toInt(), builtIn = true),

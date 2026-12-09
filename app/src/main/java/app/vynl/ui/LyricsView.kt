@@ -27,13 +27,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -72,6 +77,8 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     onSeek: ((Long) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    /** Exact playback position for every frame, so the karaoke fill moves smoothly. */
+    livePosition: (() -> Long)? = null,
 ) {
     val color = look.base
     val glow = Shadow(look.glow, blurRadius = 30f)
@@ -101,7 +108,19 @@ fun LyricsView(
             var resume by remember { mutableStateOf(0) }
             LaunchedEffect(userAt) { if (userAt != 0L) { kotlinx.coroutines.delay(4000); resume++ } }
             val following = !dragging && System.currentTimeMillis() - userAt >= 4000
-            LaunchedEffect(idx, following, resume) { if (following) list.animateScrollToItem(idx) }
+            LaunchedEffect(idx, following, resume) {
+                if (!following) return@LaunchedEffect
+                // glide the current line into the middle (instead of jumping item by item)
+                val info = list.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.index == idx }
+                if (item == null) {
+                    list.animateScrollToItem(idx)
+                } else {
+                    val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+                    val delta = item.offset + item.size / 2f - mid
+                    if (abs(delta) > 1f) list.animateScrollBy(delta, tween(700, easing = FastOutSlowInEasing))
+                }
+            }
             BoxWithConstraints(modifier) {
                 val pad = (maxHeight / 2 - 30.dp).coerceAtLeast(0.dp)
                 LazyColumn(
@@ -112,9 +131,9 @@ fun LyricsView(
                     itemsIndexed(lines) { i, line ->
                         val dist = abs(i - idx)
                         val current = i == idx && positionMs + 250 >= line.timeMs
-                        val scale by animateFloatAsState(if (current) 1f else 0.78f, tween(450), label = "s")
+                        val scale by animateFloatAsState(if (current) 1f else 0.8f, tween(650, easing = FastOutSlowInEasing), label = "s")
                         val alpha by animateFloatAsState(
-                            when { current -> 1f; dist == 1 -> 0.5f; dist == 2 -> 0.3f; else -> 0.16f }, tween(450), label = "a",
+                            when { current -> 1f; dist == 1 -> 0.5f; dist == 2 -> 0.3f; else -> 0.16f }, tween(650, easing = FastOutSlowInEasing), label = "a",
                         )
                         val text = line.text.ifBlank { "♪ ♪ ♪" }
                         val rtl = remember(text) { isRtl(text) }
@@ -123,10 +142,7 @@ fun LyricsView(
                             rtl -> TransformOrigin(1f, 0.5f)
                             else -> TransformOrigin(0f, 0.5f)
                         }
-                        val progress = if (current) {
-                            val end = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 4000)
-                            ((positionMs - line.timeMs).toFloat() / (end - line.timeMs).coerceAtLeast(1)).coerceIn(0f, 1f)
-                        } else 0f
+                        val end = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 4000)
                         val k = look.font.scale(rtl)
                         val style = TextStyle(
                             fontFamily = look.font.family(rtl),
@@ -144,11 +160,11 @@ fun LyricsView(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                 ) { userAt = 0L; onSeek?.invoke(line.timeMs) }
-                                .padding(vertical = 7.dp)
+                                .padding(vertical = 1.dp)
                                 .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha; transformOrigin = origin },
                         ) {
-                            if (current) KaraokeText(text, style, look, glow, progress, rtl)
-                            else Text(text, Modifier.fillMaxWidth(), style = style)
+                            if (current) KaraokeText(text, style, look, glow, line.timeMs, end, livePosition ?: { positionMs }, rtl)
+                            else Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style)
                         }
                     }
                 }
@@ -192,14 +208,21 @@ fun LyricsView(
     }
 }
 
+private val LinePad = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+
 /**
- * The sung part of the line is drawn in full colour on top of a dimmed copy. The fill runs through the
- * wrapped lines one after the other and follows the reading direction of each line.
+ * The sung part of the line is drawn in full colour on top of a dimmed copy. It is revealed every frame
+ * through a soft-edged mask, so the fill glides through the words (also through connected Arabic letters)
+ * instead of stepping. The fill runs through wrapped lines one after the other, in reading direction.
  */
 @Composable
-private fun KaraokeText(text: String, style: TextStyle, look: LyricsLook, glow: Shadow, progress: Float, rtl: Boolean) {
+private fun KaraokeText(
+    text: String, style: TextStyle, look: LyricsLook, glow: Shadow,
+    start: Long, end: Long, position: () -> Long, rtl: Boolean,
+) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    // gradient over the width of the text itself, running in reading direction
+    var frame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) withFrameMillis { frame = it } }
     val brush = layout?.let { l ->
         val left = (0 until l.lineCount).minOf { l.getLineLeft(it) }
         val right = (0 until l.lineCount).maxOf { l.getLineRight(it) }
@@ -207,26 +230,43 @@ private fun KaraokeText(text: String, style: TextStyle, look: LyricsLook, glow: 
         Brush.horizontalGradient(cs, startX = left, endX = right.coerceAtLeast(left + 1f))
     } ?: SolidColor(look.sungA)
     Box(Modifier.fillMaxWidth()) {
-        Text(text, Modifier.fillMaxWidth(), style = style.copy(color = look.base.copy(alpha = 0.42f)), onTextLayout = { layout = it })
+        Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style.copy(color = look.base.copy(alpha = 0.42f)), onTextLayout = { layout = it })
         Text(
             text,
-            Modifier.fillMaxWidth().drawWithContent {
-                val l = layout ?: return@drawWithContent
-                val widths = (0 until l.lineCount).map { l.getLineRight(it) - l.getLineLeft(it) }
-                var left = widths.sum() * progress
-                val bleed = 40f
-                for (i in 0 until l.lineCount) {
-                    if (left <= 0f) break
-                    val fill = minOf(left, widths[i])
-                    left -= fill
-                    val rtl = l.getParagraphDirection(l.getLineStart(i)) == ResolvedTextDirection.Rtl
-                    val top = l.getLineTop(i) - if (i == 0) bleed else 0f
-                    val bottom = l.getLineBottom(i) + if (i == l.lineCount - 1) bleed else 0f
-                    val x0 = if (rtl) l.getLineRight(i) - fill else l.getLineLeft(i) - bleed
-                    val x1 = if (rtl) l.getLineRight(i) + bleed else l.getLineLeft(i) + fill
-                    clipRect(x0, top, x1, bottom) { this@drawWithContent.drawContent() }
+            Modifier.fillMaxWidth()
+                .drawWithContent {
+                    frame // redraw every frame (draw phase only, no recomposition)
+                    val l = layout ?: return@drawWithContent
+                    val progress = ((position() - start).toFloat() / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val canvas = drawContext.canvas
+                    canvas.saveLayer(androidx.compose.ui.geometry.Rect(-60f, -60f, size.width + 60f, size.height + 60f), androidx.compose.ui.graphics.Paint())
+                    drawContent()
+                    val ox = 12.dp.toPx()
+                    val oy = 6.dp.toPx()
+                    val feather = 34.dp.toPx()
+                    val widths = (0 until l.lineCount).map { l.getLineRight(it) - l.getLineLeft(it) }
+                    var remaining = widths.sum() * progress
+                    for (i in 0 until l.lineCount) {
+                        val w = widths[i].coerceAtLeast(1f)
+                        val t = (remaining / w).coerceIn(0f, 1f)
+                        remaining -= w
+                        val lineRtl = l.getParagraphDirection(l.getLineStart(i)) == ResolvedTextDirection.Rtl
+                        val top = if (i == 0) 0f else oy + l.getLineTop(i)
+                        val bottom = if (i == l.lineCount - 1) size.height else oy + l.getLineBottom(i)
+                        val mask = if (lineRtl) {
+                            val edge = ox + l.getLineRight(i) - t * (w + feather)
+                            Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = edge, endX = edge + feather)
+                        } else {
+                            val edge = ox + l.getLineLeft(i) + t * (w + feather)
+                            Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = edge - feather, endX = edge)
+                        }
+                        val t0 = if (i == 0) -60f else top
+                        val b0 = if (i == l.lineCount - 1) size.height + 60f else bottom
+                        drawRect(mask, topLeft = Offset(-60f, t0), size = Size(size.width + 120f, b0 - t0), blendMode = BlendMode.DstIn)
+                    }
+                    canvas.restore()
                 }
-            },
+                .padding(LinePad),
             style = style.copy(brush = brush, shadow = glow),
         )
     }
