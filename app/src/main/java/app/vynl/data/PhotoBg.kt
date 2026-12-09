@@ -80,31 +80,81 @@ object PhotoBg {
     }
 
     /** Copies the chosen picture (scaled down, upright) into a free place (or over the current one when all 6 are full). */
-    fun save(context: Context, uri: Uri): Boolean = runCatching {
-        val maxSide = 1920
-        val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 28) {
-            val src = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
-            android.graphics.ImageDecoder.decodeBitmap(src) { dec, info, _ ->
-                val s = info.size
-                val f = maxSide.toFloat() / max(s.width, s.height)
-                if (f < 1f) dec.setTargetSize((s.width * f).roundToInt().coerceAtLeast(1), (s.height * f).roundToInt().coerceAtLeast(1))
-                dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+    /** Adds one picture from the gallery (blocking - prefer [importAll]). */
+    fun save(context: Context, uri: Uri): Boolean = decode(context, uri)?.let { add(it); true } ?: false
+
+    /**
+     * Adds several pictures from the gallery at once. Reading and saving happens in the background, so the
+     * screen never freezes; each picture is first copied, then decoded (with a second way to decode if the
+     * first one fails). Returns how many were added.
+     */
+    suspend fun importAll(context: Context, uris: List<Uri>): Int {
+        var n = 0
+        for (u in uris) {
+            if (count() >= MAX) break
+            val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decode(context, u) } ?: continue
+            val i = (0 until MAX).firstOrNull { it !in slots() } ?: break
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { fileOf(i).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) } }.isSuccess
             }
-        } else {
+            if (!ok) continue
+            register(i, bmp)
+            n++
+        }
+        return n
+    }
+
+    private fun decode(context: Context, uri: Uri): Bitmap? {
+        val maxSide = 1920
+        val tmp = File(context.cacheDir, "import_${System.nanoTime()}.tmp")
+        try {
+            // copy first: some gallery apps hand out a stream that can only be read once
+            val copied = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } != null
+            }.getOrDefault(false)
+            if (!copied || tmp.length() == 0L) return null
+            if (Build.VERSION.SDK_INT >= 28) {
+                runCatching {
+                    android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(tmp)) { dec, info, _ ->
+                        val sz = info.size
+                        val f = maxSide.toFloat() / max(sz.width, sz.height)
+                        if (f < 1f) dec.setTargetSize((sz.width * f).roundToInt().coerceAtLeast(1), (sz.height * f).roundToInt().coerceAtLeast(1))
+                        dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                }.getOrNull()?.let { return it }
+            }
+            // second way: sampled BitmapFactory + turning the photo as the camera stored it
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+            BitmapFactory.decodeFile(tmp.absolutePath, o)
+            if (o.outWidth <= 0) return null
             var sample = 1
             while (max(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
-            context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }!!
+            val raw = runCatching { BitmapFactory.decodeFile(tmp.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) }.getOrNull() ?: return null
+            val deg = runCatching {
+                when (android.media.ExifInterface(tmp.absolutePath).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            }.getOrDefault(0f)
+            if (deg == 0f) return raw
+            val m = android.graphics.Matrix().apply { postRotate(deg) }
+            return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+        } finally {
+            tmp.delete()
         }
-        add(bmp)
-        true
-    }.getOrDefault(false)
+    }
 
     /** Adds this bitmap as a new photo and shows it (also for tests). */
     fun add(bmp: Bitmap) {
         val i = (0 until MAX).firstOrNull { it !in slots() } ?: currentSlot
         runCatching { fileOf(i).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        register(i, bmp)
+    }
+
+    /** A saved picture becomes the shown one. */
+    private fun register(i: Int, bmp: Bitmap) {
         small.remove(i)
         currentSlot = i
         cache[i] = bmp

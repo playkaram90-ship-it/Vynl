@@ -56,6 +56,31 @@ class MainActivity : ComponentActivity() {
 
     private val showcaseAsk = kotlinx.coroutines.flow.MutableStateFlow(0)
 
+    /**
+     * S Pen / stylus: Android reports it as a different tool, and some touch handling treats it differently
+     * (side button held, tiny pen movements, hover). Here every pen touch is handed on as a plain finger touch,
+     * so buttons, sliders, swipes and scrolling react to the pen exactly like to a finger.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (!penAsFinger(ev)) return super.dispatchTouchEvent(ev)
+        val n = ev.pointerCount
+        val props = Array(n) { i -> android.view.MotionEvent.PointerProperties().also { ev.getPointerProperties(i, it); it.toolType = android.view.MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = Array(n) { i -> android.view.MotionEvent.PointerCoords().also { ev.getPointerCoords(i, it) } }
+        val copy = android.view.MotionEvent.obtain(
+            ev.downTime, ev.eventTime, ev.action, n, props, coords, ev.metaState, 0,
+            ev.xPrecision, ev.yPrecision, ev.deviceId, ev.edgeFlags, android.view.InputDevice.SOURCE_TOUCHSCREEN, ev.flags,
+        )
+        return try { super.dispatchTouchEvent(copy) } finally { copy.recycle() }
+    }
+
+    private fun penAsFinger(ev: android.view.MotionEvent): Boolean {
+        for (i in 0 until ev.pointerCount) {
+            val t = ev.getToolType(i)
+            if (t == android.view.MotionEvent.TOOL_TYPE_STYLUS || t == android.view.MotionEvent.TOOL_TYPE_ERASER) return true
+        }
+        return false
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_SHOWCASE, false)) showcaseAsk.value++

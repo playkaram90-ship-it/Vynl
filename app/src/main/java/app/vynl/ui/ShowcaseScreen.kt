@@ -145,6 +145,7 @@ import app.vynl.data.MAX_RPM
 import app.vynl.data.MIN_RPM
 import app.vynl.data.Prefs
 import app.vynl.data.matchAll
+import kotlinx.coroutines.launch
 import app.vynl.data.SpinSpeed
 import app.vynl.lyrics.LyricsRepo
 import app.vynl.music.MediaHub
@@ -1339,11 +1340,36 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
     val context = LocalContext.current
     val photoVersion by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
     val s by Prefs.settings.collectAsStateWithLifecycle()
-    // Android's photo picker: no permission needed, you only share the one picture you choose
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && app.vynl.data.PhotoBg.save(context, uri)) { Prefs.update { it.copy(bgMode = BgMode.PHOTO).matchAll() } }
+    // Android's photo picker: no permission needed, you only share the pictures you choose - several at once
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(app.vynl.data.PhotoBg.MAX),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        importing = true
+        importScope.launch {
+            val room = app.vynl.data.PhotoBg.MAX - app.vynl.data.PhotoBg.count()
+            val n = app.vynl.data.PhotoBg.importAll(context, uris.take(room))
+            importing = false
+            if (n > 0) Prefs.update { it.copy(bgMode = BgMode.PHOTO).matchAll() }
+            val msg = when {
+                n == 0 -> "Das Bild ließ sich nicht öffnen – bitte ein anderes probieren"
+                n < uris.size && uris.size > room -> "$n Bilder hinzugefügt – mehr als ${app.vynl.data.PhotoBg.MAX} gehen nicht"
+                n < uris.size -> "$n von ${uris.size} Bildern hinzugefügt"
+                n == 1 -> "Bild hinzugefügt"
+                else -> "$n Bilder hinzugefügt"
+            }
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
-    fun pick() = picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun pick() {
+        if (app.vynl.data.PhotoBg.count() >= app.vynl.data.PhotoBg.MAX) {
+            android.widget.Toast.makeText(context, "Schon ${app.vynl.data.PhotoBg.MAX} Bilder – lösch erst eins mit ✕", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
     val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             BgMode.entries.mapNotNull { m ->
@@ -1387,7 +1413,10 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                     Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(g.content.copy(alpha = 0.08f))
                         .border(1.dp, g.content.copy(alpha = 0.25f), RoundedCornerShape(10.dp)).tap { onInteract(); pick() },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Add, "Bild hinzufügen", tint = g.content) }
+                ) {
+                    if (importing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = g.content, strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.Add, "Bilder hinzufügen", tint = g.content)
+                }
             }
             if (thumbs.size > 1) Segmented(listOf("Bild bleibt", "Wechselt pro Lied"), if (s.photoRotate) 1 else 0, g) { i ->
                 onInteract(); Prefs.update { it.copy(photoRotate = i == 1) }

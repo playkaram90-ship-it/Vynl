@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.12.0.apk`](apk/Vinyla-v2.12.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vinyla-v2.13.0.apk`](apk/Vinyla-v2.13.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -74,6 +74,8 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Woher „Überrasch mich“ Hintergründe nimmt (neu in 2.11)** – unter Hintergrund: Gemischt (App-Hintergründe und deine Bilder), Nur App oder Nur Galerie
 - **Neuer Name & neues Logo (neu in 2.12)** – die App heißt jetzt **Vinyla**; Logo: lila-rosa Platte mit weißem Label auf hellem Grund
 - **Bis zu 30 eigene Bilder (neu in 2.12)** – als kleines Raster statt Seitwärts-Scrollen; nur das gezeigte Bild liegt in voller Größe im Speicher
+- **Mehrere Bilder auf einmal (neu in 2.13)** – im Bildauswähler gleich mehrere markieren; Laden im Hintergrund mit Ladekreis, zweiter Lese-Weg falls der erste scheitert, Meldung wie viele geklappt haben
+- **S Pen wie ein Finger (neu in 2.13)** – Stift-Berührungen (auch mit gedrückter Seitentaste) werden wie Finger behandelt: Knöpfe, Regler, Wischen und Scrollen
 - **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
 - **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
 - **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen

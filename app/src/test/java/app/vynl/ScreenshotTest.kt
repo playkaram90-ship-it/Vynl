@@ -799,6 +799,48 @@ class ScreenshotTest {
         assertTrue("all colours follow", s.autoMatch && s.lyricsColorMode == app.vynl.data.LyricsColorMode.AUTO && s.clockColorMode == app.vynl.data.ClockColor.AUTO)
     }
 
+    @Test fun importSeveralPhotos() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val uris = listOf(fakePhoto(), pinkArt(), greenArt()).mapIndexed { k, b ->
+            val f = File(ctx.cacheDir, "pick_$k.jpg"); f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            android.net.Uri.fromFile(f)
+        } + android.net.Uri.fromFile(File(ctx.cacheDir, "missing.jpg"))
+        app.vynl.data.PhotoBg.slots().forEach { app.vynl.data.PhotoBg.remove(it) } // other tests may have left photos
+        val before = app.vynl.data.PhotoBg.count()
+        val n = kotlinx.coroutines.runBlocking { app.vynl.data.PhotoBg.importAll(ctx, uris) }
+        assertTrue("3 of 4 imported (one file is missing), got $n", n == 3 && app.vynl.data.PhotoBg.count() == before + 3)
+        app.vynl.data.PhotoBg.slots().forEach { app.vynl.data.PhotoBg.remove(it) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun stylusTaps() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        // tap "Gestalten" with an S Pen (tool type stylus, side button held)
+        val b = compose.onNodeWithTag("bar_Gestalten").fetchSemanticsNode().boundsInWindow
+        compose.activityRule.scenario.onActivity { a ->
+            fun ev(action: Int, t: Long): android.view.MotionEvent {
+                val pp = android.view.MotionEvent.PointerProperties().apply { id = 0; toolType = android.view.MotionEvent.TOOL_TYPE_STYLUS }
+                val pc = android.view.MotionEvent.PointerCoords().apply { x = b.center.x; y = b.center.y; pressure = 0.6f; size = 0.01f }
+                return android.view.MotionEvent.obtain(100L, t, action, 1, arrayOf(pp), arrayOf(pc), 0, android.view.MotionEvent.BUTTON_STYLUS_PRIMARY,
+                    1f, 1f, 0, 0, android.view.InputDevice.SOURCE_STYLUS, 0)
+            }
+            a.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_DOWN, 100L))
+            a.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_UP, 160L))
+        }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("tab_close").assertExists()
+        Prefs.update { Settings() }
+    }
+
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun manyPhotos() {
         repeat(12) { k -> app.vynl.data.PhotoBg.add(if (k % 2 == 0) fakePhoto() else pinkArt()) }
