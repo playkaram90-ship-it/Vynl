@@ -20,11 +20,32 @@ const val MAX_RPM = 90f
 enum class BgMode(val label: String) {
     COVER_LIGHT("Cover hell"), COVER_DARK("Cover dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
     GRADIENT("Verlauf"), AURORA("Aurora"), SPOTLIGHT("Spotlight"), STARS("Sternenhimmel"),
-    WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor");
+    WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor"),
+    VELVET("Samt"), NEON("Neon"), SUNSET("Sonnenuntergang"), RAIN("Regenfenster"), WINTER("Winterfenster");
 
     /** Drawn as a picture (texture / gradient) rather than one flat colour. */
     val textured get() = ordinal >= GRADIENT.ordinal
+
+    /** Has moving drops on the glass. */
+    val animated get() = this == RAIN || this == WINTER
 }
+
+/** Font of the clock. */
+enum class ClockFont(val label: String) {
+    MODERN("Modern"), THIN("Dünn"), CLASSIC("Klassisch"), ELEGANT("Elegant"), POSTER("Plakat"), HAND("Handschrift"), MARKER("Marker"), DIGITAL("Digital"),
+}
+
+/** How the clock is drawn. */
+enum class ClockEffect(val label: String) {
+    PLAIN("Schlicht"), SHADOW("Schatten"), NEON("Neon"), REFLECT("Spiegelung"), OUTLINE("Umriss"), GRADIENT("Verlauf"),
+}
+
+enum class ClockPos(val label: String) {
+    TOP_LEFT("Oben links"), TOP_CENTER("Oben Mitte"), TOP_RIGHT("Oben rechts"), BOTTOM_LEFT("Unten links"), BOTTOM_RIGHT("Unten rechts"),
+}
+
+/** Light that moves with the music around the record. */
+enum class Visualizer(val label: String) { OFF("Aus"), GLOW("Leuchtring"), BARS("Balken"), WAVE("Welle") }
 
 enum class TonearmStyle(val label: String) { WHITE("Weiß"), CHROME("Metall"), WOOD("Holz"), BLACK_GOLD("Schwarz-Gold") }
 
@@ -91,6 +112,26 @@ data class Settings(
     val lyricsFill: LyricsFill = LyricsFill.CLEAN,
     /** Built-in designs the user removed from the quick picker. */
     val hiddenDesigns: Set<String> = emptySet(),
+    // --- clock ---
+    val showClock: Boolean = false,
+    val clockFont: ClockFont = ClockFont.THIN,
+    val clockEffect: ClockEffect = ClockEffect.SHADOW,
+    val clockColorMode: LyricsColorMode = LyricsColorMode.WHITE,
+    val clockColor: Int = 0xFFFF4FD8.toInt(),
+    val clockPos: ClockPos = ClockPos.TOP_LEFT,
+    val clockScale: Float = 1f,
+    val clock24h: Boolean = true,
+    val clockSeconds: Boolean = false,
+    val clockDate: Boolean = true,
+    // --- effects ---
+    val visualizer: Visualizer = Visualizer.OFF,
+    val vizStrength: Float = 0.7f,
+    /** Use the real sound (needs the audio permission) instead of a gentle simulated pulse. */
+    val realBeat: Boolean = false,
+    /** Dust and scratches on the record, 0 = clean. */
+    val dust: Float = 0f,
+    /** Every song gets its own look (always the same one for the same song). */
+    val autoLook: Boolean = false,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -143,6 +184,21 @@ object Prefs {
             lyricsWidth = sp.getFloat("lyWidth", d.lyricsWidth),
             lyricsFill = enumOr(sp.getString("lyFill", null), d.lyricsFill),
             hiddenDesigns = sp.getStringSet("hidden", null)?.toSet() ?: d.hiddenDesigns,
+            showClock = sp.getBoolean("clock", d.showClock),
+            clockFont = enumOr(sp.getString("clFont", null), d.clockFont),
+            clockEffect = enumOr(sp.getString("clFx", null), d.clockEffect),
+            clockColorMode = enumOr(sp.getString("clColorMode", null), d.clockColorMode),
+            clockColor = sp.getInt("clColor", d.clockColor),
+            clockPos = enumOr(sp.getString("clPos", null), d.clockPos),
+            clockScale = sp.getFloat("clScale", d.clockScale),
+            clock24h = sp.getBoolean("cl24", d.clock24h),
+            clockSeconds = sp.getBoolean("clSec", d.clockSeconds),
+            clockDate = sp.getBoolean("clDate", d.clockDate),
+            visualizer = enumOr(sp.getString("viz", null), d.visualizer),
+            vizStrength = sp.getFloat("vizStr", d.vizStrength),
+            realBeat = sp.getBoolean("realBeat", d.realBeat),
+            dust = sp.getFloat("dust", d.dust),
+            autoLook = sp.getBoolean("autoLook", d.autoLook),
         )
     }
 
@@ -184,6 +240,21 @@ object Prefs {
             .putFloat("lyWidth", n.lyricsWidth)
             .putString("lyFill", n.lyricsFill.name)
             .putStringSet("hidden", n.hiddenDesigns)
+            .putBoolean("clock", n.showClock)
+            .putString("clFont", n.clockFont.name)
+            .putString("clFx", n.clockEffect.name)
+            .putString("clColorMode", n.clockColorMode.name)
+            .putInt("clColor", n.clockColor)
+            .putString("clPos", n.clockPos.name)
+            .putFloat("clScale", n.clockScale)
+            .putBoolean("cl24", n.clock24h)
+            .putBoolean("clSec", n.clockSeconds)
+            .putBoolean("clDate", n.clockDate)
+            .putString("viz", n.visualizer.name)
+            .putFloat("vizStr", n.vizStrength)
+            .putBoolean("realBeat", n.realBeat)
+            .putFloat("dust", n.dust)
+            .putBoolean("autoLook", n.autoLook)
             .apply()
     }
 }

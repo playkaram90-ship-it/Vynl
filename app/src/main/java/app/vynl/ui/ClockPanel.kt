@@ -1,0 +1,180 @@
+package app.vynl.ui
+
+import android.Manifest
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.vynl.data.ClockEffect
+import app.vynl.data.ClockFont
+import app.vynl.data.ClockPos
+import app.vynl.data.LyricsColorMode
+import app.vynl.data.Prefs
+import app.vynl.data.Settings
+import app.vynl.data.Visualizer
+import app.vynl.music.BeatHub
+import app.vynl.music.SleepTimer
+import app.vynl.render.ColorUtil
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/** Clock on/off and where, its style (font, effect, colour) and the sleep timer. */
+@Composable
+fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
+    fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    Column(
+        Modifier.width(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Segmented(listOf("Uhr", "Stil", "Schlaf-Timer"), tab, g) { onInteract(); tab = it }
+        when (tab) {
+            0 -> {
+                Segmented(listOf("Uhr aus", "Uhr an"), if (settings.showClock) 1 else 0, g) { i -> set { it.copy(showClock = i == 1) } }
+                Label("Wo?", g)
+                ClockPos.entries.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { p -> LayoutChip(p.label, settings.clockPos == p, g, Modifier.weight(1f)) { set { it.copy(showClock = true, clockPos = p) } } }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Label("Größe  ·  ${(settings.clockScale * 100).roundToInt()} %", g)
+                GlassSlider(settings.clockScale, { v -> set { it.copy(clockScale = v) } }, 0.5f..2.2f, g)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LayoutChip(if (settings.clock24h) "17:05" else "5:05", true, g, Modifier.weight(1f)) { set { it.copy(clock24h = !it.clock24h) } }
+                    LayoutChip("Sekunden", settings.clockSeconds, g, Modifier.weight(1f)) { set { it.copy(clockSeconds = !it.clockSeconds) } }
+                    LayoutChip("Datum", settings.clockDate, g, Modifier.weight(1f)) { set { it.copy(clockDate = !it.clockDate) } }
+                }
+            }
+            1 -> {
+                Label("Schrift", g)
+                ClockFont.entries.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { f ->
+                            val sel = settings.clockFont == f
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                    .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
+                                    .clickable { set { it.copy(showClock = true, clockFont = f) } }.padding(vertical = 6.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            ) {
+                                val col = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
+                                Text("17:05", color = col, fontFamily = ClockFonts.family(f), fontWeight = ClockFonts.weight(f), fontSize = 19.sp, maxLines = 1)
+                                Text(f.label, color = col.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Label("Effekt", g)
+                ClockEffect.entries.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { e -> LayoutChip(e.label, settings.clockEffect == e, g, Modifier.weight(1f)) { set { it.copy(showClock = true, clockEffect = e) } } }
+                    }
+                }
+                Label("Farbe", g)
+                Segmented(LyricsColorMode.entries.map { it.label }, settings.clockColorMode.ordinal, g) { i -> set { it.copy(clockColorMode = LyricsColorMode.entries[i]) } }
+                if (settings.clockColorMode == LyricsColorMode.CUSTOM) {
+                    val suggestions = (NeonColors + ColorUtil.palette(art, 4)).distinct()
+                    ColorPickerPro(settings.clockColor, { c -> set { it.copy(clockColor = c) } }, suggestions, g)
+                }
+                LayoutChip("↺  Uhr zurücksetzen", false, g, Modifier.fillMaxWidth()) {
+                    val d = Settings()
+                    set { it.copy(clockFont = d.clockFont, clockEffect = d.clockEffect, clockColorMode = d.clockColorMode, clockScale = d.clockScale, clockPos = d.clockPos) }
+                }
+            }
+            else -> {
+                val end by SleepTimer.endAt.collectAsState()
+                var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+                LaunchedEffect(end) { while (end != null) { now = android.os.SystemClock.elapsedRealtime(); delay(5_000) } }
+                val status = when {
+                    end == null -> "Aus"
+                    end == SleepTimer.AFTER_SONG -> "Stoppt nach diesem Lied"
+                    else -> "Stoppt in ${SleepTimer.minutesLeft(now)} Min."
+                }
+                Text("☾  $status", color = g.content, style = MaterialTheme.typography.titleMedium)
+                Text("Die Musik wird am Ende 30 Sekunden lang leiser und pausiert dann. Die Lautstärke ist danach wieder wie vorher.",
+                    color = g.subtle, style = MaterialTheme.typography.bodySmall)
+                listOf(15, 30, 45, 60, 90, 120).chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { m -> LayoutChip("$m Min.", false, g, Modifier.weight(1f)) { onInteract(); SleepTimer.start(context, m) } }
+                    }
+                }
+                LayoutChip("Nach diesem Lied", end == SleepTimer.AFTER_SONG, g, Modifier.fillMaxWidth()) { onInteract(); SleepTimer.afterThisSong() }
+                if (end != null) LayoutChip("Timer aus", false, g, Modifier.fillMaxWidth()) { onInteract(); SleepTimer.cancel() }
+            }
+        }
+    }
+}
+
+/** Light that moves with the music, vintage dust, and a new look for every song. */
+@Composable
+fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
+    fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
+    val context = LocalContext.current
+    val working by BeatHub.working.collectAsState()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        Prefs.update { it.copy(realBeat = ok) }
+    }
+    Column(
+        Modifier.width(360.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Musik-Licht um die Platte", color = g.content, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Visualizer.entries.forEach { v -> LayoutChip(v.label, settings.visualizer == v, g, Modifier.weight(1f)) { set { it.copy(visualizer = v) } } }
+        }
+        if (settings.visualizer != Visualizer.OFF) {
+            Label("Stärke  ·  ${(settings.vizStrength * 100).roundToInt()} %", g)
+            GlassSlider(settings.vizStrength, { v -> set { it.copy(vizStrength = v) } }, 0.1f..1f, g)
+            Segmented(listOf("Sanft", "Echter Beat"), if (settings.realBeat) 1 else 0, g) { i ->
+                onInteract()
+                if (i == 0) Prefs.update { it.copy(realBeat = false) }
+                else if (BeatHub.hasPermission(context)) Prefs.update { it.copy(realBeat = true) }
+                else launcher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            Text(
+                if (settings.realBeat) (if (working) "✓ Das Licht folgt dem echten Beat. Android fragt dafür nach „Audio aufnehmen“ – Vynl liest aber nur die Lautstärke, es wird nichts aufgenommen oder gespeichert."
+                else "Echter Beat ist an, aber das Handy gibt gerade keine Musikdaten frei – dann pulsiert es sanft.")
+                else "Sanft: ruhiges Pulsieren, ganz ohne Erlaubnis. „Echter Beat“ hört auf die Musik (fragt einmal nach Erlaubnis).",
+                color = g.subtle, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Label("Vintage: Staub & Kratzer  ·  ${(settings.dust * 100).roundToInt()} %", g)
+        GlassSlider(settings.dust, { v -> set { it.copy(dust = if (v < 0.04f) 0f else v) } }, 0f..1f, g)
+        Text("Neuer Look bei jedem Lied", color = g.content, style = MaterialTheme.typography.labelLarge)
+        Segmented(listOf("Aus", "An"), if (settings.autoLook) 1 else 0, g) { i -> set { it.copy(autoLook = i == 1) } }
+        Text("Jedes Lied bekommt automatisch Platte, Hintergrund und Rahmen passend zum Cover – das gleiche Lied immer den gleichen Look.",
+            color = g.subtle, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Start)
+    }
+}
+
+@Composable
+private fun Label(t: String, g: GlassColors) = Text(t, color = g.subtle, style = MaterialTheme.typography.labelMedium)

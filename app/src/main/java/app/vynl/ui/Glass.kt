@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 data class GlassColors(val dark: Boolean) {
     val content: Color = if (dark) Color.White else Color(0xFF1C1C1E)
     val subtle: Color = content.copy(alpha = 0.6f)
-    val fillTop: Color = if (dark) Color(0xFF4A4A4E).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.88f)
-    val fillBottom: Color = if (dark) Color(0xFF1C1C1E).copy(alpha = 0.66f) else Color(0xFFF2F2F7).copy(alpha = 0.72f)
+    val fillTop: Color = if (dark) Color(0xFF3E3E42).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.94f)
+    val fillBottom: Color = if (dark) Color(0xFF1C1C1E).copy(alpha = 0.84f) else Color(0xFFF2F2F7).copy(alpha = 0.9f)
     val rimTop: Color = Color.White.copy(alpha = if (dark) 0.55f else 0.95f)
     val rimBottom: Color = Color.White.copy(alpha = if (dark) 0.08f else 0.3f)
     val selected: Color = if (dark) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.08f)

@@ -460,6 +460,63 @@ object VinylRenderer {
      * Static light reflection drawn on top of the spinning disc: two soft light wedges (like a lamp
      * reflected in the grooves), stronger towards the edge, plus a thin bright rim. strength 0 = off.
      */
+    /**
+     * Vintage look: dust specks, fine hairs and a few circular scratches. Drawn on its own layer so it turns
+     * with the record. [amount] 0..1.
+     */
+    fun renderDust(size: Int, amount: Float): Bitmap {
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (amount <= 0.01f) return bmp
+        val c = Canvas(bmp)
+        val r = size / 2f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rnd = kotlin.random.Random(1234)
+        val ring = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addCircle(r, r, r * 0.985f, Path.Direction.CW)
+            addCircle(r, r, r * LABEL_RATIO, Path.Direction.CW)
+        }
+        c.clipPath(ring)
+        fun white(a: Float) = Color.argb((255 * a).toInt().coerceIn(0, 255), 235, 230, 220)
+        // specks
+        repeat((140 + 900 * amount).toInt()) {
+            val ang = rnd.nextFloat() * 6.2832f
+            val d = r * (LABEL_RATIO + rnd.nextFloat() * (1f - LABEL_RATIO))
+            p.color = white((0.15f + rnd.nextFloat() * 0.55f) * amount)
+            c.drawCircle(r + kotlin.math.cos(ang) * d, r + kotlin.math.sin(ang) * d, size / 1400f * (0.6f + rnd.nextFloat() * 1.8f), p)
+        }
+        // hairs / lint
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+        repeat((2 + 8 * amount).toInt()) {
+            val ang = rnd.nextFloat() * 6.2832f
+            val d = r * (0.45f + rnd.nextFloat() * 0.5f)
+            var x = r + kotlin.math.cos(ang) * d; var y = r + kotlin.math.sin(ang) * d
+            val path = Path(); path.moveTo(x, y)
+            var dir = rnd.nextFloat() * 6.2832f
+            repeat(12) { dir += (rnd.nextFloat() - 0.5f) * 0.9f; x += kotlin.math.cos(dir) * size / 220f; y += kotlin.math.sin(dir) * size / 220f; path.lineTo(x, y) }
+            p.strokeWidth = size / 1500f; p.color = white(0.5f * amount)
+            c.drawPath(path, p)
+        }
+        // circular scratches along the grooves
+        repeat((3 + 10 * amount).toInt()) {
+            val d = r * (0.42f + rnd.nextFloat() * 0.55f)
+            val start = rnd.nextFloat() * 360f
+            val sweep = 10f + rnd.nextFloat() * 70f
+            p.strokeWidth = size / 1800f * (1f + rnd.nextFloat())
+            p.color = white((0.25f + rnd.nextFloat() * 0.35f) * amount)
+            c.drawArc(r - d, r - d, r + d, r + d, start, sweep, false, p)
+        }
+        // one or two straight scuffs
+        repeat((1 + 2 * amount).toInt()) {
+            val ang = rnd.nextFloat() * 6.2832f; val d = r * (0.5f + rnd.nextFloat() * 0.4f)
+            val x = r + kotlin.math.cos(ang) * d; val y = r + kotlin.math.sin(ang) * d
+            val l = size * 0.06f; val a2 = rnd.nextFloat() * 6.2832f
+            p.strokeWidth = size / 2000f; p.color = white(0.35f * amount)
+            c.drawLine(x, y, x + kotlin.math.cos(a2) * l, y + kotlin.math.sin(a2) * l, p)
+        }
+        return bmp
+    }
+
     fun renderSheen(size: Int, strength: Float = 0.55f): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         if (strength <= 0.01f) return bmp

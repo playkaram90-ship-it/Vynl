@@ -191,7 +191,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vynl 1.9 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vynl 2.0 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }

@@ -53,6 +53,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GridView
@@ -199,7 +201,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS }
 
 /**
  * The "deco" view: album sleeve with the record sliding out and spinning, colours taken from the cover.
@@ -229,6 +231,12 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val track = if (shown?.key == st.track?.key) st.track else shown
     val art = track?.art
 
+    // "Neuer Look bei jedem Lied": the same song always gets the same look
+    LaunchedEffect(st.track?.key, settings.autoLook) {
+        val t = st.track
+        if (settings.autoLook && t != null) surprise(t.art, app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong())
+    }
+
     LaunchedEffect(settings.showLyrics, st.track?.key) {
         if (settings.showLyrics) st.track.let { LyricsRepo.request(it?.title, it?.artist, it?.album, it?.durationMs ?: 0) }
     }
@@ -252,6 +260,22 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val onBg = if (bg.luminance() > 0.5f && blur == null) Color(0xFF1A1A1A) else Color.White
 
     val angle by rememberSpin(st.isPlaying, settings.rpm)
+
+    // music light: real loudness when allowed, otherwise a gentle pulse
+    val vizOn = settings.visualizer != app.vynl.data.Visualizer.OFF
+    val useReal = vizOn && settings.realBeat && app.vynl.music.BeatHub.hasPermission(context)
+    androidx.compose.runtime.DisposableEffect(useReal) {
+        if (useReal) app.vynl.music.BeatHub.acquire(context)
+        onDispose { if (useReal) app.vynl.music.BeatHub.release() }
+    }
+    val realWorking by app.vynl.music.BeatHub.working.collectAsStateWithLifecycle()
+    val realBands by app.vynl.music.BeatHub.bands.collectAsStateWithLifecycle()
+    var vizTime by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(vizOn, st.isPlaying) {
+        while (vizOn && isActive) { withFrameNanos { vizTime = it / 1_000_000 } }
+    }
+    val vizAccent = remember(art) { vizColor(art) }
+    val dustBmp = remember(settings.dust) { if (settings.dust > 0.01f) VinylRenderer.renderDust(1024, settings.dust).asImageBitmap() else null }
     val lyricsLook = rememberLyricsLook(settings, art, onBg)
 
     // --- tonearm: follows playback, unless the user is holding it ---
@@ -281,7 +305,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
-    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     val lay = tween<Float>(420, easing = FastOutSlowInEasing)
@@ -307,10 +331,15 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         val areaW = if (lyricsOn && landscape) w * (1f - lyricsWidth) else w
         val areaH = if (lyricsOn && !landscape) h * 0.5f else h
         val titleSpace = if (settings.showTitle && !lyricsOn) with(density) { 72.dp.toPx() } else 0f
+        val clockSp = clockBaseSize(with(density) { minOf(w, h).toDp().value }) * settings.clockScale
+        val clockTop = settings.showClock && settings.clockPos.name.startsWith("TOP")
+        val clockBottom = settings.showClock && !clockTop
+        val clockSpace = if (settings.showClock && !only) with(density) { clockSp.dp.toPx() } * (1.25f + (if (settings.clockDate) 0.35f else 0f)) + with(density) { 24.dp.toPx() } else 0f
         val sceneW = areaW * 0.92f
-        val sceneH = (areaH - titleSpace) * 0.9f
+        val sceneH = (areaH - titleSpace - (if (lyricsOn && landscape && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) 0f else clockSpace)) * 0.9f
+        val clockShift = if (clockTop && !(lyricsOn && landscape && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT)) clockSpace else 0f
         val ox = areaW * 0.04f + drift.x + sceneX * w
-        val oy = (areaH - titleSpace) * 0.05f + drift.y + sceneY * h
+        val oy = (areaH - titleSpace - (if (clockShift > 0f || clockBottom) clockSpace else 0f)) * 0.05f + clockShift + drift.y + sceneY * h
         val base = VinylRenderer.sceneLayout(sceneW, sceneH, 1f, discScale, coverScale, discOut)
         val discPx = (((if (only) miniR else base.r) * 2 / 48f).roundToInt() * 48).coerceAtLeast(48)
         val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
@@ -393,6 +422,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             if (t != null) androidx.compose.foundation.Image(t, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
 
+        if (settings.bgMode.animated) WindowGlass(settings.bgMode == BgMode.WINTER, Modifier.fillMaxSize())
+
         if (blur != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val s = maxOf(size.width, size.height)
@@ -406,15 +437,19 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val cx = miniMargin + miniR + drift.x
             val cy = size.height - miniMargin - miniR + drift.y
             drawCircle(Color.Black.copy(alpha = 0.2f), miniR, Offset(cx + miniR * 0.03f, cy + miniR * 0.06f))
-            drawDisc(disc, sheen, cx, cy, miniR, discPx, angle)
+            drawDisc(disc, sheen, cx, cy, miniR, discPx, angle, dustBmp)
         } else Canvas(Modifier.fillMaxSize().then(gestures)) {
             val l = VinylRenderer.sceneLayout(sceneW, sceneH, slide.value, discScale, coverScale, discOut)
             val cx = l.cx + ox
             val cy = l.cy + oy
             val r = l.r
             val record = {
+                if (vizOn) {
+                    val bands = if (useReal && realWorking) realBands else simulatedBands(vizTime, track?.key, st.isPlaying)
+                    drawMusicLight(settings.visualizer, bands, cx, cy, r, vizAccent, settings.vizStrength, vizTime)
+                }
                 drawCircle(Color.Black.copy(alpha = 0.18f), r, Offset(cx + r * 0.02f, cy + r * 0.04f))
-                drawDisc(disc, sheen, cx, cy, r, discPx, angle)
+                drawDisc(disc, sheen, cx, cy, r, discPx, angle, dustBmp)
             }
             val sleeve = {
                 drawIntoCanvas { c ->
@@ -443,7 +478,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 Modifier.fillMaxSize().padding(horizontal = with(density) { (w * 0.08f).toDp() }, vertical = 24.dp)
             } else if (landscape) {
                 Modifier.align(Alignment.CenterEnd).width(with(density) { (w - areaW).toDp() }).padding(end = 32.dp, start = 8.dp)
-                    .fillMaxSize()
+                    .fillMaxSize().padding(top = with(density) { (if (settings.showClock && settings.clockPos == app.vynl.data.ClockPos.TOP_RIGHT) clockSpace else 0f).toDp() })
             } else {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { areaH.toDp() })
@@ -482,6 +517,26 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             }
         }
 
+        if (settings.showClock) {
+            val pos = settings.clockPos
+            // make room for the buttons at the top right while they are shown
+            val clockDrop by animateFloatAsState(if (controls && interactive && pos == app.vynl.data.ClockPos.TOP_RIGHT) 1f else 0f, tween(350), label = "cd")
+            val align = when (pos) {
+                app.vynl.data.ClockPos.TOP_LEFT -> Alignment.TopStart
+                app.vynl.data.ClockPos.TOP_CENTER -> Alignment.TopCenter
+                app.vynl.data.ClockPos.TOP_RIGHT -> Alignment.TopEnd
+                app.vynl.data.ClockPos.BOTTOM_LEFT -> Alignment.BottomStart
+                app.vynl.data.ClockPos.BOTTOM_RIGHT -> Alignment.BottomEnd
+            }
+            ClockView(
+                settings, art, onBg, androidx.compose.ui.unit.TextUnit(clockSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                center = pos == app.vynl.data.ClockPos.TOP_CENTER,
+                alignEnd = pos == app.vynl.data.ClockPos.TOP_RIGHT || pos == app.vynl.data.ClockPos.BOTTOM_RIGHT,
+                modifier = Modifier.align(align).padding(horizontal = 14.dp, vertical = 8.dp)
+                    .offset { IntOffset(drift.x.roundToInt(), drift.y.roundToInt() + (clockDrop * 72.dp.toPx()).roundToInt()) },
+            )
+        }
+
         // hint for the tonearm when paused
         if (interactive && settings.showTonearm && !only && !st.isPlaying && track != null && armDrag == null && !controls) {
             val pulse by rememberInfiniteTransition(label = "hint").animateFloat(0.35f, 0.8f,
@@ -516,6 +571,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             IconButton(onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
                         }
 
+                        // phones: the button row gets the whole width, play/pause sits above it
+                        val narrow = with(density) { w.toDp() } < 600.dp
                         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             AnimatedContent(
                                 panel,
@@ -532,11 +589,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g) { poke++ }
                                     Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape) { poke++ }
                                     Panel.BACKGROUND -> BackgroundPanel(settings.bgMode, art, g) { poke++ }
+                                    Panel.CLOCK -> ClockPanel(settings, art, g) { poke++ }
+                                    Panel.EFFECTS -> EffectsPanel(settings, g) { poke++ }
                                     Panel.NONE -> {}
                                 }
                             }
                             Row(
-                                pill.blockParentGestures().widthIn(max = with(density) { (w - 200.dp.toPx()).coerceAtLeast(200f).toDp() })
+                                pill.blockParentGestures().widthIn(max = with(density) { (w - (if (narrow) 32.dp else 200.dp).toPx()).coerceAtLeast(200f).toDp() })
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -546,12 +605,21 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                         .border(1.5.dp, onBg.copy(alpha = 0.5f), CircleShape)
                                         .clickable { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
                                 )
-                                Chip(Icons.Rounded.Casino, "Überrasch mich", false, g) { poke++; surprise(art) }
-                                Chip(Icons.Rounded.Wallpaper, "Hintergrund", panel == Panel.BACKGROUND, g) {
-                                    poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND
+                                Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
+                                    poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
                                 }
                                 Chip(Icons.Rounded.Palette, "Farben", panel == Panel.EDIT, g) {
                                     poke++; panel = if (panel == Panel.EDIT) Panel.NONE else Panel.EDIT
+                                }
+                                Chip(Icons.Rounded.Casino, "Überrasch mich", false, g) { poke++; surprise(art) }
+                                Chip(Icons.Rounded.Schedule, "Uhr", panel == Panel.CLOCK, g) {
+                                    poke++; panel = if (panel == Panel.CLOCK) Panel.NONE else Panel.CLOCK
+                                }
+                                Chip(Icons.Rounded.AutoAwesome, "Effekte", panel == Panel.EFFECTS, g) {
+                                    poke++; panel = if (panel == Panel.EFFECTS) Panel.NONE else Panel.EFFECTS
+                                }
+                                Chip(Icons.Rounded.Wallpaper, "Hintergrund", panel == Panel.BACKGROUND, g) {
+                                    poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND
                                 }
                                 if (settings.showLyrics) Chip(Icons.Rounded.TextFields, "Lyrics", panel == Panel.LYRICS, g) {
                                     poke++; panel = if (panel == Panel.LYRICS) Panel.NONE else Panel.LYRICS
@@ -559,16 +627,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 if (!only) Chip(Icons.Rounded.Dashboard, "Layout", panel == Panel.LAYOUT, g) {
                                     poke++; panel = if (panel == Panel.LAYOUT) Panel.NONE else Panel.LAYOUT
                                 }
-                                Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
-                                    poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
-                                }
                                 Chip(Icons.Rounded.Speed, settings.rpmLabel() + " U/min", panel == Panel.SPEED, g) {
                                     poke++; panel = if (panel == Panel.SPEED) Panel.NONE else Panel.SPEED
                                 }
                             }
                         }
                         // bottom right: transport
-                        Row(pill.align(Alignment.BottomEnd), verticalAlignment = Alignment.CenterVertically) {
+                        if (!narrow || panel == Panel.NONE) Row(Modifier.align(Alignment.BottomEnd).offset(y = if (narrow) (-66).dp else 0.dp).then(pill), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
                             IconButton(onClick = { poke++; MediaHub.playPause() }) {
                                 Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
@@ -643,15 +708,18 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
             Text("Farben anpassen ›", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onEdit).padding(horizontal = 8.dp, vertical = 2.dp))
         }
+        Text("${list.size} Platten  ·  zur Seite wischen für mehr ›", style = MaterialTheme.typography.labelSmall, color = g.subtle,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(
             rows = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
             modifier = Modifier.height(212.dp).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 40.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(key = "new") {
                 Column(
-                    Modifier.width(80.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.width(74.dp).clip(RoundedCornerShape(12.dp))
                         .clickable {
                             onInteract()
                             val n = DesignStore.designs.value.count { !it.builtIn && it.id != DesignStore.LIVE_ID } + 1
@@ -663,7 +731,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
                         }.padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.size(70.dp).clip(CircleShape).border(1.5.dp, g.content.copy(alpha = 0.4f), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(64.dp).clip(CircleShape).border(1.5.dp, g.content.copy(alpha = 0.4f), CircleShape), contentAlignment = Alignment.Center) {
                         Text("+", style = MaterialTheme.typography.headlineMedium, color = g.content)
                     }
                     Text("Neue Platte", style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -674,7 +742,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
                 val sel = d.id == selectedId
                 Box {
                     Column(
-                        Modifier.width(80.dp).animateItem().clip(RoundedCornerShape(12.dp))
+                        Modifier.width(74.dp).animateItem().clip(RoundedCornerShape(12.dp))
                             .background(if (sel) g.selected else Color.Transparent)
                             .combinedClickable(
                                 onClick = { onInteract(); Prefs.update { it.copy(selectedDesignId = d.id) }; MediaHub.refresh() },
@@ -683,7 +751,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
                             .padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        DiscPreview(d, art, Modifier.size(70.dp), track?.title)
+                        DiscPreview(d, art, Modifier.size(64.dp), track?.title)
                         Text(d.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     androidx.compose.material3.DropdownMenu(expanded = menuFor == d.id, onDismissRequest = { menuFor = null }) {
@@ -714,12 +782,12 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
  * "Überrasch mich": a complete random look that still fits the cover - a pretty record (mostly the
  * cover-coloured ones), a background, sometimes a frame and a crooked cover, tonearm and lyrics font.
  */
-private fun surprise(art: Bitmap?) {
-    val r = kotlin.random.Random(System.nanoTime())
+private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
+    val r = kotlin.random.Random(seed)
     val records = listOf("preset_auto_floral", "preset_auto_lily", "preset_auto_smoke", "preset_auto", "preset_auto_galaxy",
         "preset_auto_splatter", "preset_floral", "preset_lily", "preset_floral_cream", "preset_lily_night", "preset_rose", "preset_espresso")
     val backgrounds = listOf(BgMode.COVER_LIGHT, BgMode.COVER_DARK, BgMode.BLUR, BgMode.GRADIENT, BgMode.AURORA, BgMode.SPOTLIGHT,
-        BgMode.STARS, BgMode.WOOD, BgMode.CONCRETE, BgMode.LINEN, BgMode.MARBLE)
+        BgMode.STARS, BgMode.WOOD, BgMode.CONCRETE, BgMode.LINEN, BgMode.MARBLE, BgMode.VELVET, BgMode.NEON, BgMode.SUNSET, BgMode.RAIN, BgMode.WINTER)
     val frames = listOf(app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.WOOD,
         app.vynl.data.CoverFrame.METAL, app.vynl.data.CoverFrame.GOLD, app.vynl.data.CoverFrame.MOSAIC, app.vynl.data.CoverFrame.GALLERY)
     Prefs.update {
@@ -784,7 +852,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
     }
 }
 
-private fun DrawScope.drawDisc(fade: DiscFade, sheen: ImageBitmap, cx: Float, cy: Float, r: Float, @Suppress("UNUSED_PARAMETER") px0: Int, angle: Float) {
+private fun DrawScope.drawDisc(fade: DiscFade, sheen: ImageBitmap, cx: Float, cy: Float, r: Float, @Suppress("UNUSED_PARAMETER") px0: Int, angle: Float, dust: ImageBitmap? = null) {
     val off = IntOffset((cx - r).roundToInt(), (cy - r).roundToInt())
     val px = (r * 2).roundToInt().coerceAtLeast(1)
     val disc = fade.current
@@ -793,9 +861,90 @@ private fun DrawScope.drawDisc(fade: DiscFade, sheen: ImageBitmap, cx: Float, cy
             val prev = fade.previous
             if (prev != null && fade.mix < 1f) drawImage(prev, dstOffset = off, dstSize = IntSize(px, px))
             drawImage(disc, dstOffset = off, dstSize = IntSize(px, px), alpha = if (prev != null) fade.mix else 1f)
+            if (dust != null) drawImage(dust, dstOffset = off, dstSize = IntSize(px, px))
         }
     } else {
         drawCircle(Color(0xFF151515), r, Offset(cx, cy))
     }
     drawImage(sheen, dstOffset = off, dstSize = IntSize(px, px))
+}
+
+/** Bright colour from the cover for the music light. */
+private fun vizColor(art: Bitmap?): Color {
+    val c = ColorUtil.palette(art, 5).maxByOrNull { ColorUtil.saturation(it) } ?: 0xFFFF5A8A.toInt()
+    val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
+    hsv[1] = hsv[1].coerceIn(0.45f, 0.9f); hsv[2] = hsv[2].coerceAtLeast(0.9f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+/** Gentle pulse when the real sound is not used: a calm beat (tempo depends on the song) plus slow waves. */
+private fun simulatedBands(ms: Long, key: String?, playing: Boolean): FloatArray {
+    val n = app.vynl.music.BeatHub.BANDS
+    if (!playing) return FloatArray(n) { 0.08f }
+    val h = (key?.hashCode() ?: 0)
+    val bpm = 86 + ((h ushr 3) and 0x1F)
+    val beatMs = 60_000f / bpm
+    val phase = (ms % beatMs.toLong()) / beatMs
+    val kick = kotlin.math.exp(-phase * 5f)
+    val t = ms / 1000f
+    return FloatArray(n) { i ->
+        val f = i / (n - 1f)
+        val wave = 0.5f + 0.5f * sin(t * (1.3f + f * 2.1f) + i * 0.9f + (h and 7))
+        ((1f - f) * kick * 0.85f + wave * (0.25f + 0.25f * f) + 0.06f).coerceIn(0f, 1f)
+    }
+}
+
+/** Light around the record: a glowing ring, bars or a soft wave, moving with the music. */
+private fun DrawScope.drawMusicLight(style: app.vynl.data.Visualizer, bands: FloatArray, cx: Float, cy: Float, r: Float, col: Color, strength: Float, ms: Long) {
+    if (bands.isEmpty()) return
+    val bass = (bands[0] + bands[1] + bands[2] + bands.getOrElse(3) { 0f }) / 4f
+    val c = Offset(cx, cy)
+    when (style) {
+        app.vynl.data.Visualizer.GLOW -> {
+            val outer = r * (1.12f + 0.22f * bass * strength)
+            val inner = r * 0.96f / outer
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    0f to Color.Transparent, inner to col.copy(alpha = (0.35f + 0.5f * bass) * strength),
+                    (inner + 1f) / 2f to col.copy(alpha = 0.18f * strength), 1f to Color.Transparent,
+                    center = c, radius = outer,
+                ), outer, c,
+            )
+        }
+        app.vynl.data.Visualizer.BARS -> {
+            val count = 72
+            val rot = (ms / 120f) % 360f
+            for (i in 0 until count) {
+                // mirrored, so the bass sits at the top and bottom
+                val bi = ((if (i < count / 2) i else count - 1 - i) * bands.size / (count / 2)).coerceIn(0, bands.size - 1)
+                val v = bands[bi]
+                val a = Math.toRadians((i * 360f / count + rot).toDouble())
+                val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
+                val r0 = r * 1.035f
+                val r1 = r0 + r * (0.02f + 0.2f * v * strength)
+                drawLine(col.copy(alpha = 0.55f + 0.4f * v), Offset(cx + dx * r0, cy + dy * r0), Offset(cx + dx * r1, cy + dy * r1),
+                    strokeWidth = r * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+        app.vynl.data.Visualizer.WAVE -> {
+            val pts = 160
+            listOf(0f to 1f, 0.6f to 0.45f).forEach { (shift, alpha) ->
+                val path = androidx.compose.ui.graphics.Path()
+                for (k in 0..pts) {
+                    val f = k / pts.toFloat()
+                    val pos = (kotlin.math.abs(f * 2f - 1f)) * (bands.size - 1)
+                    val i0 = pos.toInt().coerceIn(0, bands.size - 1); val i1 = (i0 + 1).coerceAtMost(bands.size - 1)
+                    val v = bands[i0] + (bands[i1] - bands[i0]) * (pos - i0)
+                    val ang = f * 2 * Math.PI + ms / 2400.0 + shift
+                    val rr = r * (1.05f + 0.12f * v * strength + 0.012f * sin(f * 40f + ms / 300f))
+                    val x = cx + cos(ang).toFloat() * rr; val y = cy + sin(ang).toFloat() * rr
+                    if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(path, col.copy(alpha = 0.8f * alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.012f))
+            }
+            drawCircle(col.copy(alpha = 0.12f * strength * (0.5f + bass)), r * 1.1f, c)
+        }
+        app.vynl.data.Visualizer.OFF -> {}
+    }
 }

@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.9.0.apk`](apk/Vynl-v1.9.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.0.0.apk`](apk/Vynl-v2.0.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -58,6 +58,13 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **🕐 Uhr (neu in 2.0)** – große Uhr mit Datum, 8 Schriften, Effekte Schlicht/Schatten/Neon/Spiegelung/Umriss/Verlauf, Farbe vom Cover, schlicht oder eigene (Neonfarben), 5 Positionen, Größe, 24 h/12 h, Sekunden
+- **☾ Schlaf-Timer (neu in 2.0)** – 15 bis 120 Min. oder „nach diesem Lied“; die Musik wird 30 Sekunden lang leiser und pausiert dann
+- **Musik-Licht (neu in 2.0)** – Leuchtring, Balken oder Welle um die Platte; sanft simuliert oder echter Beat (optional, liest nur die Lautstärke)
+- **Vintage (neu in 2.0)** – Staub und Kratzer, die sich mit der Platte drehen
+- **Neuer Look bei jedem Lied (neu in 2.0)** – jedes Lied bekommt automatisch seinen eigenen Look
+- **5 neue Hintergründe (neu in 2.0)** – Samt, Neon, Sonnenuntergang, Regenfenster und Winterfenster mit Tropfen, die über das Glas laufen (Winter mit Schnee und Eisblumen)
+- **Handy besser bedienbar (neu in 2.0)** – Knopfleiste über die ganze Breite, Platten-Knopf ganz vorne, deutlichere Panels
 - **🎲 Überrasch mich (neu in 1.9)** – ein Tipp mischt Platte, Hintergrund, Rahmen, Tonarm und Lyrics-Schrift neu, alles passend zum Cover
 - **Designs-Liste sortiert (neu in 1.9)** – schöne Blumen-Platten zuerst, dann eigene, dann Auto
 - **Steuerleiste scrollt seitlich (neu in 1.9)** – auf dem Handy sind alle Knöpfe erreichbar

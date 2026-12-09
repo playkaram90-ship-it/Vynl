@@ -17,9 +17,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import app.vynl.data.Presets
 import app.vynl.data.Prefs
+import app.vynl.data.Settings
 import app.vynl.music.MediaHub
 import app.vynl.music.PlayerState
 import app.vynl.music.Track
@@ -595,6 +597,99 @@ class ScreenshotTest {
         Thread.sleep(1500); compose.mainClock.advanceTimeBy(600)
         shootRaw("controls_phone")
         Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.COVER_LIGHT, showLyrics = false) }
+    }
+
+
+    private fun manualShot(name: String, open: List<String> = emptyList()) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2600)
+        if (open.isNotEmpty()) {
+            compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+            compose.mainClock.advanceTimeBy(800)
+            open.forEach { compose.onNodeWithText(it).performClick(); compose.mainClock.advanceTimeBy(700) }
+        }
+        Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
+        shootRaw(name)
+        Prefs.update { Settings() }
+        app.vynl.music.SleepTimer.cancel()
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun clockNeon() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.NEON, selectedDesignId = "preset_auto_floral", showClock = true,
+            clockEffect = app.vynl.data.ClockEffect.NEON, clockFont = app.vynl.data.ClockFont.HAND, clockColorMode = app.vynl.data.LyricsColorMode.CUSTOM,
+            clockColor = 0xFFFF2BD6.toInt(), visualizer = app.vynl.data.Visualizer.BARS) }
+        manualShot("clock_neon")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun clockWinter() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.WINTER, selectedDesignId = "preset_lily_night", showClock = true,
+            clockEffect = app.vynl.data.ClockEffect.REFLECT, clockFont = app.vynl.data.ClockFont.THIN, clockPos = app.vynl.data.ClockPos.TOP_CENTER,
+            visualizer = app.vynl.data.Visualizer.GLOW, dust = 0.8f, coverFrame = app.vynl.data.CoverFrame.WOOD) }
+        manualShot("clock_winter")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun clockRainLyrics() {
+        playingAt(purpleArt(), "Midnight Rain", "Nova", 9_400)
+        val lrc = "[00:05.00]Drops are running down the glass\n[00:09.00]Every light outside is gold\n[00:13.00]Hold me while the city sleeps\n[00:17.00]Stay until the night is old"
+        app.vynl.lyrics.LyricsRepo.setForTest("nova|midnight rain", app.vynl.lyrics.LyricsState.Synced(app.vynl.lyrics.LyricsRepo.parseLrc(lrc)))
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.RAIN, selectedDesignId = "preset_auto_smoke", showLyrics = true, showClock = true,
+            clockEffect = app.vynl.data.ClockEffect.GRADIENT, clockFont = app.vynl.data.ClockFont.ELEGANT, clockColorMode = app.vynl.data.LyricsColorMode.AUTO,
+            clockPos = app.vynl.data.ClockPos.TOP_RIGHT, visualizer = app.vynl.data.Visualizer.WAVE) }
+        manualShot("clock_rain")
+    }
+
+    @Test
+    fun clockPhone() {
+        playingWith(greenArt(), "Green Hours", "Mira")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.SUNSET, selectedDesignId = "preset_auto_floral", showClock = true,
+            clockEffect = app.vynl.data.ClockEffect.OUTLINE, clockFont = app.vynl.data.ClockFont.POSTER, clockPos = app.vynl.data.ClockPos.TOP_CENTER) }
+        manualShot("clock_phone")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun clockPanel() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.VELVET, selectedDesignId = "preset_auto_floral", showClock = true,
+            clockEffect = app.vynl.data.ClockEffect.SHADOW, clockPos = app.vynl.data.ClockPos.TOP_RIGHT) }
+        manualShot("clock_panel", listOf(" Uhr", "Stil"))
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun effectsPanel() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.SUNSET, selectedDesignId = "preset_auto_floral", visualizer = app.vynl.data.Visualizer.GLOW, dust = 0.5f) }
+        manualShot("effects_panel", listOf(" Effekte"))
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun sleepPanel() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.STARS, selectedDesignId = "preset_lily_night", showClock = true) }
+        app.vynl.music.SleepTimer.start(androidx.test.core.app.ApplicationProvider.getApplicationContext(), 30)
+        manualShot("sleep_panel", listOf(" Uhr", "Schlaf-Timer"))
+    }
+
+
+    @Test
+    fun designPanelPhone() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(selectedDesignId = "preset_auto_floral") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2600)
+        compose.onRoot().performTouchInput { click(Offset(200f, 300f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Auto Blumen").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
+        shootRaw("design_panel_phone")
+        Prefs.update { Settings() }
     }
 
     @Test fun discs() {
