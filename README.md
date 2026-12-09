@@ -4,8 +4,15 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.7.0.apk`](apk/Vynl-v1.7.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.8.0.apk`](apk/Vynl-v1.8.0.apk) (Android 8.0+)
 
+<p>
+<img src="docs/backgrounds.png" width="760">
+</p>
+<p>
+<img src="docs/background_panel.png" width="560">
+<img src="docs/lyrics_panel_color.png" width="560">
+</p>
 <p>
 <img src="docs/layouts_frames.png" width="760">
 </p>
@@ -51,6 +58,13 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **8 neue Hintergründe (neu in 1.8)** – Verlauf, Aurora, Spotlight, Sternenhimmel (färben sich nach dem Cover)
+  sowie Holztisch, Beton, Leinen und Marmor; alles im Code gemalt. Im Deko-Modus auf „Hintergrund“, mit Vorschau.
+- **Farben zurücksetzen (neu)** – „↺ Farben zurücksetzen – passend zum Cover“ bei den Platten-Farben und bei den
+  Lyrics, „Rahmenfarbe vom Cover“, „Layout zurücksetzen“ und in den Einstellungen „Alle Farben zurücksetzen“.
+- **Einfacher bedienen (neu)** – Panels nutzen die ganze Bildschirmhöhe, haben einen Scrollbalken und scrollen mit
+  normalem Wischen (Regler reagieren nur noch auf seitliches Ziehen oder Antippen). Lyrics-Panel mit Tabs
+  Ansicht / Farbe / Schrift, Layout-Panel mit Anordnung / Rahmen.
 - **Layout frei gestalten (neu in 1.7)** – im Deko-Modus auf „Layout“: Platte **vor oder hinter** dem Cover,
   Größe von Platte und Cover, **Cover schräg** stellen, wie weit die Platte herausschaut, Platz für die Lyrics.
   Solange das Panel offen ist, lässt sich die ganze Szene **mit dem Finger verschieben**. Schnellwahl: Klassisch,

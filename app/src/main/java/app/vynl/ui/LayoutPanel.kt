@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -43,12 +45,16 @@ private enum class QuickLayout(val label: String, val apply: (Settings) -> Setti
 @Composable
 fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, onInteract: () -> Unit) {
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
         Modifier.width(350.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
-            .heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+            .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Segmented(listOf("Anordnung", "Rahmen"), tab, g) { onInteract(); tab = it }
+        if (tab == 0) {
         Text("✋  Szene mit dem Finger verschieben", color = g.content, style = MaterialTheme.typography.labelLarge)
+        LayoutChip("↺  Layout zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout() } }
         QuickLayout.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { q -> LayoutChip(q.label, false, g, Modifier.weight(1f)) { set(q.apply) } }
@@ -66,6 +72,8 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
             SliderRow("Platz für Lyrics  ·  ${(settings.lyricsWidth * 100).roundToInt()} %", settings.lyricsWidth, 0.3f..0.62f, g) { v -> set { it.copy(lyricsWidth = v) } }
         }
 
+        }
+        if (tab == 1) {
         Text("Rahmen fürs Cover", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         CoverFrame.entries.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -76,8 +84,13 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
         if (settings.coverFrame == CoverFrame.COLOR) {
             val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFF1C1C1E, 0xFFF4F1EA, 0xFF8E1F33, 0xFF1D3F8F, 0xFF2E7D5B).map { it.toInt() }).distinct()
             ColorPickerPro(settings.frameColor, { c -> set { it.copy(frameColor = c) } }, suggestions, g)
+            LayoutChip("↺  Rahmenfarbe vom Cover", false, g, Modifier.fillMaxWidth()) {
+                val c = ColorUtil.palette(art, 3).firstOrNull()?.let { ColorUtil.darkTint(it, 0.35f) } ?: 0xFF2B2B2B.toInt()
+                set { it.copy(frameColor = c) }
+            }
         }
-        LayoutChip("Alles zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout().copy(coverFrame = CoverFrame.NONE) } }
+        LayoutChip("↺  Ohne Rahmen", false, g, Modifier.fillMaxWidth()) { set { it.copy(coverFrame = CoverFrame.NONE) } }
+        }
     }
 }
 

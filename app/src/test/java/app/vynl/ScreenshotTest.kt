@@ -515,6 +515,73 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsCleanFocus() = cleanLyrics("lyrics_clean_focus", app.vynl.data.LyricsMode.FOCUS, app.vynl.data.LyricsFont.ELEGANT, 1.2f)
 
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun backgroundScenes() {
+        // every painted background with the record on top, in a 3-column sheet
+        val modes = app.vynl.data.BgMode.entries.filter { it.textured }
+        val sheet = Bitmap.createBitmap(3 * 640, ((modes.size + 2) / 3) * 400, Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet)
+        modes.forEachIndexed { i, m ->
+            val bg = app.vynl.render.Backdrops.render(m, 640, 400, if (i % 2 == 0) purpleArt() else blueArt())!!
+            c.drawBitmap(bg, (i % 3) * 640f, (i / 3) * 400f, null)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (app.vynl.render.ColorUtil.isLight(app.vynl.render.Backdrops.tone(m, null))) 0xFF222222.toInt() else 0xFFFFFFFF.toInt(); textSize = 30f; isFakeBoldText = true }
+            c.drawText(m.label, (i % 3) * 640f + 24f, (i / 3) * 400f + 48f, p)
+        }
+        save(sheet, "backgrounds")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun bgWood() = bgShot("bg_wood", app.vynl.data.BgMode.WOOD)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun bgAurora() = bgShot("bg_aurora", app.vynl.data.BgMode.AURORA)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun bgMarble() = bgShot("bg_marble", app.vynl.data.BgMode.MARBLE)
+
+    private fun bgShot(name: String, m: app.vynl.data.BgMode) {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = m, selectedDesignId = "preset_auto_floral", tonearmStyle = app.vynl.data.TonearmStyle.CHROME) }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.COVER_LIGHT) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun backgroundPanel() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Hintergrund").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(2500); compose.mainClock.advanceTimeBy(1000)
+        shootRaw("background_panel")
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.COVER_LIGHT) }
+    }
+
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsPanelCustomColor() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = true, lyricsOnly = false, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsColorMode = app.vynl.data.LyricsColorMode.CUSTOM) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Lyrics").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("Farbe").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shootRaw("lyrics_panel_color")
+        Prefs.update { it.copy(lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO) }
+    }
+
     @Test fun discs() {
         val art = fakeArt()
         Presets.all.forEach { d ->

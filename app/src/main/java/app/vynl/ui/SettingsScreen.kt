@@ -137,6 +137,15 @@ fun SettingsScreen() {
                 FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
             }
         }
+        Item(Icons.Rounded.Palette, "Alle Farben zurücksetzen", "Platte, Lyrics und Rahmen wieder passend zum Cover") {
+            androidx.compose.material3.TextButton(onClick = {
+                Prefs.update {
+                    it.copy(selectedDesignId = app.vynl.data.Presets.autoFor(app.vynl.data.DesignStore.current()),
+                        lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO, frameColor = app.vynl.data.Settings().frameColor)
+                }
+                app.vynl.music.MediaHub.refresh()
+            }) { Text("Zurücksetzen") }
+        }
         Item(Icons.Rounded.Lyrics, "Lyrics", "Songtext läuft mit der Musik mit (braucht Internet)") {
             Switch(s.showLyrics, { v -> Prefs.update { it.copy(showLyrics = v) } })
         }
@@ -182,7 +191,7 @@ fun SettingsScreen() {
             modifier = Modifier.padding(start = 8.dp),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Vynl 1.7 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+        Text("Vynl 1.8 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }

@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,12 +47,14 @@ import app.vynl.render.VinylRenderer
 /** Lyrics look: colours (from the cover, classic or own), font and alignment. */
 @Composable
 fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: GlassColors, onInteract: () -> Unit) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
         Modifier.width(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
-            .heightIn(max = 470.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+            .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Ansicht", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(listOf("Ansicht", "Farbe", "Schrift"), tab, g) { onInteract(); tab = it }
+        if (tab == 0) {
         Segmented(LyricsMode.entries.map { it.label }, settings.lyricsMode.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsMode = LyricsMode.entries[i]) }
         }
@@ -67,7 +71,11 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
         }
         Text(if (settings.lyricsFill == app.vynl.data.LyricsFill.CLEAN) "Klar: die Farbe liegt genau auf den gesungenen Buchstaben, scharfe Kante, kein Schleier."
             else "Weich: Farbverlauf mit Glühen und weicher Kante.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
-        Text("Farbe", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        }
+        if (tab == 1) {
+        LayoutChip("↺  Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
+            onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.AUTO) }
+        }
         Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i]) }
         }
@@ -84,8 +92,8 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             Text("Vynl sucht die Farben aus dem Cover, die am besten leuchten – bei jedem Song neu.",
                 color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
-
-        Text("Schrift", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        }
+        if (tab == 2) {
         LyricsFont.entries.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { f ->
@@ -113,6 +121,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
         Text("Ausrichtung", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         Segmented(LyricsAlign.entries.map { it.label }, settings.lyricsAlign.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsAlign = LyricsAlign.entries[i]) }
+        }
         }
     }
 }

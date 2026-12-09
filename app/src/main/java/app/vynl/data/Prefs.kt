@@ -19,6 +19,11 @@ const val MAX_RPM = 90f
 
 enum class BgMode(val label: String) {
     COVER_LIGHT("Cover hell"), COVER_DARK("Cover dunkel"), BLUR("Cover unscharf"), BLACK("Schwarz"), WHITE("Weiß"),
+    GRADIENT("Verlauf"), AURORA("Aurora"), SPOTLIGHT("Spotlight"), STARS("Sternenhimmel"),
+    WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor");
+
+    /** Drawn as a picture (texture / gradient) rather than one flat colour. */
+    val textured get() = ordinal >= GRADIENT.ordinal
 }
 
 enum class TonearmStyle(val label: String) { WHITE("Weiß"), CHROME("Metall"), WOOD("Holz"), BLACK_GOLD("Schwarz-Gold") }

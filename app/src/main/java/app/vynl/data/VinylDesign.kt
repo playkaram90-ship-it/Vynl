@@ -72,6 +72,17 @@ object Presets {
         "preset_ocean", "preset_neon", "preset_sunset",
     )
 
+    /** The "Auto" design that matches a design's look - used by "Farben zurücksetzen". */
+    fun autoFor(d: VinylDesign): String = when (d.style) {
+        VinylStyle.FLORAL, VinylStyle.AUTO_FLORAL -> if (d.seed % 2 == 1) "preset_auto_lily" else "preset_auto_floral"
+        VinylStyle.SMOKE, VinylStyle.AUTO_SMOKE -> "preset_auto_smoke"
+        VinylStyle.SPLATTER, VinylStyle.AUTO_SPLATTER -> "preset_auto_splatter"
+        VinylStyle.SPLIT, VinylStyle.AUTO_SPLIT -> "preset_auto_split"
+        VinylStyle.GALAXY, VinylStyle.AUTO_GALAXY -> "preset_auto_galaxy"
+        VinylStyle.COLOR, VinylStyle.CLASSIC, VinylStyle.AUTO_SOLID -> "preset_auto_solid"
+        else -> AUTO_ID
+    }
+
     /** Picker order: featured, then your own designs, then the rest (auto first). */
     fun sorted(list: List<VinylDesign>): List<VinylDesign> = list.sortedWith(
         compareBy<VinylDesign> { d -> featured.indexOf(d.id).let { if (it >= 0) it else if (!d.builtIn) 100 else if (d.style.auto) 200 else 300 } },

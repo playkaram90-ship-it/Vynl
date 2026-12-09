@@ -5,11 +5,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,16 +64,24 @@ fun GlassSlider(
     androidx.compose.foundation.Canvas(
         modifier.fillMaxWidth().height(32.dp)
             .pointerInput(Unit) {
+                // only a sideways drag (or a tap) moves the slider - swiping up/down scrolls the panel instead
                 awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
+                    val down = awaitFirstDown(requireUnconsumed = false)
                     val knob = 14.dp.toPx()
                     fun upd(x: Float) {
                         val f = ((x - knob) / (size.width - 2 * knob)).coerceIn(0f, 1f)
                         cb.value(r.value.start + f * (r.value.endInclusive - r.value.start))
                     }
-                    upd(down.position.x)
-                    drag(down.id) { upd(it.position.x); it.consume() }
+                    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
+                    if (start != null) {
+                        upd(start.position.x)
+                        horizontalDrag(start.id) { upd(it.position.x); it.consume() }
+                    } else {
+                        // released without moving and nobody scrolled: a tap
+                        val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                        if (up != null && !up.pressed && !up.isConsumed &&
+                            (up.position - down.position).getDistance() < viewConfiguration.touchSlop) upd(down.position.x)
+                    }
                 }
             },
     ) {
@@ -86,4 +99,28 @@ fun GlassSlider(
         drawCircle(Color.Black.copy(alpha = 0.08f), knob - 1f, androidx.compose.ui.geometry.Offset(x, y),
             style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
     }
+}
+
+/**
+ * Scroll area for the glass panels: as tall as the screen allows, scrolls with a normal swipe anywhere,
+ * and shows a thin scroll bar so you can see there is more below.
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.panelScroll(reserve: androidx.compose.ui.unit.Dp = 150.dp): Modifier {
+    val state = androidx.compose.foundation.rememberScrollState()
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - reserve).coerceAtLeast(240.dp)
+    return this
+        .heightIn(max = maxH)
+        .drawWithContent {
+            drawContent()
+            val max = state.maxValue
+            if (max > 0) {
+                val track = size.height - 24.dp.toPx()
+                val thumb = (track * size.height / (size.height + max)).coerceAtLeast(28.dp.toPx())
+                val y = 12.dp.toPx() + (track - thumb) * state.value / max
+                drawRoundRect(Color.Gray.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(size.width - 6.dp.toPx(), y),
+                    androidx.compose.ui.geometry.Size(3.dp.toPx(), thumb), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            }
+        }
+        .verticalScroll(state)
 }

@@ -67,9 +67,15 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
 
     Column(
         Modifier.width(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
-            .heightIn(max = 470.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+            .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        StyleChip("↺  Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
+            onInteract(); saved = false
+            // back to the matching "Auto" record: colours follow every cover again
+            Prefs.update { it.copy(selectedDesignId = app.vynl.data.Presets.autoFor(base)) }
+            app.vynl.music.MediaHub.refresh()
+        }
         Segmented(EditTab.entries.map { it.label }, tab.ordinal, g) { onInteract(); tab = EditTab.entries[it] }
         when (tab) {
             EditTab.VINYL -> {

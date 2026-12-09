@@ -24,6 +24,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lyrics
@@ -134,6 +137,7 @@ fun backdropColor(mode: BgMode, art: Bitmap?): Int {
         BgMode.COVER_DARK -> if (art == null) 0xFF1C1A18.toInt() else ColorUtil.darkTint(dom, 0.2f)
         BgMode.BLACK -> 0xFF000000.toInt()
         BgMode.WHITE -> 0xFFF4F3F1.toInt()
+        else -> app.vynl.render.Backdrops.tone(mode, art)
     }
 }
 
@@ -193,7 +197,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND }
 
 /**
  * The "deco" view: album sleeve with the record sliding out and spinning, colours taken from the cover.
@@ -275,7 +279,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
-    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls) { delay(when (panel) { Panel.NONE -> 5000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     val lay = tween<Float>(420, easing = FastOutSlowInEasing)
@@ -374,6 +378,18 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     }
                 }
             }
+
+        // painted backgrounds (wood, marble, aurora …), rendered off the main thread at half size
+        val texW = (w / 2).roundToInt().coerceAtLeast(1)
+        val texH = (h / 2).roundToInt().coerceAtLeast(1)
+        val texture by androidx.compose.runtime.produceState<ImageBitmap?>(null, settings.bgMode, art, texW, texH) {
+            value = if (!settings.bgMode.textured) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                app.vynl.render.Backdrops.render(settings.bgMode, texW, texH, art)?.asImageBitmap()
+            }
+        }
+        androidx.compose.animation.Crossfade(texture, animationSpec = tween(900), label = "tex") { t ->
+            if (t != null) androidx.compose.foundation.Image(t, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
 
         if (blur != null) {
             Canvas(Modifier.fillMaxSize()) {
@@ -513,6 +529,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.EDIT -> EditPanel(design, art, g) { poke++ }
                                     Panel.LYRICS -> LyricsStylePanel(settings, art, lyricsLook, g) { poke++ }
                                     Panel.LAYOUT -> LayoutPanel(settings, art, g, lyricsOn && landscape) { poke++ }
+                                    Panel.BACKGROUND -> BackgroundPanel(settings.bgMode, art, g) { poke++ }
                                     Panel.NONE -> {}
                                 }
                             }
@@ -521,17 +538,14 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                BgMode.entries.forEach { m ->
-                                    val sel = settings.bgMode == m
-                                    Box(
-                                        Modifier.size(26.dp).clip(CircleShape)
-                                            .background(Color(backdropColor(m, art)))
-                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) onBg else onBg.copy(alpha = 0.3f), CircleShape)
-                                            .clickable { poke++; Prefs.update { it.copy(bgMode = m) } },
-                                        contentAlignment = Alignment.Center,
-                                    ) { if (m == BgMode.BLUR) Icon(Icons.Rounded.BlurOn, null, Modifier.size(16.dp), tint = Color(0x99000000)) }
+                                Box(
+                                    Modifier.size(26.dp).clip(CircleShape).background(Color(backdropColor(settings.bgMode, art)))
+                                        .border(1.5.dp, onBg.copy(alpha = 0.5f), CircleShape)
+                                        .clickable { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
+                                )
+                                Chip(Icons.Rounded.Wallpaper, "Hintergrund", panel == Panel.BACKGROUND, g) {
+                                    poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND
                                 }
-                                Spacer(Modifier.size(2.dp))
                                 Chip(Icons.Rounded.Palette, "Farben", panel == Panel.EDIT, g) {
                                     poke++; panel = if (panel == Panel.EDIT) Panel.NONE else Panel.EDIT
                                 }
@@ -614,7 +628,7 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
     val designs by DesignStore.designs.collectAsStateWithLifecycle()
     val list = remember(designs, hidden) { app.vynl.data.Presets.sorted(designs.filter { it.id !in hidden && it.id != DesignStore.LIVE_ID }) }
     var menuFor by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.widthIn(max = 600.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().padding(12.dp)) {
+    Column(Modifier.widthIn(max = 600.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)) {
             Text("Platten", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             if (hidden.isNotEmpty()) {
@@ -689,6 +703,52 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
         Text("Spiegelung  ·  ${(s.sheen * 100).roundToInt()} %", style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         GlassSlider(s.sheen, { v -> onInteract(); Prefs.update { it.copy(sheen = v) } }, 0f..1f, g)
+    }
+}
+
+/** All backgrounds as little previews, the painted ones with the current cover's colours. */
+@Composable
+private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
+    val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            BgMode.entries.mapNotNull { m ->
+                val b = if (m == BgMode.BLUR && art != null) blurred(art) else app.vynl.render.Backdrops.render(m, 192, 120, art)
+                b?.let { m to it.asImageBitmap() }
+            }.toMap()
+        }
+    }.value
+    Column(
+        Modifier.width(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+            .panelScroll().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Hintergrund", style = MaterialTheme.typography.labelLarge)
+        BgMode.entries.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { m ->
+                    val sel = m == selected
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) g.selected else Color.Transparent)
+                            .clickable { onInteract(); Prefs.update { it.copy(bgMode = m) } }.padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val shape = RoundedCornerShape(10.dp)
+                        Box(
+                            Modifier.fillMaxWidth().height(62.dp).clip(shape).background(Color(backdropColor(m, art)))
+                                .border(if (sel) 2.dp else 1.dp, if (sel) g.content else g.content.copy(alpha = 0.2f), shape),
+                        ) {
+                            previews[m]?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                        }
+                        Text(m.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text("Verlauf, Aurora, Spotlight und Sternenhimmel nehmen die Farben vom Cover – bei jedem Song anders.",
+            color = g.subtle, style = MaterialTheme.typography.bodySmall)
     }
 }
 
