@@ -59,6 +59,9 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 ## Funktionen
 
 - **Uhr in dunklen Cover-Tönen (neu in 2.3)** – Farbe „Dunkel“; wird auch beim automatischen Uhr-Wechsel pro Lied benutzt
+- **Echtes Regenfenster (neu in 2.4)** – Regen oder Schnee auf dem Glas vor jedem Hintergrund, auch vor deinem eigenen Foto: stehende Tropfen, laufende Tropfen wischen sie weg, und jeder Tropfen zeigt die Welt dahinter scharf und auf dem Kopf (Hintergrund → „Nasses Fenster davor“)
+- **Überrasch mich passt alles zusammen (neu in 2.4)** – liest das Cover (hell/dunkel, bunt, warm/kalt) und wählt Platte, Hintergrund, Rahmen samt Farbe, Tonarm, Uhr, Licht- und Lyrics-Farben passend dazu
+- **Bessere Lyrics-Suche (neu in 2.4)** – probiert mehr Schreibweisen (z. B. „Titel / عنوان“ einzeln, ohne Klammern, ohne „- Remastered“); manuelle Suche zeigt mit ✓, welche Version so lang ist wie dein Lied; Timing ± 0,5 s pro Lied
 - **Handy-Knöpfe ohne Scrollen (neu in 2.4)** – alle Knöpfe als großes Raster in zwei Reihen, über dem Gestenbereich des Handys
 - **Langsamere Tempi (neu in 2.4)** – Sanft (9), Chill (13), Locker (20), 33⅓, 45, 78; der Regler ist im langsamen Bereich viel feiner
 - **Lyrics links oder rechts (neu in 2.3)** – Lyrics und Platte tauschen die Plätze (Anordnen-Modus oder Layout)

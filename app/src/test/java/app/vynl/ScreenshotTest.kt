@@ -732,6 +732,15 @@ class ScreenshotTest {
         manualShot("photo_background", listOf(" Hintergrund"))
     }
 
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun glassOverPhoto() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.6f, photoDim = 0.15f, selectedDesignId = "preset_auto_floral",
+            glassFx = app.vynl.data.GlassFx.RAIN) }
+        manualShot("glass_over_photo")
+    }
+
     @Test
     fun photoPanelPhone() {
         app.vynl.data.PhotoBg.set(fakePhoto())

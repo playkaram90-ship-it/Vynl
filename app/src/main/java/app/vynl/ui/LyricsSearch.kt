@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 
 /** "Wrong or missing lyrics?" - search LRCLIB by hand and pick the right version for this song. */
 @Composable
-fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit) {
+fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit, durationMs: Long = 0) {
     var query by remember { mutableStateOf(LyricsRepo.suggestQuery(title, artist)) }
     var results by remember { mutableStateOf<List<LyricsRepo.Candidate>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -47,7 +48,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit) {
     fun run() {
         if (query.isBlank()) return
         busy = true
-        scope.launch { results = LyricsRepo.search(query); busy = false }
+        scope.launch { results = LyricsRepo.search(query, title, artist, durationMs); busy = false }
     }
     LaunchedEffect(Unit) { run() }
     AlertDialog(
@@ -56,7 +57,17 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit) {
         title = { Text("Lyrics suchen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Tipp: Künstler + Songtitel, auch auf Arabisch.", style = MaterialTheme.typography.bodySmall)
+                Text("Tipp: Künstler + Songtitel, auch auf Arabisch. ✓ = gleiche Länge wie dein Lied.", style = MaterialTheme.typography.bodySmall)
+                val lyr by LyricsRepo.state.collectAsState()
+                if (lyr is app.vynl.lyrics.LyricsState.Synced) {
+                    var off by remember { mutableStateOf(LyricsRepo.offset) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Timing", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { LyricsRepo.shift(-500); off = LyricsRepo.offset }) { Text("− früher") }
+                        Text("%+.1f s".format(off / 1000f), style = MaterialTheme.typography.labelMedium)
+                        TextButton(onClick = { LyricsRepo.shift(500); off = LyricsRepo.offset }) { Text("später +") }
+                    }
+                }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -84,7 +95,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit) {
                                         )
                                     }
                                     Text(
-                                        if (c.synced) "Karaoke" else "Text",
+                                        (if (c.fits) "✓ " else "") + (if (c.synced) "Karaoke" else "Text"),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (c.synced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

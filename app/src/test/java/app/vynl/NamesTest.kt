@@ -14,6 +14,13 @@ class NamesTest {
         assertEquals("Levitating" to "Dua Lipa", Names.clean("Levitating (feat. DaBaby)", "Dua Lipa"))
     }
 
+    @Test fun titleVariants() {
+        val v = Names.titleVariants("NARI NARI NARI / ناري ناري ناري")
+        assertTrue(v.contains("NARI NARI NARI") && v.contains("ناري ناري ناري"))
+        assertTrue(Names.titleVariants("Yesterday - Remastered 2009").contains("Yesterday"))
+        assertEquals(listOf("24/7"), Names.titleVariants("24/7"))
+    }
+
     @Test fun artistInTitle() {
         assertEquals("Get Lucky" to "Daft Punk", Names.clean("Daft Punk - Get Lucky (Official Audio)", "Daft Punk"))
     }

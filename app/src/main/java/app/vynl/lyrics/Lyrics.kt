@@ -82,7 +82,9 @@ object LyricsRepo {
      */
     private fun find(rawTitle: String, rawArtist: String, album: String, durationMs: Long): JSONObject? {
         val (title, artist) = Names.clean(rawTitle, rawArtist)
-        fetchExact(title, artist, album, durationMs)?.let { if (hasLyrics(it)) return it }
+        val titles = Names.titleVariants(title)
+        val artists = listOf(artist, rawArtist.trim()).filter { it.isNotBlank() }.distinct()
+        for (t in titles) for (a in artists) fetchExact(t, a, album, durationMs)?.let { if (hasLyrics(it)) return it }
         val candidates = LinkedHashMap<Long, JSONObject>()
         fun add(url: String) {
             val (code, body) = http(url)
@@ -90,12 +92,20 @@ object LyricsRepo {
             val arr = JSONArray(body)
             for (k in 0 until arr.length()) arr.getJSONObject(k).let { candidates.putIfAbsent(it.optLong("id"), it) }
         }
-        if (artist.isNotBlank()) add("https://lrclib.net/api/search?track_name=${enc(title)}&artist_name=${enc(artist)}")
-        if (candidates.values.none { good(it, title, durationMs) }) add("https://lrclib.net/api/search?q=${enc("$artist $title".trim())}")
-        if (candidates.values.none { good(it, title, durationMs) }) add("https://lrclib.net/api/search?q=${enc(title)}")
+        fun done() = candidates.values.any { t -> titles.any { good(t, it, durationMs) } }
+        // one way after the other, until something fits
+        for (t in titles) {
+            if (artist.isNotBlank()) add("https://lrclib.net/api/search?track_name=${enc(t)}&artist_name=${enc(artist)}")
+            if (done()) break
+            add("https://lrclib.net/api/search?q=${enc("$artist $t".trim())}")
+            if (done()) break
+            add("https://lrclib.net/api/search?track_name=${enc(t)}")
+            if (done()) break
+        }
+        fun best(o: JSONObject) = titles.maxOf { score(o, it, artist, durationMs) }
         return candidates.values.filter { hasLyrics(it) }
-            .maxByOrNull { score(it, title, artist, durationMs) }
-            ?.takeIf { score(it, title, artist, durationMs) > 0.9 }
+            .maxByOrNull { best(it) }
+            ?.takeIf { best(it) > 0.9 }
     }
 
     private fun hasLyrics(o: JSONObject) = o.optBoolean("instrumental") ||
@@ -131,7 +141,7 @@ object LyricsRepo {
 
     // ---- manual search (when the automatic match is wrong or missing) ----
 
-    data class Candidate(val json: JSONObject) {
+    data class Candidate(val json: JSONObject, val fits: Boolean = false) {
         val title: String get() = json.optString("trackName")
         val artist: String get() = json.optString("artistName")
         val durationSec: Int get() = json.optDouble("duration", 0.0).toInt()
@@ -144,22 +154,46 @@ object LyricsRepo {
         return "$a $t".trim()
     }
 
-    suspend fun search(query: String): List<Candidate> = withContext(Dispatchers.IO) {
+    suspend fun search(query: String, title: String? = null, artist: String? = null, durationMs: Long = 0): List<Candidate> = withContext(Dispatchers.IO) {
+        val found = LinkedHashMap<Long, JSONObject>()
+        fun add(url: String) = runCatching {
+            val (code, body) = http(url)
+            if (code == 200) JSONArray(body).let { arr -> for (k in 0 until arr.length()) arr.getJSONObject(k).let { found.putIfAbsent(it.optLong("id"), it) } }
+        }
+        add("https://lrclib.net/api/search?q=${enc(query)}")
+        // the typed text plus the song's own names, split up ("Song / أغنية" -> both)
+        val (t, a) = Names.clean(title.orEmpty(), artist.orEmpty())
+        if (t.isNotBlank() && query.trim().equals("$a $t".trim(), ignoreCase = true)) {
+            Names.titleVariants(t).drop(1).forEach { v -> add("https://lrclib.net/api/search?q=${enc("$a $v".trim())}") }
+            Names.titleVariants(t).forEach { v -> add("https://lrclib.net/api/search?track_name=${enc(v)}") }
+        }
+        found.values.filter { hasLyrics(it) }.map { Candidate(it, fits = durationMs > 0 && abs(it.optDouble("duration", 0.0) * 1000 - durationMs) < 4000) }
+            .sortedWith(compareByDescending<Candidate> { it.fits }.thenByDescending { it.synced }.thenByDescending { t.isNotBlank() && Names.similarity(it.title, t) > 0.6 })
+    }
+
+    // ---- timing: when the lines come a bit too early or too late ----
+
+    private var offsetMs = 0L
+    val offset: Long get() = offsetMs
+
+    /** Moves all lines of the current song (+ = later) and remembers it for this song. */
+    fun shift(deltaMs: Long) {
+        val key = currentKey ?: return
+        val st = _state.value as? LyricsState.Synced ?: return
+        offsetMs += deltaMs
+        _state.value = LyricsState.Synced(st.lines.map { it.copy(timeMs = (it.timeMs + deltaMs).coerceAtLeast(0)) })
         runCatching {
-            val (code, body) = http("https://lrclib.net/api/search?q=${enc(query)}")
-            if (code != 200) emptyList() else {
-                val arr = JSONArray(body)
-                (0 until arr.length()).map { Candidate(arr.getJSONObject(it)) }.filter { hasLyrics(it.json) }
-                    .sortedByDescending { it.synced }
-            }
-        }.getOrDefault(emptyList())
+            val f = File(cacheDir, "${key.hashCode()}.json")
+            if (f.exists()) f.writeText(JSONObject(f.readText()).put("vynlOffset", offsetMs).toString())
+        }
     }
 
     /** Uses the chosen result for the current song and remembers it. */
     fun choose(c: Candidate) {
         val key = currentKey ?: return
-        runCatching { File(cacheDir, "${key.hashCode()}.json").writeText(c.json.toString()) }
-        _state.value = parse(c.json)
+        val o = JSONObject(c.json.toString()).apply { remove("vynlOffset") }
+        runCatching { File(cacheDir, "${key.hashCode()}.json").writeText(o.toString()) }
+        _state.value = parse(o)
     }
 
     private fun http(url: String): Pair<Int, String> {
@@ -174,9 +208,10 @@ object LyricsRepo {
     }
 
     fun parse(o: JSONObject): LyricsState {
+        offsetMs = o.optLong("vynlOffset", 0L)
         if (o.optBoolean("instrumental")) return LyricsState.Instrumental
         val synced = if (o.isNull("syncedLyrics")) "" else o.optString("syncedLyrics")
-        val lines = parseLrc(synced)
+        val lines = parseLrc(synced).let { l -> if (offsetMs == 0L) l else l.map { it.copy(timeMs = (it.timeMs + offsetMs).coerceAtLeast(0)) } }
         if (lines.isNotEmpty()) return LyricsState.Synced(lines)
         val plain = if (o.isNull("plainLyrics")) "" else o.optString("plainLyrics")
         val pl = plain.lines().map { it.trim() }

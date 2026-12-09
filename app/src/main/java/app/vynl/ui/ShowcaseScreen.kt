@@ -331,7 +331,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var searchOpen by remember { mutableStateOf(false) }
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
-    if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist) { searchOpen = false }
+    if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist, { searchOpen = false }, duration)
     LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
@@ -532,7 +532,6 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             if (t != null) androidx.compose.foundation.Image(t, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
 
-        if (settings.bgMode.animated) WindowGlass(settings.bgMode == BgMode.WINTER, Modifier.fillMaxSize())
 
         if (blur != null) {
             Canvas(Modifier.fillMaxSize()) {
@@ -541,6 +540,20 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     dstSize = IntSize(s.roundToInt(), s.roundToInt()))
                 drawRect(Color.Black.copy(alpha = 0.18f))
             }
+        }
+
+        // wet glass in front: the built-in rain/winter windows, or rain/snow over any background
+        val glassOn = settings.bgMode.animated || settings.glassFx != app.vynl.data.GlassFx.OFF
+        val snowy = settings.bgMode == BgMode.WINTER || settings.glassFx == app.vynl.data.GlassFx.SNOW
+        if (glassOn) {
+            // what the drops show: your photo sharp (it's only blurry "outside"), else the background itself
+            val lensView by androidx.compose.runtime.produceState<ImageBitmap?>(null, isPhoto, photoVersion, settings.photoDim, texture, blur, art) {
+                value = if (isPhoto) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val f = (640f / maxOf(texW, texH)).coerceAtMost(1f)
+                    app.vynl.data.PhotoBg.render((texW * f).roundToInt().coerceAtLeast(1), (texH * f).roundToInt().coerceAtLeast(1), 0f, settings.photoDim)?.asImageBitmap()
+                } else texture ?: blur ?: art?.asImageBitmap()
+            }
+            WindowGlass(snowy, Modifier.fillMaxSize(), lensView)
         }
 
         if (only) Canvas(Modifier.fillMaxSize().then(gestures)) {
@@ -1056,23 +1069,59 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
  */
 private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
     val r = kotlin.random.Random(seed)
-    val records = listOf("preset_auto_floral", "preset_auto_lily", "preset_auto_smoke", "preset_auto", "preset_auto_galaxy",
-        "preset_auto_splatter", "preset_floral", "preset_lily", "preset_floral_cream", "preset_lily_night", "preset_rose", "preset_espresso")
-    val backgrounds = listOf(BgMode.COVER_LIGHT, BgMode.COVER_DARK, BgMode.BLUR, BgMode.GRADIENT, BgMode.AURORA, BgMode.SPOTLIGHT,
-        BgMode.STARS, BgMode.WOOD, BgMode.CONCRETE, BgMode.LINEN, BgMode.MARBLE, BgMode.VELVET, BgMode.NEON, BgMode.SUNSET, BgMode.RAIN, BgMode.WINTER)
-    val frames = listOf(app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.WOOD,
-        app.vynl.data.CoverFrame.METAL, app.vynl.data.CoverFrame.GOLD, app.vynl.data.CoverFrame.MOSAIC, app.vynl.data.CoverFrame.GALLERY)
+    fun <T> List<T>.pick() = this[r.nextInt(size)]
+    // read the cover: how bright, how colourful, warm or cool - and build everything from that
+    val pal = ColorUtil.palette(art, 4)
+    val dom = ColorUtil.dominant(art)
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(dom, it) }
+    val light = art != null && ColorUtil.isLight(dom)
+    val vivid = pal.maxOfOrNull { ColorUtil.saturation(it) } ?: 0f
+    val warm = hsv[1] > 0.15f && (hsv[0] < 70f || hsv[0] > 300f)
+    val cur = Prefs.settings.value
+
+    val records = when {
+        light -> listOf("preset_auto_floral", "preset_auto_lily", "preset_auto", "preset_floral_cream", "preset_auto_splatter")
+        vivid > 0.6f -> listOf("preset_auto_galaxy", "preset_auto_splatter", "preset_auto_smoke", "preset_auto")
+        warm -> listOf("preset_auto_smoke", "preset_auto", "preset_espresso", "preset_rose", "preset_auto_floral")
+        else -> listOf("preset_auto_galaxy", "preset_auto_smoke", "preset_lily_night", "preset_auto_lily", "preset_auto")
+    }
+    val backgrounds = when {
+        light && warm -> listOf(BgMode.COVER_LIGHT, BgMode.GRADIENT, BgMode.LINEN, BgMode.SUNSET, BgMode.MARBLE)
+        light -> listOf(BgMode.COVER_LIGHT, BgMode.GRADIENT, BgMode.MARBLE, BgMode.WINTER, BgMode.LINEN)
+        vivid > 0.6f -> listOf(BgMode.AURORA, BgMode.NEON, BgMode.SPOTLIGHT, BgMode.BLUR, BgMode.VELVET)
+        warm -> listOf(BgMode.COVER_DARK, BgMode.WOOD, BgMode.VELVET, BgMode.SPOTLIGHT, BgMode.BLUR)
+        else -> listOf(BgMode.COVER_DARK, BgMode.STARS, BgMode.RAIN, BgMode.AURORA, BgMode.BLUR, BgMode.CONCRETE)
+    }.filter { it != cur.bgMode }
+    val frames = when {
+        warm -> listOf(app.vynl.data.CoverFrame.GOLD, app.vynl.data.CoverFrame.WOOD, app.vynl.data.CoverFrame.COLOR, app.vynl.data.CoverFrame.NONE)
+        light -> listOf(app.vynl.data.CoverFrame.GALLERY, app.vynl.data.CoverFrame.COLOR, app.vynl.data.CoverFrame.NONE)
+        else -> listOf(app.vynl.data.CoverFrame.METAL, app.vynl.data.CoverFrame.COLOR, app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.MOSAIC)
+    }
+    val arms = when {
+        warm && !light -> listOf(app.vynl.data.TonearmStyle.BLACK_GOLD, app.vynl.data.TonearmStyle.WOOD)
+        light -> listOf(app.vynl.data.TonearmStyle.WHITE, app.vynl.data.TonearmStyle.CHROME)
+        else -> listOf(app.vynl.data.TonearmStyle.CHROME, app.vynl.data.TonearmStyle.BLACK_GOLD)
+    }
+    // frame colour: the strongest cover colour, deep on dark scenes, soft on light ones
+    val accent = pal.maxByOrNull { ColorUtil.saturation(it) } ?: dom
+    val frameColor = if (light) ColorUtil.pastel(accent) else ColorUtil.darkTint(accent, 0.35f)
+    val (font, fx) = clockLooks.pick()
     Prefs.update {
         it.copy(
-            selectedDesignId = records[r.nextInt(records.size)],
-            bgMode = backgrounds[r.nextInt(backgrounds.size)],
-            coverFrame = frames[r.nextInt(frames.size)],
+            selectedDesignId = records.pick(),
+            // your own photo stays - you picked it on purpose
+            bgMode = if (cur.bgMode == BgMode.PHOTO) BgMode.PHOTO else backgrounds.pick(),
+            coverFrame = if (art == null) app.vynl.data.CoverFrame.NONE else frames.pick(),
+            frameColor = frameColor,
             coverTilt = if (r.nextInt(3) == 0) (if (r.nextBoolean()) -5f else 5f) else 0f,
             discOnTop = r.nextInt(3) == 0,
-            tonearmStyle = app.vynl.data.TonearmStyle.entries[r.nextInt(app.vynl.data.TonearmStyle.entries.size)],
-            lyricsFont = app.vynl.data.LyricsFont.entries[r.nextInt(app.vynl.data.LyricsFont.entries.size)],
+            tonearmStyle = arms.pick(),
+            lyricsFont = app.vynl.data.LyricsFont.entries.pick(),
+            // every colour follows the cover
             lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO,
-            frameColor = ColorUtil.palette(art, 3).firstOrNull()?.let { c -> ColorUtil.darkTint(c, 0.35f) } ?: it.frameColor,
+            vizColorMode = app.vynl.data.LyricsColorMode.AUTO,
+            clockColorMode = app.vynl.data.ClockColor.DARK,
+            clockFont = font, clockEffect = fx,
         )
     }
     MediaHub.refresh()
@@ -1113,6 +1162,12 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
             GlassSlider(s.photoDim, { v -> onInteract(); Prefs.update { it.copy(photoDim = v) } }, 0f..0.8f, g)
         } else {
             LayoutChip("🖼  Eigenes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+        }
+        if (!selected.animated) {
+            Text("Nasses Fenster davor – die Tropfen zeigen die Welt dahinter", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+            Segmented(app.vynl.data.GlassFx.entries.map { it.label }, s.glassFx.ordinal, g) { i ->
+                onInteract(); Prefs.update { it.copy(glassFx = app.vynl.data.GlassFx.entries[i]) }
+            }
         }
         BgMode.entries.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

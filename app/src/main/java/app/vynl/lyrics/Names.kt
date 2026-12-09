@@ -41,6 +41,19 @@ object Names {
         return (title.ifBlank { rawTitle.trim() }) to artist
     }
 
+    /**
+     * Ways to write the same title: as given, each half of "Song / أغنية", without any brackets,
+     * without "- Remastered 2011" style endings.
+     */
+    fun titleVariants(title: String): List<String> {
+        val out = LinkedHashSet<String>()
+        out += title
+        title.split(" / ", " ／ ", "/").map { it.trim() }.filter { it.length > 1 }.takeIf { it.size > 1 }?.let { out.addAll(it) }
+        out += bracket.replace(title, "").trim()
+        out += title.substringBefore(" - ").trim()
+        return out.filter { it.isNotBlank() }.take(4)
+    }
+
     private fun norm(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
             .replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
