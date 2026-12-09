@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import app.vynl.data.Presets
@@ -754,6 +756,36 @@ class ScreenshotTest {
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.STARS, selectedDesignId = "preset_lily_night", showClock = true, clockScale = 0.2f,
             clockEffect = app.vynl.data.ClockEffect.NEON, clockColorMode = app.vynl.data.LyricsColorMode.CUSTOM, clockColor = 0xFF22E6FF.toInt()) }
         manualShot("clock_small_phone")
+    }
+
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun arrangePinch() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true, showClock = true,
+            clockScale = 0.5f, visualizer = app.vynl.data.Visualizer.BARS, vizColorMode = app.vynl.data.LyricsColorMode.CUSTOM, vizColor = 0xFF22E6FF.toInt()) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Anordnen").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        val before = Prefs.settings.value
+        // two fingers on empty space, moving apart: the whole scene gets bigger
+        compose.onRoot().performTouchInput {
+            pinch(Offset(440f, 120f), Offset(380f, 150f), Offset(480f, 100f), Offset(560f, 60f), 400)
+        }
+        compose.mainClock.advanceTimeBy(800)
+        val after = Prefs.settings.value
+        val grew = after.sceneZoom > before.sceneZoom * 1.2f || after.coverScale > before.coverScale * 1.2f || after.discScale > before.discScale * 1.2f
+        assertTrue("pinch should resize: zoom ${after.sceneZoom} cover ${after.coverScale} disc ${after.discScale}", grew)
+        Thread.sleep(2000); compose.mainClock.advanceTimeBy(800)
+        shootRaw("arrange_mode")
+        Prefs.update { Settings() }
     }
 
     @Test fun discs() {

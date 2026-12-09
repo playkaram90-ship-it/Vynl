@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.1.0.apk`](apk/Vynl-v2.1.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.2.0.apk`](apk/Vynl-v2.2.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -58,6 +58,8 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **✌ Anordnen mit den Fingern (neu in 2.2)** – „Anordnen“ antippen oder lange auf den Bildschirm drücken: ein Finger verschiebt, zwei Finger zoomen Platte, Cover, Lyrics, Uhr oder die ganze Szene; Cover mit zwei Fingern drehen = schräg
+- **Musik-Licht in Farbe (neu in 2.2)** – Farbe vom Cover (wechselt mit jedem Lied, zwei Farbtöne), weiß oder eigene Farbe
 - **🖼 Eigenes Hintergrundbild (neu in 2.1)** – Foto aus der Galerie (ohne Extra-Erlaubnis), Unschärfe und Abdunkeln per Regler
 - **Uhr per Hand (neu in 2.1)** – mit einem Finger verschieben, mit zwei Fingern kleiner/größer; jetzt bis 20 % klein, mit −/+ Knöpfen
 - **Knöpfe reagieren besser (neu in 2.1)** – größere Tippflächen, kurzes Vibrieren beim Tippen, Antippen des Bildschirms reagiert sofort; Panels auf dem Handy so breit wie der Bildschirm

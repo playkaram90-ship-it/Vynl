@@ -175,6 +175,15 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
                 color = g.subtle, style = MaterialTheme.typography.bodySmall,
             )
         }
+        if (settings.visualizer != Visualizer.OFF) {
+            Label("Farbe vom Licht", g)
+            Segmented(LyricsColorMode.entries.map { it.label }, settings.vizColorMode.ordinal, g) { i -> set { it.copy(vizColorMode = LyricsColorMode.entries[i]) } }
+            if (settings.vizColorMode == LyricsColorMode.CUSTOM) {
+                ColorPickerPro(settings.vizColor, { c -> set { it.copy(vizColor = c) } }, NeonColors, g)
+            } else if (settings.vizColorMode == LyricsColorMode.AUTO) {
+                Text("Passt sich bei jedem Lied automatisch ans Cover an.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Label("Vintage: Staub & Kratzer  ·  ${(settings.dust * 100).roundToInt()} %", g)
         GlassSlider(settings.dust, { v -> set { it.copy(dust = if (v < 0.04f) 0f else v) } }, 0f..1f, g)
         Text("Neuer Look bei jedem Lied", color = g.content, style = MaterialTheme.typography.labelLarge)

@@ -105,6 +105,8 @@ data class Settings(
     /** Moves the whole scene, as fraction of the screen. */
     val sceneX: Float = 0f,
     val sceneY: Float = 0f,
+    /** Whole scene bigger / smaller (pinch with two fingers). */
+    val sceneZoom: Float = 1f,
     val coverFrame: CoverFrame = CoverFrame.NONE,
     val frameColor: Int = 0xFF2B2B2B.toInt(),
     val lyricsScale: Float = 1f,
@@ -132,6 +134,9 @@ data class Settings(
     val vizStrength: Float = 0.7f,
     /** Use the real sound (needs the audio permission) instead of a gentle simulated pulse. */
     val realBeat: Boolean = false,
+    /** Colour of the music light: from the cover (changes with every song), plain white, or own. */
+    val vizColorMode: LyricsColorMode = LyricsColorMode.AUTO,
+    val vizColor: Int = 0xFF22E6FF.toInt(),
     /** Dust and scratches on the record, 0 = clean. */
     val dust: Float = 0f,
     /** Every song gets its own look (always the same one for the same song). */
@@ -144,7 +149,7 @@ data class Settings(
     fun withDefaultLayout(): Settings {
         val d = Settings()
         return copy(discScale = d.discScale, coverScale = d.coverScale, coverTilt = d.coverTilt, discOnTop = d.discOnTop,
-            discOut = d.discOut, sceneX = d.sceneX, sceneY = d.sceneY, lyricsScale = d.lyricsScale, lyricsWidth = d.lyricsWidth)
+            discOut = d.discOut, sceneX = d.sceneX, sceneY = d.sceneY, sceneZoom = d.sceneZoom, lyricsScale = d.lyricsScale, lyricsWidth = d.lyricsWidth)
     }
 
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
@@ -185,6 +190,7 @@ object Prefs {
             discOut = sp.getFloat("discOut", d.discOut),
             sceneX = sp.getFloat("sceneX", d.sceneX),
             sceneY = sp.getFloat("sceneY", d.sceneY),
+            sceneZoom = sp.getFloat("sceneZoom", d.sceneZoom),
             coverFrame = enumOr(sp.getString("frame", null), d.coverFrame),
             frameColor = sp.getInt("frameColor", d.frameColor),
             lyricsScale = sp.getFloat("lyScale", d.lyricsScale),
@@ -206,6 +212,8 @@ object Prefs {
             visualizer = enumOr(sp.getString("viz", null), d.visualizer),
             vizStrength = sp.getFloat("vizStr", d.vizStrength),
             realBeat = sp.getBoolean("realBeat", d.realBeat),
+            vizColorMode = enumOr(sp.getString("vizColorMode", null), d.vizColorMode),
+            vizColor = sp.getInt("vizColor", d.vizColor),
             dust = sp.getFloat("dust", d.dust),
             autoLook = sp.getBoolean("autoLook", d.autoLook),
             photoBlur = sp.getFloat("photoBlur", d.photoBlur),
@@ -245,6 +253,7 @@ object Prefs {
             .putFloat("discOut", n.discOut)
             .putFloat("sceneX", n.sceneX)
             .putFloat("sceneY", n.sceneY)
+            .putFloat("sceneZoom", n.sceneZoom)
             .putString("frame", n.coverFrame.name)
             .putInt("frameColor", n.frameColor)
             .putFloat("lyScale", n.lyricsScale)
@@ -266,6 +275,8 @@ object Prefs {
             .putString("viz", n.visualizer.name)
             .putFloat("vizStr", n.vizStrength)
             .putBoolean("realBeat", n.realBeat)
+            .putString("vizColorMode", n.vizColorMode.name)
+            .putInt("vizColor", n.vizColor)
             .putFloat("dust", n.dust)
             .putBoolean("autoLook", n.autoLook)
             .putFloat("photoBlur", n.photoBlur)

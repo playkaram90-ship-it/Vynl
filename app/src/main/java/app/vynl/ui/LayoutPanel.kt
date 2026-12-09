@@ -43,7 +43,7 @@ private enum class QuickLayout(val label: String, val apply: (Settings) -> Setti
  * a frame for the cover. While this panel is open the whole scene can be dragged with a finger.
  */
 @Composable
-fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, onInteract: () -> Unit) {
+fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, onArrange: () -> Unit = {}, onInteract: () -> Unit) {
     fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
@@ -53,7 +53,7 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
     ) {
         Segmented(listOf("Anordnung", "Rahmen"), tab, g) { onInteract(); tab = it }
         if (tab == 0) {
-        Text("✋  Szene mit dem Finger verschieben", color = g.content, style = MaterialTheme.typography.labelLarge)
+        LayoutChip("✌  Mit den Fingern anordnen & zoomen", true, g, Modifier.fillMaxWidth(), onArrange)
         LayoutChip("↺  Layout zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout() } }
         QuickLayout.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
