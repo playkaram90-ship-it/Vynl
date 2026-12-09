@@ -1,5 +1,7 @@
 package app.vynl.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,7 +75,7 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
             else "Weich: Farbverlauf mit Glühen und weicher Kante.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
         if (tab == 1) {
-        LayoutChip("↺  Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
+        IconChip(Icons.Rounded.Refresh, "Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
             onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.AUTO) }
         }
         Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->

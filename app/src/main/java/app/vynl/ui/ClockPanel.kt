@@ -1,5 +1,7 @@
 package app.vynl.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,7 +71,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Text("✋  Uhr mit dem Finger verschieben – mit zwei Fingern kleiner oder größer ziehen", color = g.content, style = MaterialTheme.typography.labelLarge)
+                Text("Uhr mit dem Finger verschieben – mit zwei Fingern kleiner oder größer ziehen", color = g.content, style = MaterialTheme.typography.labelLarge)
                 Label("Größe  ·  ${(settings.clockScale * 100).roundToInt()} %", g)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LayoutChip("  −  ", false, g, Modifier.width(52.dp)) { set { it.copy(clockScale = (it.clockScale - 0.05f).coerceAtLeast(MIN_CLOCK)) } }
@@ -117,7 +119,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                     val suggestions = (NeonColors + ColorUtil.palette(art, 4)).distinct()
                     ColorPickerPro(settings.clockColor, { c -> set { it.copy(clockColor = c) } }, suggestions, g)
                 }
-                LayoutChip("↺  Uhr zurücksetzen", false, g, Modifier.fillMaxWidth()) {
+                IconChip(Icons.Rounded.Refresh, "Uhr zurücksetzen", false, g, Modifier.fillMaxWidth()) {
                     val d = Settings()
                     set { it.copy(clockFont = d.clockFont, clockEffect = d.clockEffect, clockColorMode = d.clockColorMode, clockScale = d.clockScale, clockPos = d.clockPos, clockDX = 0f, clockDY = 0f) }
                 }
@@ -131,7 +133,7 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                     end == SleepTimer.AFTER_SONG -> "Stoppt nach diesem Lied"
                     else -> "Stoppt in ${SleepTimer.minutesLeft(now)} Min."
                 }
-                Text("☾  $status", color = g.content, style = MaterialTheme.typography.titleMedium)
+                Text(status, color = g.content, style = MaterialTheme.typography.titleMedium)
                 Text("Die Musik wird am Ende 30 Sekunden lang leiser und pausiert dann. Die Lautstärke ist danach wieder wie vorher.",
                     color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 listOf(15, 30, 45, 60, 90, 120).chunked(3).forEach { row ->
@@ -173,7 +175,7 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
                 else launcher.launch(Manifest.permission.RECORD_AUDIO)
             }
             Text(
-                if (settings.realBeat) (if (working) "✓ Das Licht folgt dem echten Beat. Android fragt dafür nach „Audio aufnehmen“ – Vynl liest aber nur die Lautstärke, es wird nichts aufgenommen oder gespeichert."
+                if (settings.realBeat) (if (working) "Das Licht folgt dem echten Beat. Android fragt dafür nach „Audio aufnehmen“ – Vynl liest aber nur die Lautstärke, es wird nichts aufgenommen oder gespeichert."
                 else "Echter Beat ist an, aber das Handy gibt gerade keine Musikdaten frei – dann pulsiert es sanft.")
                 else "Sanft: ruhiges Pulsieren, ganz ohne Erlaubnis. „Echter Beat“ hört auf die Musik (fragt einmal nach Erlaubnis).",
                 color = g.subtle, style = MaterialTheme.typography.bodySmall,

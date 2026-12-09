@@ -1,5 +1,14 @@
 package app.vynl.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixOff
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Undo
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
@@ -58,7 +67,11 @@ import kotlin.math.sin
 
 private const val PX = 1024
 
-private enum class Brush(val label: String) { PEN("✏ Stift"), NEON("💡 Neon"), RAINBOW("🌈 Regenbogen"), SPRAY("💨 Spray"), ERASE("⌫ Radierer") }
+private enum class Brush(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    PEN("Stift", Icons.Rounded.Edit), NEON("Neon", Icons.Rounded.Lightbulb),
+    RAINBOW("Regenbogen", Icons.Rounded.Gradient), SPRAY("Spray", Icons.Rounded.BlurOn),
+    ERASE("Radierer", Icons.Rounded.AutoFixOff),
+}
 
 private val PAINT_COLORS = listOf(
     0xFFFFFFFF, 0xFF111111, 0xFFFF2D92, 0xFFFF4F4F, 0xFFFF9F1A, 0xFFFFE14D, 0xFF5BFF8F,
@@ -159,7 +172,7 @@ fun VinylPaintDialog(design: VinylDesign, art: Bitmap?, onDone: (String?) -> Uni
                     Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Auf der Platte malen", style = MaterialTheme.typography.titleMedium, color = Color.White)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Brush.entries.forEach { b -> LayoutChip(b.label, brush == b, g, Modifier) { brush = b } }
+                            Brush.entries.forEach { b -> IconChip(b.icon, b.label, brush == b, g, Modifier) { brush = b } }
                         }
                         if (brush != Brush.RAINBOW && brush != Brush.ERASE) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             palette.forEach { c ->
@@ -173,16 +186,16 @@ fun VinylPaintDialog(design: VinylDesign, art: Bitmap?, onDone: (String?) -> Uni
                         Text("Spiegeln im Kreis – Muster, die sich mitdrehen", color = g.subtle, style = MaterialTheme.typography.labelMedium)
                         Segmented(listOf("Aus", "2×", "4×", "6×", "8×"), listOf(1, 2, 4, 6, 8).indexOf(mirror), g) { i -> mirror = listOf(1, 2, 4, 6, 8)[i] }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LayoutChip("↶ Zurück", false, g, Modifier.weight(1f)) {
+                            IconChip(Icons.Rounded.Undo, "Zurück", false, g, Modifier.weight(1f)) {
                                 undo.removeLastOrNull()?.let { prev -> layer.eraseColor(0); canvas.drawBitmap(prev, 0f, 0f, null); tick++ }
                             }
-                            LayoutChip("🗑 Alles weg", false, g, Modifier.weight(1f)) {
+                            IconChip(Icons.Rounded.DeleteOutline, "Alles weg", false, g, Modifier.weight(1f)) {
                                 undo.addLast(layer.copy(Bitmap.Config.ARGB_8888, true)); layer.eraseColor(0); tick++
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LayoutChip("Abbrechen", false, g, Modifier.weight(1f), onCancel)
-                            LayoutChip("✓ Auf die Platte", true, g, Modifier.weight(1f)) {
+                            IconChip(Icons.Rounded.Check, "Auf die Platte", true, g, Modifier.weight(1f)) {
                                 val empty = run { val px = IntArray(64 * 64); Bitmap.createScaledBitmap(layer, 64, 64, true).getPixels(px, 0, 64, 0, 0, 64, 64); px.none { (it ushr 24) > 8 } }
                                 onDone(if (empty) null else VinylAssets.store(layer.copy(Bitmap.Config.ARGB_8888, false), png = true))
                             }

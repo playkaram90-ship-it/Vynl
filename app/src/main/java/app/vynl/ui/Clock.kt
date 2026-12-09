@@ -122,8 +122,8 @@ fun ClockView(s: Settings, art: Bitmap?, onBg: Color, fontSize: TextUnit, center
     val date = remember(now / 60_000) { SimpleDateFormat("EEEE, d. MMMM", Locale.GERMAN).format(Date(now)) }
     val sleep = when {
         sleepEnd == null -> null
-        sleepEnd == SleepTimer.AFTER_SONG -> "☾  nach diesem Lied"
-        else -> "☾  noch ${SleepTimer.minutesLeft()} Min."
+        sleepEnd == SleepTimer.AFTER_SONG -> "Schlaf-Timer: nach diesem Lied"
+        else -> "Schlaf-Timer: noch ${SleepTimer.minutesLeft()} Min."
     }
     val (c1, c2) = remember(s.clockColorMode, s.clockColor, art, onBg) { clockColors(s, art, onBg) }
     val neon = s.clockEffect == ClockEffect.NEON

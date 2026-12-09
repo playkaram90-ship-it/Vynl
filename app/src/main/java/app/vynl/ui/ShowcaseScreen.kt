@@ -1,5 +1,15 @@
 package app.vynl.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.Refresh
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.animation.AnimatedContent
@@ -335,6 +345,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var panel by remember { mutableStateOf(Panel.NONE) }
     // panels opened by tapping something while arranging: open on the colour tab, with a way back
     var fromArrange by remember { mutableStateOf(false) }
+    var lastCat by remember { mutableStateOf(Panel.DESIGN) }
     var startTab by remember { mutableIntStateOf(0) }
     fun openFromArrange(p: Panel, tab: Int) { startTab = tab; fromArrange = true; panel = p }
     LaunchedEffect(panel) { if (panel == Panel.ARRANGE || panel == Panel.NONE) { fromArrange = false; startTab = 0 } }
@@ -483,9 +494,15 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             .pointerInput(Unit) {
                 var armMode = false
                 var dx = 0f
+                var dy = 0f
+                var onScene = false
                 var lastTheta = 0f
                 detectDragGestures(
                     onDragStart = { pos ->
+                        val hit = hitState.value
+                        onScene = kotlin.math.hypot(pos.x - hit.cx, pos.y - hit.cy) <= hit.r * 1.05f ||
+                            (pos.x in hit.left..hit.right && pos.y in hit.top..hit.bottom)
+                        dy = 0f
                         armMode = Prefs.settings.value.showTonearm && !(Prefs.settings.value.showLyrics && Prefs.settings.value.lyricsOnly) &&
                             geoState.value.hit(pos)
                         dx = 0f
@@ -511,6 +528,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             }
                         } else if (panelState.value == Panel.LAYOUT) {
                             // moved the scene, nothing else to do
+                        } else if (onScene && panelState.value == Panel.NONE && !(Prefs.settings.value.showLyrics && Prefs.settings.value.lyricsOnly) &&
+                            dy > size.height * 0.1f && abs(dy) > abs(dx) * 1.3f) {
+                            // record swiped down: only the lyrics, big
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            Prefs.update { it.copy(showLyrics = true, lyricsOnly = true) }
                         } else if (abs(dx) > size.width * 0.15f) {
                             if (dx < 0) MediaHub.next() else MediaHub.previous()
                         }
@@ -528,6 +550,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                         Prefs.update { it.copy(sceneX = (it.sceneX + amount.x / w0).coerceIn(-0.4f, 0.4f), sceneY = (it.sceneY + amount.y / h0).coerceIn(-0.4f, 0.4f)) }
                     } else {
                         dx += amount.x
+                        dy += amount.y
                     }
                 }
             }
@@ -743,11 +766,39 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                             }
                         },
                 ) {
-                    Text("Lyrics  ·  ✌ zoomen" + (if (lyricsBeside) "  ·  ↔ Platz" else "") + "  ·  antippen = Farben", color = onBg.copy(alpha = 0.7f),
+                    Text("Lyrics  ·  zwei Finger = Größe" + (if (lyricsBeside) "  ·  seitlich ziehen = Platz" else "") + "  ·  antippen = Farben", color = onBg.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(10.dp))
                 }
             }
         }
+
+        // lyrics only: tap the little record (or swipe it up) and the record comes back next to the lyrics
+        if (only && interactive) Box(
+            Modifier.align(Alignment.BottomStart)
+                .offset { IntOffset((miniMargin - 14.dp.toPx() + drift.x).roundToInt(), (-miniMargin + 14.dp.toPx() + drift.y).roundToInt()) }
+                .size(with(density) { (miniR * 2).toDp() } + 28.dp + 240.dp, with(density) { (miniR * 2).toDp() } + 28.dp)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        var end = down.position
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                            c.consume()
+                            end = c.position
+                            if (!c.pressed) break
+                        }
+                        val d = end - down.position
+                        val tap = d.getDistance() < viewConfiguration.touchSlop
+                        val up = d.y < -40.dp.toPx() && abs(d.y) > abs(d.x)
+                        if (tap || up) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            Prefs.update { it.copy(lyricsOnly = false) }
+                        }
+                    }
+                },
+        )
 
         if (only && track != null) {
             Column(
@@ -815,7 +866,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             val pulse by rememberInfiniteTransition(label = "hint").animateFloat(0.35f, 0.8f,
                 infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
             Text(
-                "Tonarm auf die Platte ziehen ▸",
+                "Tonarm auf die Platte ziehen",
                 color = onBg.copy(alpha = pulse), fontFamily = FontFamily.Serif,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
             )
@@ -840,7 +891,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                         if (side < 0) listOf(Color.White.copy(alpha = 0.16f), Color.Transparent) else listOf(Color.Transparent, Color.White.copy(alpha = 0.16f)))),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (side < 0) "⏪  $secs s" else "$secs s  ⏩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                Text(if (side < 0) "−$secs s" else "+$secs s", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 10.dp))
             }
         }
@@ -904,7 +955,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     Panel.NONE -> {}
                                 }
                             }
-                            if (fromArrange && panel != Panel.ARRANGE) LayoutChip("‹  Zurück zum Anordnen", true, g, Modifier.blockParentGestures().widthIn(max = 260.dp)) { poke++; panel = Panel.ARRANGE }
+                            if (fromArrange && panel != Panel.ARRANGE) IconChip(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück zum Anordnen", true, g, Modifier.blockParentGestures().widthIn(max = 260.dp)) { poke++; panel = Panel.ARRANGE }
+                            // the studio: every design setting is one tap away in the tab bar under the open panel
+                            if (panel in studioCats.map { it.panel }) StudioNav(studioCats.filter { !(only && it.panel == Panel.LAYOUT) }, panel, g) { p ->
+                                poke++; if (p != Panel.NONE) lastCat = p; panel = p
+                            }
                             if (narrow && panel == Panel.NONE) Row(Modifier.align(Alignment.End).then(pill).blockParentGestures(), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
                                 IconButton(onClick = { poke++; MediaHub.playPause() }) {
@@ -912,75 +967,33 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 }
                                 IconButton(onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
                             }
-                            if (narrow && panel != Panel.ARRANGE && panel != Panel.PHOTO) {
-                                // phones: every button visible at once, big tiles, no sideways scrolling
-                                fun toggle(p: Panel) { poke++; panel = if (panel == p) Panel.NONE else p }
-                                val tiles = buildList {
-                                    add(Triple(Icons.Rounded.Album, "Design", Panel.DESIGN))
-                                    add(Triple(Icons.Rounded.Palette, "Farben", Panel.EDIT))
-                                    if (!only) add(Triple(Icons.Rounded.OpenWith, "Anordnen", Panel.ARRANGE))
-                                    add(Triple(Icons.Rounded.Casino, "Zufall", Panel.NONE))
-                                    add(Triple(Icons.Rounded.Schedule, "Uhr", Panel.CLOCK))
-                                    add(Triple(Icons.Rounded.AutoAwesome, "Effekte", Panel.EFFECTS))
-                                    add(Triple(Icons.Rounded.Wallpaper, "Hintergrund", Panel.BACKGROUND))
-                                    if (settings.showLyrics) add(Triple(Icons.Rounded.TextFields, "Lyrics", Panel.LYRICS))
-                                    if (!only) add(Triple(Icons.Rounded.Dashboard, "Layout", Panel.LAYOUT))
-                                    add(Triple(Icons.Rounded.Speed, settings.rpmLabel(), Panel.SPEED))
+                            // three main buttons: design it, surprise me, arrange with the fingers
+                            val studio = panel in studioCats.map { it.panel }
+                            if (panel != Panel.ARRANGE && panel != Panel.PHOTO && !(narrow && studio)) {
+                                val mains = buildList {
+                                    add(Triple(Icons.Rounded.Tune, "Gestalten", 0))
+                                    add(Triple(Icons.Rounded.Casino, "Überrasch mich", 1))
+                                    if (!only) add(Triple(Icons.Rounded.OpenWith, "Anordnen", 2))
                                 }
-                                val cols = (tiles.size + 1) / 2
-                                Column(Modifier.glass(g, RoundedCornerShape(24.dp)).fillMaxWidth().blockParentGestures().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    tiles.chunked(cols).forEach { row ->
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            row.forEach { (icon, label, target) ->
-                                                Tile(icon, label, target != Panel.NONE && target != Panel.ARRANGE && panel == target, g, Modifier.weight(1f)) {
-                                                    when (target) {
-                                                        Panel.NONE -> { poke++; surprise(art) }
-                                                        Panel.ARRANGE -> { poke++; panel = Panel.ARRANGE }
-                                                        else -> toggle(target)
-                                                    }
-                                                }
-                                            }
-                                            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                                        }
+                                fun act(i: Int) {
+                                    poke++
+                                    when (i) {
+                                        0 -> panel = if (studio) Panel.NONE else lastCat
+                                        1 -> surprise(art)
+                                        else -> panel = Panel.ARRANGE
                                     }
                                 }
-                            }
-                            if (!narrow && panel != Panel.ARRANGE && panel != Panel.PHOTO) Row(
-                                pill.blockParentGestures().widthIn(max = with(density) { (w - (if (narrow) 32.dp else 200.dp).toPx()).coerceAtLeast(200f).toDp() })
-                                    .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    Modifier.size(34.dp).clip(CircleShape).background(Color(backdropColor(settings.bgMode, art)))
-                                        .border(1.5.dp, onBg.copy(alpha = 0.5f), CircleShape)
-                                        .tap { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
-                                )
-                                Chip(Icons.Rounded.Album, design.name, panel == Panel.DESIGN, g) {
-                                    poke++; panel = if (panel == Panel.DESIGN) Panel.NONE else Panel.DESIGN
-                                }
-                                Chip(Icons.Rounded.Palette, "Farben", panel == Panel.EDIT, g) {
-                                    poke++; panel = if (panel == Panel.EDIT) Panel.NONE else Panel.EDIT
-                                }
-                                if (!only) Chip(Icons.Rounded.OpenWith, "Anordnen", false, g) { poke++; panel = Panel.ARRANGE }
-                                Chip(Icons.Rounded.Casino, "Überrasch mich", false, g) { poke++; surprise(art) }
-                                Chip(Icons.Rounded.Schedule, "Uhr", panel == Panel.CLOCK, g) {
-                                    poke++; panel = if (panel == Panel.CLOCK) Panel.NONE else Panel.CLOCK
-                                }
-                                Chip(Icons.Rounded.AutoAwesome, "Effekte", panel == Panel.EFFECTS, g) {
-                                    poke++; panel = if (panel == Panel.EFFECTS) Panel.NONE else Panel.EFFECTS
-                                }
-                                Chip(Icons.Rounded.Wallpaper, "Hintergrund", panel == Panel.BACKGROUND, g) {
-                                    poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND
-                                }
-                                if (settings.showLyrics) Chip(Icons.Rounded.TextFields, "Lyrics", panel == Panel.LYRICS, g) {
-                                    poke++; panel = if (panel == Panel.LYRICS) Panel.NONE else Panel.LYRICS
-                                }
-                                if (!only) Chip(Icons.Rounded.Dashboard, "Layout", panel == Panel.LAYOUT, g) {
-                                    poke++; panel = if (panel == Panel.LAYOUT) Panel.NONE else Panel.LAYOUT
-                                }
-                                Chip(Icons.Rounded.Speed, settings.rpmLabel() + " U/min", panel == Panel.SPEED, g) {
-                                    poke++; panel = if (panel == Panel.SPEED) Panel.NONE else Panel.SPEED
+                                if (narrow) Row(
+                                    Modifier.glass(g, RoundedCornerShape(24.dp)).fillMaxWidth().blockParentGestures().padding(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    mains.forEach { (icon, label, i) -> Tile(icon, label, i == 0 && studio, g, Modifier.weight(1f).testTag("bar_$label")) { act(i) } }
+                                } else Row(
+                                    pill.blockParentGestures().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    mains.forEach { (icon, label, i) -> Box(Modifier.testTag("bar_$label")) { Chip(icon, label, i == 0 && studio, g) { act(i) } } }
                                 }
                             }
                         }
@@ -996,6 +1009,49 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 }
             }
         }
+    }
+}
+
+/** The design areas of the studio, in the order of the tab bar. */
+private class StudioCat(val panel: Panel, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val studioCats = listOf(
+    StudioCat(Panel.DESIGN, "Platten", Icons.Rounded.Album),
+    StudioCat(Panel.EDIT, "Farben", Icons.Rounded.Palette),
+    StudioCat(Panel.BACKGROUND, "Hintergrund", Icons.Rounded.Wallpaper),
+    StudioCat(Panel.LYRICS, "Lyrics", Icons.Rounded.TextFields),
+    StudioCat(Panel.CLOCK, "Uhr", Icons.Rounded.Schedule),
+    StudioCat(Panel.EFFECTS, "Licht", Icons.Rounded.AutoAwesome),
+    StudioCat(Panel.LAYOUT, "Layout", Icons.Rounded.Dashboard),
+    StudioCat(Panel.SPEED, "Tempo", Icons.Rounded.Speed),
+)
+
+/** Tab bar of the studio: all areas side by side, the open one highlighted, X closes. */
+@Composable
+private fun StudioNav(cats: List<StudioCat>, current: Panel, g: GlassColors, onPick: (Panel) -> Unit) {
+    val c = g.content
+    Row(
+        Modifier.glass(g, RoundedCornerShape(22.dp)).blockParentGestures().widthIn(max = 640.dp)
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        cats.forEach { cat ->
+            val sel = cat.panel == current
+            val tint = if (sel) (if (g.dark) Color.Black else Color.White) else c
+            Column(
+                Modifier.widthIn(min = 62.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) c else Color.Transparent)
+                    .testTag("tab_${cat.label}").tap { onPick(cat.panel) }.padding(horizontal = 8.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(cat.icon, null, Modifier.size(20.dp), tint = tint)
+                Text(cat.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        Box(
+            Modifier.align(Alignment.CenterVertically).padding(start = 4.dp).size(40.dp).clip(CircleShape).background(c.copy(alpha = 0.09f))
+                .testTag("tab_close").tap { onPick(Panel.NONE) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.Close, "Schließen", Modifier.size(20.dp), tint = c) }
     }
 }
 
@@ -1081,10 +1137,10 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
                     modifier = Modifier.clip(RoundedCornerShape(50)).tap { onInteract(); Prefs.update { it.copy(hiddenDesigns = emptySet()) } }
                         .padding(horizontal = 8.dp, vertical = 2.dp))
             }
-            Text("Farben anpassen ›", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+            Text("Farben anpassen", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).tap(onEdit).padding(horizontal = 10.dp, vertical = 10.dp))
         }
-        Text("${list.size} Platten  ·  zur Seite wischen für mehr ›", style = MaterialTheme.typography.labelSmall, color = g.subtle,
+        Text("${list.size} Platten  ·  zur Seite wischen für mehr", style = MaterialTheme.typography.labelSmall, color = g.subtle,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(
             rows = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
@@ -1290,28 +1346,28 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                             .tap { onInteract(); app.vynl.data.PhotoBg.select(i); matchPhoto() },
                     ) {
                         androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        if (cur && thumbs.size > 1) Text("✕", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                        if (cur && thumbs.size > 1) Icon(Icons.Rounded.Close, "Entfernen", tint = Color.White,
                             modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp))
-                                .tap { onInteract(); app.vynl.data.PhotoBg.remove(i) }.padding(horizontal = 6.dp, vertical = 1.dp))
+                                .tap { onInteract(); app.vynl.data.PhotoBg.remove(i) }.padding(4.dp).size(14.dp))
                     }
                 }
                 if (thumbs.size < app.vynl.data.PhotoBg.MAX) Box(
                     Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(g.content.copy(alpha = 0.08f))
                         .border(1.dp, g.content.copy(alpha = 0.25f), RoundedCornerShape(10.dp)).tap { onInteract(); pick() },
                     contentAlignment = Alignment.Center,
-                ) { Text("＋", style = MaterialTheme.typography.titleMedium, color = g.content) }
+                ) { Icon(Icons.Rounded.Add, "Bild hinzufügen", tint = g.content) }
             }
             if (thumbs.size > 1) Segmented(listOf("Bild bleibt", "Wechselt pro Lied"), if (s.photoRotate) 1 else 0, g) { i ->
                 onInteract(); Prefs.update { it.copy(photoRotate = i == 1) }
             }
-            LayoutChip("✋  Bild verschieben & zoomen", false, g, Modifier.fillMaxWidth()) { onInteract(); onAdjust() }
-            LayoutChip("🎨  Alle Farben an dieses Bild anpassen", false, g, Modifier.fillMaxWidth()) { onInteract(); matchPhoto() }
+            IconChip(Icons.Rounded.OpenWith, "Bild verschieben & zoomen", false, g, Modifier.fillMaxWidth()) { onInteract(); onAdjust() }
+            IconChip(Icons.Rounded.Colorize, "Alle Farben an dieses Bild anpassen", false, g, Modifier.fillMaxWidth()) { onInteract(); matchPhoto() }
             Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
             GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
             Text("Abdunkeln  ·  ${(s.photoDim * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
             GlassSlider(s.photoDim, { v -> onInteract(); Prefs.update { it.copy(photoDim = v) } }, 0f..0.8f, g)
         } else {
-            LayoutChip("🖼  Eigenes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+            IconChip(Icons.Rounded.AddPhotoAlternate, "Eigenes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
         }
         if (!selected.animated) {
             Text("Nasses Fenster davor – die Tropfen zeigen die Welt dahinter", color = g.subtle, style = MaterialTheme.typography.labelMedium)
@@ -1339,7 +1395,7 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                         ) {
                             previews[m]?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
                             if (m == BgMode.PHOTO && previews[m] == null) {
-                                Text("＋ Foto", color = g.content, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Center))
+                                Icon(Icons.Rounded.AddPhotoAlternate, "Foto hinzufügen", Modifier.align(Alignment.Center).size(24.dp), tint = g.content)
                             }
                         }
                         Text(m.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1478,10 +1534,10 @@ private fun PhotoAdjustHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> U
         Modifier.panelWidth(420.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("☝ Bild verschieben   ·   ✌ auseinander = näher ran, zusammen = weiter weg", style = MaterialTheme.typography.labelLarge)
+        Text("Ein Finger verschiebt das Bild  ·  zwei Finger zoomen", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LayoutChip("↺  Zurücksetzen", false, g, Modifier.weight(1f), onReset)
-            LayoutChip("✓  Fertig", true, g, Modifier.weight(1f), onDone)
+            IconChip(Icons.Rounded.Refresh, "Zurücksetzen", false, g, Modifier.weight(1f), onReset)
+            IconChip(Icons.Rounded.Check, "Fertig", true, g, Modifier.weight(1f), onDone)
         }
     }
 }
@@ -1506,12 +1562,12 @@ private fun SlotRow(g: GlassColors) {
                         detectTapGestures(
                             onTap = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (Prefs.hasSlot(i)) { Prefs.loadSlot(i); note = "Anordnung $i geladen ✓" }
-                                else { Prefs.saveSlot(i); note = "Anordnung $i gespeichert ✓ – lange drücken überschreibt" }
+                                if (Prefs.hasSlot(i)) { Prefs.loadSlot(i); note = "Anordnung $i geladen" }
+                                else { Prefs.saveSlot(i); note = "Anordnung $i gespeichert – lange drücken überschreibt" }
                             },
                             onLongPress = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                Prefs.saveSlot(i); note = "Anordnung $i gespeichert ✓"
+                                Prefs.saveSlot(i); note = "Anordnung $i gespeichert"
                             },
                         )
                     },
@@ -1533,23 +1589,24 @@ private fun ArrangeHelp(
         Modifier.panelWidth(460.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("☝ verschieben   ·   ✌ auseinander = größer, zusammen = kleiner   ·   ↻ Cover drehen",
+        Text("Ein Finger verschiebt  ·  zwei Finger ändern die Größe  ·  zwei Finger drehen das Cover",
             style = MaterialTheme.typography.labelLarge)
         Text("Platte, Cover, Lyrics und Uhr gehen einzeln – neben der Platte zoomt alles zusammen.",
             style = MaterialTheme.typography.bodySmall, color = g.subtle)
         Text("Farben & Stil – oder einfach Platte, Cover, Uhr oder Lyrics antippen:", style = MaterialTheme.typography.bodySmall, color = g.subtle)
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
-                "🎨 Platte" to (Panel.EDIT to 0), "🖼 Cover-Rahmen" to (Panel.LAYOUT to 1), "🕐 Uhr" to (Panel.CLOCK to 1),
-                "📝 Lyrics" to (Panel.LYRICS to 1), "✨ Licht" to (Panel.EFFECTS to 0), "🌄 Hintergrund" to (Panel.BACKGROUND to 0),
-            ).forEach { (label, target) -> LayoutChip(label, false, g, Modifier) { onColors(target.first, target.second) } }
+                Triple(Icons.Rounded.Palette, "Platte", Panel.EDIT to 0), Triple(Icons.Rounded.CropSquare, "Cover-Rahmen", Panel.LAYOUT to 1),
+                Triple(Icons.Rounded.Schedule, "Uhr", Panel.CLOCK to 1), Triple(Icons.Rounded.TextFields, "Lyrics", Panel.LYRICS to 1),
+                Triple(Icons.Rounded.AutoAwesome, "Licht", Panel.EFFECTS to 0), Triple(Icons.Rounded.Wallpaper, "Hintergrund", Panel.BACKGROUND to 0),
+            ).forEach { (icon, label, target) -> IconChip(icon, label, false, g, Modifier) { onColors(target.first, target.second) } }
         }
         SlotRow(g)
         Segmented(listOf("Platte hinter dem Cover", "Platte vor dem Cover"), if (discOnTop) 1 else 0, g) { i -> onOrder(i == 1) }
         if (lyricsLeft != null) Segmented(listOf("Lyrics rechts", "Lyrics links"), if (lyricsLeft) 1 else 0, g) { i -> onSides(i == 1) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LayoutChip("↺  Zurücksetzen", false, g, Modifier.weight(1f), onReset)
-            LayoutChip("✓  Fertig", true, g, Modifier.weight(1f), onDone)
+            IconChip(Icons.Rounded.Refresh, "Zurücksetzen", false, g, Modifier.weight(1f), onReset)
+            IconChip(Icons.Rounded.Check, "Fertig", true, g, Modifier.weight(1f), onDone)
         }
     }
 }

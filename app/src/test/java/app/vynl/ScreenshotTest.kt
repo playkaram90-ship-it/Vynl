@@ -19,6 +19,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import app.vynl.data.Presets
@@ -299,7 +302,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Lyrics").performClick()
+        openCat("Lyrics")
         compose.mainClock.advanceTimeBy(800)
         shootRaw("lyrics_panel")
     }
@@ -486,7 +489,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Layout").performClick()
+        openCat("Layout")
         compose.mainClock.advanceTimeBy(900)
         shootRaw("layout_panel")
     }
@@ -500,7 +503,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Auto Blumen").performClick()
+        openCat("Platten")
         compose.mainClock.advanceTimeBy(900)
         Thread.sleep(1500); compose.mainClock.advanceTimeBy(600)
         shootRaw("design_picker")
@@ -565,7 +568,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Hintergrund").performClick()
+        openCat("Hintergrund")
         compose.mainClock.advanceTimeBy(900)
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(1000)
         shootRaw("background_panel")
@@ -583,7 +586,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Lyrics").performClick()
+        openCat("Lyrics")
         compose.mainClock.advanceTimeBy(800)
         compose.onNodeWithText("Farbe").performClick()
         compose.mainClock.advanceTimeBy(800)
@@ -607,6 +610,16 @@ class ScreenshotTest {
     }
 
 
+    /** Opens a design area of the studio: the "Gestalten" button, then its tab. */
+    private fun openCat(name: String) {
+        if (compose.onAllNodesWithTag("tab_$name").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("bar_Gestalten").performClick()
+            compose.mainClock.advanceTimeBy(700)
+        }
+        compose.onNodeWithTag("tab_$name").performClick()
+        compose.mainClock.advanceTimeBy(700)
+    }
+
     private fun manualShot(name: String, open: List<String> = emptyList()) {
         val keep = lastPlaying ?: MediaHub.state.value
         compose.mainClock.autoAdvance = false
@@ -619,7 +632,12 @@ class ScreenshotTest {
         if (open.isNotEmpty()) {
             compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
             compose.mainClock.advanceTimeBy(800)
-            open.forEach { compose.onNodeWithText(it).performClick(); compose.mainClock.advanceTimeBy(700) }
+            val cats = mapOf(" Uhr" to "Uhr", " Effekte" to "Licht", " Hintergrund" to "Hintergrund", "Hintergrund" to "Hintergrund", " Lyrics" to "Lyrics")
+            open.forEach { item ->
+                val cat = cats[item]
+                if (cat != null) openCat(cat) else compose.onNodeWithText(item).performClick()
+                compose.mainClock.advanceTimeBy(700)
+            }
         }
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
         shootRaw(name)
@@ -698,7 +716,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2600)
         compose.onRoot().performTouchInput { click(Offset(200f, 300f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText("Design").performClick()
+        openCat("Platten")
         compose.mainClock.advanceTimeBy(900)
         Thread.sleep(2500); compose.mainClock.advanceTimeBy(900)
         shootRaw("design_panel_phone")
@@ -755,7 +773,7 @@ class ScreenshotTest {
         playingWith(pinkArt(), "Blossom", "Lena Rose")
         Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.5f, showLyrics = true, showClock = true, clockScale = 0.5f,
             visualizer = app.vynl.data.Visualizer.GLOW, selectedDesignId = "preset_auto_floral") }
-        manualShot("photo_colors", listOf(" Hintergrund", "🎨  Alle Farben an dieses Bild anpassen"))
+        manualShot("photo_colors", listOf(" Hintergrund", "Alle Farben an dieses Bild anpassen"))
         val s = lastSettings!!
         assertTrue(s.lyricsColorMode == app.vynl.data.LyricsColorMode.CUSTOM && s.clockColorMode == app.vynl.data.ClockColor.CUSTOM)
     }
@@ -792,12 +810,33 @@ class ScreenshotTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("8×").performClick()
-        compose.onNodeWithText("💡 Neon").performClick()
+        compose.onNodeWithText("Neon").performClick()
         compose.waitForIdle()
         shootNow("paint_dialog_empty")
-        compose.onNodeWithText("✓ Auf die Platte").performClick()
+        compose.onNodeWithText("Auf die Platte").performClick()
         compose.waitForIdle()
         assertTrue(saved == null) // nothing painted yet -> no drawing
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun focusSwipes() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        // swipe the record down: lyrics only
+        compose.onRoot().performTouchInput { swipe(Offset(330f, 330f), Offset(335f, 560f), 300) }
+        compose.mainClock.advanceTimeBy(1500)
+        assertTrue("swipe down -> lyrics only", Prefs.settings.value.lyricsOnly)
+        // tap the little record bottom left: back
+        compose.onRoot().performTouchInput { click(Offset(90f, 730f)) }
+        compose.mainClock.advanceTimeBy(1500)
+        assertTrue("tap mini record -> back", !Prefs.settings.value.lyricsOnly)
+        Prefs.update { Settings() }
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
@@ -879,7 +918,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2300)
         compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Anordnen").performClick()
+        compose.onNodeWithTag("bar_Anordnen").performClick()
         compose.mainClock.advanceTimeBy(600)
         val before = Prefs.settings.value
         // two fingers on empty space, moving apart: the whole scene gets bigger
@@ -925,12 +964,12 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2300)
         compose.onRoot().performTouchInput { click(Offset(1000f, 60f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText(" Anordnen").performClick()
+        compose.onNodeWithTag("bar_Anordnen").performClick()
         compose.mainClock.advanceTimeBy(600)
         Thread.sleep(2000); compose.mainClock.advanceTimeBy(800)
         shootRaw("arrange_lyrics_left")
         // quick chip opens the clock style, with a way back
-        compose.onNodeWithText("🕐 Uhr").performClick()
+        compose.onNodeWithText("Uhr").performClick()
         compose.mainClock.advanceTimeBy(800)
         compose.onNodeWithText("‹  Zurück zum Anordnen").assertExists()
         Thread.sleep(1500); compose.mainClock.advanceTimeBy(800)

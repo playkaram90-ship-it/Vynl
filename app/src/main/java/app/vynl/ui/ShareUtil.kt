@@ -53,7 +53,7 @@ object ShareUtil {
         val file = File(dir, "vynl_now_spinning.png")
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".share", file)
-        val text = track?.let { "🎶 ${it.title} – ${it.artist}" } ?: "🎶 Vynl"
+        val text = track?.let { "${it.title} – ${it.artist}" } ?: "Vynl"
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)

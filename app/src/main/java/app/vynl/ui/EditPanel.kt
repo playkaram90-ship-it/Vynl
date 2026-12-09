@@ -1,5 +1,13 @@
 package app.vynl.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shuffle
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +44,7 @@ import app.vynl.render.VinylRenderer
 import java.util.UUID
 import kotlin.random.Random
 
-private enum class EditTab(val label: String) { VINYL("Vinyl"), LABEL("Label"), MUSTER("Muster"), ART("Bild ✏") }
+private enum class EditTab(val label: String) { VINYL("Vinyl"), LABEL("Label"), MUSTER("Muster"), ART("Bild & Malen") }
 
 /** Classic quick colours next to the ones from the cover. */
 private val QUICK = listOf(
@@ -77,7 +85,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
             .panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StyleChip("↺  Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth()) {
+        StyleChip("Farben zurücksetzen – passend zum Cover", false, g, Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh) {
             onInteract(); saved = false
             // back to the matching "Auto" record: colours follow every cover again
             Prefs.update { it.copy(selectedDesignId = app.vynl.data.Presets.autoFor(base)) }
@@ -104,7 +112,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                 }
             }
             EditTab.ART -> {
-                StyleChip(if (base.image == null) "📷  Eigenes Bild auf die Platte" else "📷  Anderes Bild", false, g, Modifier.fillMaxWidth()) {
+                StyleChip(if (base.image == null) "Eigenes Bild auf die Platte" else "Anderes Bild", false, g, Modifier.fillMaxWidth(), icon = Icons.Rounded.AddPhotoAlternate) {
                     onInteract()
                     picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
@@ -116,7 +124,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                     }
                     StyleChip("Bild entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(image = null) } }
                 }
-                StyleChip(if (base.drawing == null) "✏  Auf der Platte malen" else "✏  Weiter malen", false, g, Modifier.fillMaxWidth()) { onInteract(); painting = true }
+                StyleChip(if (base.drawing == null) "Auf der Platte malen" else "Weiter malen", false, g, Modifier.fillMaxWidth(), icon = Icons.Rounded.Brush) { onInteract(); painting = true }
                 if (base.drawing != null) StyleChip("Zeichnung entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(drawing = null) } }
                 Text("Glitzer  ·  ${(base.glitter * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
                 GlassSlider(base.glitter, { v -> edit { it.copy(glitter = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
@@ -137,7 +145,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                         edit { if (accent == 1) it.copy(accent1 = c) else it.copy(accent2 = c) }
                     }, suggestions, g)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StyleChip("✨  Farben vom Cover", false, g, Modifier.weight(1f)) {
+                        StyleChip("Farben vom Cover", false, g, Modifier.weight(1f), icon = Icons.Rounded.Colorize) {
                             val autoStyle = when (base.style) {
                                 VinylStyle.FLORAL -> VinylStyle.AUTO_FLORAL
                                 VinylStyle.SMOKE -> VinylStyle.AUTO_SMOKE
@@ -149,7 +157,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                             val r = VinylRenderer.resolve(base.copy(style = autoStyle), art)
                             edit { it.copy(baseColor = r.baseColor, accent1 = r.accent1, accent2 = r.accent2) }
                         }
-                        StyleChip("🎲  Neu mischen", false, g, Modifier.weight(1f)) { edit { it.copy(seed = Random.nextInt(1, 99999)) } }
+                        StyleChip("Neu mischen", false, g, Modifier.weight(1f), icon = Icons.Rounded.Shuffle) { edit { it.copy(seed = Random.nextInt(1, 99999)) } }
                     }
                     if (base.style == VinylStyle.FLORAL) {
                         Text("Gerade Zahl = Blüten, ungerade = Lilien – einfach neu mischen.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
@@ -159,7 +167,7 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                 }
             }
         }
-        StyleChip(if (saved) "✓  Gespeichert unter Designs" else "Als eigenes Design speichern", saved, g, Modifier.fillMaxWidth()) {
+        StyleChip(if (saved) "Gespeichert unter Designs" else "Als eigenes Design speichern", saved, g, Modifier.fillMaxWidth(), icon = if (saved) Icons.Rounded.Check else Icons.Rounded.BookmarkAdd) {
             onInteract()
             val n = DesignStore.designs.value.count { !it.builtIn && it.id != DesignStore.LIVE_ID } + 1
             val copy = base.copy(id = UUID.randomUUID().toString(), name = "Mein Vinyl $n")
@@ -196,7 +204,8 @@ fun Segmented(items: List<String>, selected: Int, g: GlassColors, onSelect: (Int
 }
 
 @Composable
-private fun StyleChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) {
+private fun StyleChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    if (icon != null) { IconChip(icon, label, sel, g, modifier, onClick); return }
     Text(
         label,
         color = if (sel) (if (g.dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White) else g.content,

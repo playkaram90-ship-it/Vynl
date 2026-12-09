@@ -57,7 +57,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit, d
         title = { Text("Lyrics suchen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Tipp: Künstler + Songtitel, auch auf Arabisch. ✓ = gleiche Länge wie dein Lied.", style = MaterialTheme.typography.bodySmall)
+                Text("Tipp: Künstler + Songtitel, auch auf Arabisch. „passt“ = gleiche Länge wie dein Lied.", style = MaterialTheme.typography.bodySmall)
                 val lyr by LyricsRepo.state.collectAsState()
                 if (lyr is app.vynl.lyrics.LyricsState.Synced) {
                     var off by remember { mutableStateOf(LyricsRepo.offset) }
@@ -95,7 +95,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit, d
                                         )
                                     }
                                     Text(
-                                        (if (c.fits) "✓ " else "") + (if (c.synced) "Karaoke" else "Text"),
+                                        (if (c.fits) "passt · " else "") + (if (c.synced) "Karaoke" else "Text"),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (c.synced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

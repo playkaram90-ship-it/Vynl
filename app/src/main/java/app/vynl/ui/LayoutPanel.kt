@@ -1,5 +1,10 @@
 package app.vynl.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.Refresh
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,8 +58,8 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
     ) {
         Segmented(listOf("Anordnung", "Rahmen"), tab, g) { onInteract(); tab = it }
         if (tab == 0) {
-        LayoutChip("✌  Mit den Fingern anordnen & zoomen", true, g, Modifier.fillMaxWidth(), onArrange)
-        LayoutChip("↺  Layout zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout() } }
+        IconChip(Icons.Rounded.OpenWith, "Mit den Fingern anordnen & zoomen", true, g, Modifier.fillMaxWidth(), onArrange)
+        IconChip(Icons.Rounded.Refresh, "Layout zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout() } }
         QuickLayout.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { q -> LayoutChip(q.label, false, g, Modifier.weight(1f)) { set(q.apply) } }
@@ -87,12 +92,12 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
         if (settings.coverFrame == CoverFrame.COLOR) {
             val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFF1C1C1E, 0xFFF4F1EA, 0xFF8E1F33, 0xFF1D3F8F, 0xFF2E7D5B).map { it.toInt() }).distinct()
             ColorPickerPro(settings.frameColor, { c -> set { it.copy(frameColor = c) } }, suggestions, g)
-            LayoutChip("↺  Rahmenfarbe vom Cover", false, g, Modifier.fillMaxWidth()) {
+            IconChip(Icons.Rounded.Colorize, "Rahmenfarbe vom Cover", false, g, Modifier.fillMaxWidth()) {
                 val c = ColorUtil.palette(art, 3).firstOrNull()?.let { ColorUtil.darkTint(it, 0.35f) } ?: 0xFF2B2B2B.toInt()
                 set { it.copy(frameColor = c) }
             }
         }
-        LayoutChip("↺  Ohne Rahmen", false, g, Modifier.fillMaxWidth()) { set { it.copy(coverFrame = CoverFrame.NONE) } }
+        LayoutChip("Ohne Rahmen", false, g, Modifier.fillMaxWidth()) { set { it.copy(coverFrame = CoverFrame.NONE) } }
         }
     }
 }
@@ -106,7 +111,25 @@ private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRan
 }
 
 @Composable
-fun LayoutChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) {
+fun LayoutChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) = IconChip(null, label, sel, g, modifier, onClick)
+
+/** A rounded button with an optional (Material) icon in front of the label. */
+@Composable
+fun IconChip(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String, sel: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) {
+    val tint = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
+    if (icon != null) {
+        androidx.compose.foundation.layout.Row(
+            modifier.clip(RoundedCornerShape(50)).background(if (sel) g.content else g.content.copy(alpha = 0.09f))
+                .tap(onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(icon, null, androidx.compose.ui.Modifier.size(18.dp), tint = tint)
+            Text(label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                modifier = androidx.compose.ui.Modifier.padding(start = 8.dp))
+        }
+        return
+    }
     Text(
         label,
         color = if (sel) (if (g.dark) Color.Black else Color.White) else g.content,
