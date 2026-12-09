@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart) }
                 val view = LocalView.current
 
-                LaunchedEffect(showcase, settings.orientation, settings.keepScreenOn) {
+                LaunchedEffect(showcase, settings.orientation) {
                     val c = WindowCompat.getInsetsController(window, window.decorView)
                     if (showcase) {
                         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         c.show(WindowInsetsCompat.Type.systemBars())
                     }
-                    view.keepScreenOn = showcase || settings.keepScreenOn
+                    view.keepScreenOn = showcase
                     requestedOrientation = when {
                         !showcase -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         settings.orientation == Orientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

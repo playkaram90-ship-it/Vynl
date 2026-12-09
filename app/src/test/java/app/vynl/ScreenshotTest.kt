@@ -13,6 +13,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.geometry.Offset
 import app.vynl.data.Presets
 import app.vynl.data.Prefs
 import app.vynl.music.MediaHub
@@ -36,6 +39,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
 class ScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
@@ -111,6 +115,84 @@ class ScreenshotTest {
             val v = a.window.decorView
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b)); save(b, "showcase_controls")
+        }
+    }
+
+    private fun lyricsSample(): app.vynl.lyrics.LyricsState {
+        val json = javaClass.classLoader!!.getResource("lrclib_get_lucky.json")!!.readText()
+        return app.vynl.lyrics.LyricsRepo.parse(org.json.JSONObject(json))
+    }
+
+    @Test fun lyricsParser() {
+        val st = lyricsSample()
+        check(st is app.vynl.lyrics.LyricsState.Synced) { "expected synced, got $st" }
+        val lines = st.lines
+        check(lines.size > 30) { "too few lines: ${lines.size}" }
+        check(lines.first().timeMs == 30_640L) { "first line at ${lines.first().timeMs}" }
+        check(lines.first().text == "Like the legend of the phoenix, huh")
+        check(lines.zipWithNext().all { (a, b) -> a.timeMs <= b.timeMs })
+        val multi = app.vynl.lyrics.LyricsRepo.parseLrc("[00:01.5]a\n[01:02.345][01:10.00]b\nno tag")
+        check(multi.map { it.timeMs } == listOf(1500L, 62345L, 70000L)) { multi.toString() }
+    }
+
+    private fun playingAt(art: Bitmap, title: String, artist: String, pos: Long) {
+        MediaHub.setStateForTest(
+            PlayerState(
+                track = Track(title, artist, "", 248_000, art),
+                isPlaying = true, positionMs = pos, updateTime = SystemClock.elapsedRealtime(),
+                packageName = "x", appLabel = "Spotify", hasPermission = true, canSeek = true,
+            ),
+        )
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsTablet() {
+        playingAt(fakeArt(), "Get Lucky", "Daft Punk", 52_500)
+        Prefs.update { it.copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK) }
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        shoot("lyrics_tablet") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test
+    fun lyricsPhone() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        Prefs.update { it.copy(showLyrics = true) }
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        shoot("lyrics_phone") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun armDrag() {
+        playingAt(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.", 30_000)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(3000)
+        compose.onRoot().performTouchInput {
+            down(Offset(995f, 541f))
+            moveTo(Offset(1040f, 520f)); moveTo(Offset(1150f, 450f)); moveTo(Offset(1260f, 420f))
+        }
+        compose.mainClock.advanceTimeBy(300)
+        compose.activityRule.scenario.onActivity { a ->
+            val v = a.window.decorView
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b)); save(b, "arm_lifted")
+        }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun designPanel() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 300f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("Auto Marmor", substring = true).performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        compose.activityRule.scenario.onActivity { a ->
+            val v = a.window.decorView
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b)); save(b, "design_panel")
         }
     }
 

@@ -3,8 +3,12 @@ package app.vynl.data
 import org.json.JSONObject
 import java.util.UUID
 
-enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpacity: Boolean) {
-    AUTO("Auto (Coverfarben)", false, false),
+enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpacity: Boolean, val auto: Boolean = false) {
+    AUTO("Auto Marmor", false, false, true),
+    AUTO_SPLATTER("Auto Splatter", false, false, true),
+    AUTO_SOLID("Auto Uni", false, false, true),
+    AUTO_SPLIT("Auto Zweifarbig", false, false, true),
+    AUTO_GALAXY("Auto Galaxie", false, false, true),
     CLASSIC("Klassisch", false, false),
     COLOR("Farbig", false, true),
     SPLATTER("Splatter", true, true),
@@ -57,8 +61,11 @@ object Presets {
     const val CLASSIC_ID = "preset_classic"
     const val AUTO_ID = "preset_auto"
     val all = listOf(
-        VinylDesign(AUTO_ID, "Auto – passt sich dem Cover an", VinylStyle.AUTO, labelMode = LabelMode.TEXT,
-            labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt(), seed = 5, builtIn = true),
+        VinylDesign(AUTO_ID, "Auto Marmor", VinylStyle.AUTO, labelMode = LabelMode.TEXT, seed = 5, builtIn = true),
+        VinylDesign("preset_auto_splatter", "Auto Splatter", VinylStyle.AUTO_SPLATTER, labelMode = LabelMode.TEXT, seed = 9, builtIn = true),
+        VinylDesign("preset_auto_solid", "Auto Uni", VinylStyle.AUTO_SOLID, labelMode = LabelMode.TEXT, builtIn = true),
+        VinylDesign("preset_auto_split", "Auto Zweifarbig", VinylStyle.AUTO_SPLIT, labelMode = LabelMode.TEXT, builtIn = true),
+        VinylDesign("preset_auto_galaxy", "Auto Galaxie", VinylStyle.AUTO_GALAXY, labelMode = LabelMode.TEXT, seed = 21, builtIn = true),
         VinylDesign("preset_clear", "Klar mit Splatter", VinylStyle.SPLATTER, baseColor = 0xFFE6E6E6.toInt(),
             accent1 = 0xFF111111.toInt(), accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f, labelMode = LabelMode.TEXT,
             labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt(), seed = 3, builtIn = true),

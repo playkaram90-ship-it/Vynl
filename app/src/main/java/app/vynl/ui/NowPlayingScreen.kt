@@ -81,11 +81,10 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
     val track = st.track
 
     val view = LocalView.current
-    LaunchedEffect(settings.keepScreenOn, fullscreen) { view.keepScreenOn = settings.keepScreenOn || fullscreen }
 
     val accentInt = remember(track?.art) { ColorUtil.dominant(track?.art) }
     val accent by animateColorAsState(
-        if (settings.coverBackground && track?.art != null) Color(ColorUtil.darkTint(accentInt, 0.42f)) else Color(0xFF221C16),
+        if (track?.art != null) Color(ColorUtil.darkTint(accentInt, 0.42f)) else Color(0xFF221C16),
         tween(900), label = "bg",
     )
 
@@ -113,10 +112,10 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
             if (landscape) {
                 Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Turntable(
-                        design, track?.art, track?.title, st.isPlaying, progress, settings.speed.rpm, settings.showTonearm,
+                        design, track?.art, track?.title, st.isPlaying, progress, settings.rpm, settings.showTonearm,
                         Modifier.weight(1f).fillMaxSize(),
                         onTap = { MediaHub.playPause() },
-                        onSwipe = if (settings.swipeToSkip) { d -> if (d > 0) MediaHub.next() else MediaHub.previous() } else null,
+                        onSwipe = { d -> if (d > 0) MediaHub.next() else MediaHub.previous() },
                         labelArtist = track?.artist,
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -134,10 +133,10 @@ fun NowPlayingScreen(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
                     TopActions(fullscreen, onToggleFullscreen, onShare = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) })
                     if (!st.hasPermission) PermissionCard()
                     Turntable(
-                        design, track?.art, track?.title, st.isPlaying, progress, settings.speed.rpm, settings.showTonearm,
+                        design, track?.art, track?.title, st.isPlaying, progress, settings.rpm, settings.showTonearm,
                         Modifier.fillMaxWidth().widthIn(max = 520.dp),
                         onTap = { MediaHub.playPause() },
-                        onSwipe = if (settings.swipeToSkip) { d -> if (d > 0) MediaHub.next() else MediaHub.previous() } else null,
+                        onSwipe = { d -> if (d > 0) MediaHub.next() else MediaHub.previous() },
                         labelArtist = track?.artist,
                     )
                     Spacer(Modifier.height(8.dp))

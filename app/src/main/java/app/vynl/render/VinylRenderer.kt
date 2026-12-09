@@ -50,7 +50,8 @@ object VinylRenderer {
         }
 
         when (design.style) {
-            VinylStyle.CLASSIC, VinylStyle.AUTO -> fillBase(design.baseColor)
+            VinylStyle.CLASSIC -> fillBase(design.baseColor)
+            VinylStyle.AUTO, VinylStyle.AUTO_SPLATTER, VinylStyle.AUTO_SOLID, VinylStyle.AUTO_SPLIT, VinylStyle.AUTO_GALAXY -> fillBase(design.baseColor)
             VinylStyle.COLOR -> {
                 fillBase(design.baseColor)
                 // soft depth so translucent colours look like pressed vinyl
@@ -416,23 +417,40 @@ object VinylRenderer {
         c.drawBitmap(src, Rect(l.toInt(), t.toInt(), (l + w).toInt(), (t + h).toInt()), dst, p)
     }
 
-    /** Turns the AUTO style into concrete colours taken from the album art. */
+    /** Turns the AUTO styles into concrete colours taken from the album art. */
     fun resolve(d: VinylDesign, art: Bitmap?): VinylDesign {
-        if (d.style != VinylStyle.AUTO) return d
-        val pal = ColorUtil.palette(art)
-        if (pal.isEmpty()) return d.copy(style = VinylStyle.CLASSIC, baseColor = 0xFF151515.toInt())
-        val colorful = pal.firstOrNull { ColorUtil.saturation(it) > 0.28f && luminance(it) > 0.12f }
-        return if (colorful == null) {
-            // black & white cover -> clear vinyl with splatter
-            d.copy(style = VinylStyle.SPLATTER, baseColor = 0xFFDCDCDC.toInt(), accent1 = 0xFF151515.toInt(),
-                accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f, labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt())
-        } else {
-            val hsv = FloatArray(3)
-            Color.colorToHSV(colorful, hsv)
-            val light = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.45f, minOf(1f, hsv[2] + 0.35f)))
-            val second = pal.firstOrNull { it != colorful } ?: light
-            d.copy(style = VinylStyle.MARBLE, baseColor = colorful, accent1 = light, accent2 = second, opacity = 0.88f,
-                labelColor = ColorUtil.darkTint(colorful, 0.16f), labelTextColor = 0xFFF2F2F2.toInt())
+        if (!d.style.auto) return d
+        val pal = ColorUtil.palette(art, 4)
+        if (pal.isEmpty()) {
+            return d.copy(style = VinylStyle.CLASSIC, baseColor = 0xFF151515.toInt(), labelColor = 0xFF1C1C1C.toInt(), labelTextColor = 0xFFF2F2F2.toInt())
+        }
+        val colorful = pal.filter { ColorUtil.saturation(it) > 0.28f && luminance(it) > 0.12f }
+        val label = { c: Int -> d.copy(labelColor = ColorUtil.darkTint(c, 0.16f), labelTextColor = 0xFFF2F2F2.toInt()) }
+        if (colorful.isEmpty()) {
+            // black & white / grey cover -> clear or smoke vinyl
+            val darkCover = luminance(pal.first()) < 0.35f
+            val base = if (darkCover) 0xFF2A2A2A.toInt() else 0xFFDCDCDC.toInt()
+            val l = d.copy(labelColor = 0xFF161616.toInt(), labelTextColor = 0xFFF2F2F2.toInt())
+            return when (d.style) {
+                VinylStyle.AUTO_SOLID -> l.copy(style = VinylStyle.COLOR, baseColor = base, opacity = 0.55f)
+                VinylStyle.AUTO_SPLIT -> l.copy(style = VinylStyle.SPLIT, baseColor = 0xFF151515.toInt(), accent1 = 0xFFE8E8E8.toInt(), accent2 = 0xFF888888.toInt(), opacity = 0.9f)
+                VinylStyle.AUTO_GALAXY -> l.copy(style = VinylStyle.GALAXY, baseColor = 0xFF0C0C0E.toInt(), accent1 = 0xFF9A9A9A.toInt(), accent2 = 0xFF5A5A5A.toInt())
+                VinylStyle.AUTO -> l.copy(style = VinylStyle.MARBLE, baseColor = base, accent1 = 0xFFFFFFFF.toInt(), accent2 = 0xFF555555.toInt(), opacity = 0.6f)
+                else -> l.copy(style = VinylStyle.SPLATTER, baseColor = base, accent1 = 0xFF151515.toInt(), accent2 = 0xFFFFFFFF.toInt(), opacity = 0.5f)
+            }
+        }
+        val main = colorful.first()
+        val hsv = FloatArray(3)
+        Color.colorToHSV(main, hsv)
+        val light = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.45f, minOf(1f, hsv[2] + 0.35f)))
+        val second = colorful.getOrNull(1) ?: pal.firstOrNull { it != main } ?: light
+        val third = colorful.getOrNull(2) ?: 0xFFFFFFFF.toInt()
+        return when (d.style) {
+            VinylStyle.AUTO_SPLATTER -> label(main).copy(style = VinylStyle.SPLATTER, baseColor = main, accent1 = second, accent2 = third, opacity = 0.9f)
+            VinylStyle.AUTO_SOLID -> label(main).copy(style = VinylStyle.COLOR, baseColor = main, opacity = 0.82f)
+            VinylStyle.AUTO_SPLIT -> label(main).copy(style = VinylStyle.SPLIT, baseColor = main, accent1 = second, accent2 = light, opacity = 0.9f)
+            VinylStyle.AUTO_GALAXY -> label(main).copy(style = VinylStyle.GALAXY, baseColor = ColorUtil.darkTint(main, 0.12f), accent1 = main, accent2 = second)
+            else -> label(main).copy(style = VinylStyle.MARBLE, baseColor = main, accent1 = light, accent2 = second, opacity = 0.88f)
         }
     }
 

@@ -4,11 +4,15 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.1.0.apk`](apk/Vynl-v1.1.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.2.0.apk`](apk/Vynl-v1.2.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/deko_tablet.png" width="560">
 <img src="docs/deko_phone.png" width="190">
+</p>
+<p>
+<img src="docs/lyrics_tablet.png" width="560">
+<img src="docs/lyrics_phone.png" width="190">
 </p>
 
 **Die Idee:** Spotify, YouTube Music & Co. laufen im Hintergrund – Vynl macht aus Tablet oder Handy ein
@@ -20,7 +24,13 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
   aus den Coverfarben (hell, dunkel, unscharfes Cover, schwarz, weiß). Bei Songwechsel fährt die Platte in die Hülle
   und mit dem neuen Album wieder heraus. Quer- und Hochformat, Einbrenn-Schutz für OLED,
   auch als **Bildschirmschoner** beim Laden. Einmal tippen = Bedienung, doppelt tippen = Play/Pause, wischen = Song wechseln.
-- **Auto-Vinyl** – Farbe und Muster der Platte werden aus dem Cover berechnet (farbiges Marmor-Vinyl,
+- **Tonarm zum Anfassen** – Tonarm auf die Platte ziehen = Song startet, wegziehen = Pause.
+  Wo du ihn absetzt, springt der Song hin (außen = Anfang, innen = Ende) – wie bei einem echten Plattenspieler.
+- **Drehgeschwindigkeit** frei einstellbar (5–90 U/min, Schnellwahl Chill / 33⅓ / 45 / 78), direkt im Deko-Modus.
+- **Lyrics** – Songtext läuft synchron mit (Karaoke-Stil: aktuelle Zeile groß, füllt sich beim Singen, leuchtet).
+  Quelle: [LRCLIB](https://lrclib.net), wird auf dem Gerät zwischengespeichert.
+- **Auto-Vinyl** – 5 automatische Varianten (Marmor, Splatter, Uni, Zweifarbig, Galaxie), alle aus den Coverfarben;
+  im Deko-Modus zeigt „Passend zum Song“ sie gerendert mit dem aktuellen Cover. Früher: Farbe und Muster der Platte werden aus dem Cover berechnet (farbiges Marmor-Vinyl,
   bei Schwarz-Weiß-Covern klares Vinyl mit Splatter); Label mit Songtitel und Künstler.
 - **Player** – drehende Platte mit Albumcover als Label, Tonarm der sich beim Abspielen auflegt und mit dem
   Songfortschritt nach innen wandert, Play/Pause, Vor/Zurück, Spulen, Hintergrund in der Coverfarbe.

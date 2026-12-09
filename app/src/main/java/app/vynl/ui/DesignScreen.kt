@@ -141,10 +141,10 @@ fun DesignScreen() {
 }
 
 @Composable
-fun DiscPreview(design: VinylDesign, art: android.graphics.Bitmap?, modifier: Modifier = Modifier) {
+fun DiscPreview(design: VinylDesign, art: android.graphics.Bitmap?, modifier: Modifier = Modifier, label: String? = "Vorschau") {
     BoxWithConstraints(modifier.aspectRatio(1f)) {
         val px = constraints.maxWidth
-        val img = rememberDisc(px, design, art, "Vorschau")
+        val img = rememberDisc(px, design, art, label)
         if (img != null) Image(img, null, Modifier.fillMaxSize())
         else Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1A1A1A)))
     }
@@ -178,14 +178,17 @@ private fun DesignEditor(initial: VinylDesign, art: android.graphics.Bitmap?, on
                     FilterChip(selected = d.style == s, onClick = { d = d.copy(style = s) }, label = { Text(s.label) })
                 }
             }
-            if (d.style != VinylStyle.PICTURE) {
+            if (d.style.auto) {
+                Text("Die Farben werden automatisch aus dem Albumcover des aktuellen Songs genommen.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            } else if (d.style != VinylStyle.PICTURE) {
                 Section(if (d.style == VinylStyle.SPLIT) "Farbe links" else "Grundfarbe")
                 ColorPicker(d.baseColor) { d = d.copy(baseColor = it) }
             } else {
                 Text("Das Albumcover wird auf die ganze Platte gedruckt.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
-            if (d.style.usesAccents || d.style == VinylStyle.PICTURE) {
+            if (!d.style.auto && (d.style.usesAccents || d.style == VinylStyle.PICTURE)) {
                 Section(if (d.style == VinylStyle.SPLIT) "Farbe rechts" else "Akzentfarbe 1")
                 ColorPicker(d.accent1) { d = d.copy(accent1 = it) }
                 Section(if (d.style == VinylStyle.SPLIT) "Naht" else "Akzentfarbe 2")

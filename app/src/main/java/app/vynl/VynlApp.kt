@@ -12,6 +12,7 @@ class VynlApp : Application() {
         Prefs.init(this)
         DesignStore.init(this)
         StatsStore.init(this)
+        app.vynl.lyrics.LyricsRepo.init(this)
         MediaHub.init(this)
     }
 }

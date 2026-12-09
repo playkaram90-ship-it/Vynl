@@ -11,47 +11,69 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.vynl.data.BgMode
+import app.vynl.data.MAX_RPM
+import app.vynl.data.MIN_RPM
+import app.vynl.data.Orientation
 import app.vynl.data.Prefs
 import app.vynl.data.SpinSpeed
 import app.vynl.music.MediaHub
 import app.vynl.widget.VinylWidgetLarge
-import app.vynl.widget.VinylWidgetScene
-import app.vynl.data.BgMode
-import app.vynl.data.Orientation
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.vynl.widget.VinylWidgetMedium
+import app.vynl.widget.VinylWidgetScene
 import app.vynl.widget.VinylWidgetSmall
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,136 +81,152 @@ fun SettingsScreen() {
     val s by Prefs.settings.collectAsStateWithLifecycle()
     val st by MediaHub.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var widgetDialog by remember { mutableStateOf(false) }
+    val pm = context.getSystemService(PowerManager::class.java)
+    val batteryOk = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Einstellungen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
 
-        Group("Berechtigungen") {
-            StatusRow(
-                ok = st.hasPermission,
-                title = "Musik erkennen",
-                sub = if (st.hasPermission) "Zugriff auf Benachrichtigungen erlaubt" else "Nicht erlaubt – Vynl sieht keine Songs",
-                action = "Öffnen",
-            ) { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-            val pm = context.getSystemService(PowerManager::class.java)
-            val unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
-            StatusRow(
-                ok = unrestricted,
-                title = "Im Hintergrund aktiv bleiben",
-                sub = if (unrestricted) "Akku-Optimierung ist aus" else "Empfohlen, damit Widgets zuverlässig aktualisieren",
-                action = "Erlauben",
-            ) { requestBattery(context) }
-        }
-
-        Group("Deko-Modus") {
-            Toggle("Beim Start im Deko-Modus", "App öffnet direkt die Platte im Vollbild", s.showcaseOnStart) { v -> Prefs.update { it.copy(showcaseOnStart = v) } }
-            Text("Hintergrund", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
-            FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BgMode.entries.forEach { m ->
-                    FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
+        // --- only shown while something is missing ---
+        if (!st.hasPermission || !batteryOk) {
+            Card(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Einrichtung abschließen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (!st.hasPermission) {
+                        Text("Vynl muss sehen dürfen, welcher Song läuft.")
+                        Button(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                            Text("Musik-Erkennung erlauben")
+                        }
+                    }
+                    if (!batteryOk) {
+                        Text("Damit Widgets auch im Hintergrund aktuell bleiben:")
+                        OutlinedButton(onClick = { requestBattery(context) }) { Text("Im Hintergrund laufen lassen") }
+                    }
                 }
             }
-            Text("Ausrichtung", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Orientation.entries.forEach { o ->
-                    FilterChip(selected = s.orientation == o, onClick = { Prefs.update { it.copy(orientation = o) } }, label = { Text(o.label) })
-                }
-            }
-            Toggle("Songtitel einblenden", "Titel und Künstler unter der Platte", s.showTitle) { v -> Prefs.update { it.copy(showTitle = v) } }
-            Toggle("Einbrenn-Schutz", "Bild wandert langsam ein paar Pixel (gut für OLED)", s.burnInShift) { v -> Prefs.update { it.copy(burnInShift = v) } }
-            ListItem(
-                headlineContent = { Text("Als Bildschirmschoner") },
-                supportingContent = { Text("Zeigt die Platte beim Laden oder im Dock – unter Bildschirmschoner „Vynl Plattenspieler“ wählen") },
-                trailingContent = {
-                    OutlinedButton(onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) }
-                            .onFailure { Toast.makeText(context, "Auf diesem Gerät nicht verfügbar", Toast.LENGTH_SHORT).show() }
-                    }) { Text("Öffnen") }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-            Text(
-                "Tipp: Im Deko-Modus einmal tippen = Bedienelemente, doppelt tippen = Play/Pause, wischen = Song wechseln.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
         }
 
-        Group("Plattenspieler") {
-            Text("Drehgeschwindigkeit", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpinSpeed.entries.forEach { sp ->
-                    FilterChip(selected = s.speed == sp, onClick = { Prefs.update { it.copy(speed = sp) } }, label = { Text(sp.label) })
-                }
+        Section("Platte")
+        Item(Icons.Rounded.Speed, "Drehgeschwindigkeit", "${s.rpm.roundToInt()} Umdrehungen pro Minute") {}
+        Slider(
+            value = s.rpm, valueRange = MIN_RPM..MAX_RPM,
+            onValueChange = { v -> Prefs.update { it.copy(rpm = v) } },
+            modifier = Modifier.padding(start = 56.dp, end = 8.dp),
+        )
+        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SpinSpeed.entries.forEach { sp ->
+                FilterChip(selected = abs(s.rpm - sp.rpm) < 0.5f, onClick = { Prefs.update { it.copy(rpm = sp.rpm) } }, label = { Text(sp.label) })
             }
-            Toggle("Tonarm anzeigen", "Senkt sich beim Abspielen auf die Platte", s.showTonearm) { v -> Prefs.update { it.copy(showTonearm = v) } }
-            Toggle("Wischen zum Wechseln", "Platte nach links/rechts wischen = nächster/vorheriger Song", s.swipeToSkip) { v -> Prefs.update { it.copy(swipeToSkip = v) } }
-            Toggle("Hintergrund aus Coverfarbe", "Färbt den Bildschirm passend zum Album", s.coverBackground) { v -> Prefs.update { it.copy(coverBackground = v) } }
-            Toggle("Bildschirm anlassen", "Ideal als Plattenspieler auf dem Tisch", s.keepScreenOn) { v -> Prefs.update { it.copy(keepScreenOn = v) } }
+        }
+        Item(Icons.Rounded.TouchApp, "Tonarm", "Auf die Platte ziehen = Song läuft, wegziehen = Pause") {
+            Switch(s.showTonearm, { v -> Prefs.update { it.copy(showTonearm = v) } })
+        }
+        Item(Icons.Rounded.Palette, "Aussehen der Platte", "Unter „Designs“ – „Auto“ passt sich jedem Cover an") {}
+
+        Section("Bildschirm")
+        Item(Icons.Rounded.Wallpaper, "Hintergrund", null) {}
+        FlowRow(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BgMode.entries.forEach { m ->
+                FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
+            }
+        }
+        Item(Icons.Rounded.Lyrics, "Lyrics", "Songtext läuft mit der Musik mit (braucht Internet)") {
+            Switch(s.showLyrics, { v -> Prefs.update { it.copy(showLyrics = v) } })
+        }
+        Item(Icons.Rounded.Title, "Songtitel einblenden", "Titel und Künstler unter der Platte") {
+            Switch(s.showTitle, { v -> Prefs.update { it.copy(showTitle = v) } })
+        }
+        Item(Icons.Rounded.ScreenRotation, "Bildschirm drehen", null) {}
+        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Orientation.entries.forEach { o ->
+                FilterChip(selected = s.orientation == o, onClick = { Prefs.update { it.copy(orientation = o) } }, label = { Text(o.label) })
+            }
+        }
+        Item(Icons.Rounded.MusicNote, "Mit Plattenspieler starten", "Beim Öffnen direkt die Platte im Vollbild zeigen") {
+            Switch(s.showcaseOnStart, { v -> Prefs.update { it.copy(showcaseOnStart = v) } })
         }
 
-        Group("Widgets") {
-            Toggle("Drehende Widgets", "Platte im Widget dreht sich (etwas mehr Akku)", s.animateWidgets) { v -> Prefs.update { it.copy(animateWidgets = v) } }
-            Text(
-                "Widget direkt auf den Startbildschirm legen:",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pinWidget(context, VinylWidgetSmall::class.java) }) { Text("Klein") }
-                OutlinedButton(onClick = { pinWidget(context, VinylWidgetMedium::class.java) }) { Text("Mittel") }
-                OutlinedButton(onClick = { pinWidget(context, VinylWidgetLarge::class.java) }) { Text("Groß") }
-            }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                OutlinedButton(onClick = { pinWidget(context, VinylWidgetScene::class.java) }) { Text("Plattenhülle (Cover + Platte)") }
-            }
-            Spacer(Modifier.height(8.dp))
+        Section("Widgets & mehr")
+        Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "4 Größen zur Auswahl") {
+            OutlinedButton(onClick = { widgetDialog = true }) { Text("Hinzufügen") }
+        }
+        Item(Icons.Rounded.Tune, "Widgets drehen sich", "Sieht lebendiger aus, braucht etwas mehr Akku") {
+            Switch(s.animateWidgets, { v -> Prefs.update { it.copy(animateWidgets = v) } })
+        }
+        Item(Icons.Rounded.Bedtime, "Bildschirmschoner", "Platte zeigen, während das Gerät lädt") {
+            OutlinedButton(onClick = {
+                runCatching { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) }
+                    .onFailure { Toast.makeText(context, "Auf diesem Gerät nicht verfügbar", Toast.LENGTH_SHORT).show() }
+            }) { Text("Öffnen") }
+        }
+        if (st.hasPermission && batteryOk) {
+            Item(Icons.Rounded.BatteryChargingFull, "Alles eingerichtet", "Musik-Erkennung und Hintergrund sind erlaubt") {}
         }
 
-        Group("Über") {
-            ListItem(
-                headlineContent = { Text("Vynl 1.1") },
-                supportingContent = { Text("Dein Musik-Player als Plattenspieler. Funktioniert mit jeder Musik-App, komplett offline, ohne Werbung und Tracking.") },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-        }
+        Section("So bedienst du Vynl")
+        Text(
+            "• Einmal tippen: Bedienung ein-/ausblenden\n" +
+                "• Doppelt tippen: Play / Pause\n" +
+                "• Wischen: nächster / vorheriger Song\n" +
+                "• Tonarm ziehen: auflegen = abspielen, wegziehen = Pause\n" +
+                "• Wo du den Tonarm absetzt, springt der Song hin",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Spacer(Modifier.height(20.dp))
+        Text("Vynl 1.2 · offline, ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }
-}
 
-@Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp))
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(vertical = 8.dp)) { content() }
+    if (widgetDialog) {
+        AlertDialog(
+            onDismissRequest = { widgetDialog = false },
+            title = { Text("Welches Widget?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        Triple("Plattenhülle", "Cover mit herausfahrender Platte (groß, quer)", VinylWidgetScene::class.java),
+                        Triple("Player", "Platte, Titel und Knöpfe", VinylWidgetMedium::class.java),
+                        Triple("Plattenspieler", "Große Platte mit Fortschritt", VinylWidgetLarge::class.java),
+                        Triple("Platte", "Nur die drehende Platte (klein)", VinylWidgetSmall::class.java),
+                    ).forEach { (t, d, cls) ->
+                        TextButton(onClick = { widgetDialog = false; pinWidget(context, cls) }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(t, fontWeight = FontWeight.SemiBold)
+                                Text(d, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { widgetDialog = false }) { Text("Abbrechen") } },
+        )
     }
 }
 
 @Composable
-private fun Toggle(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(sub) },
-        trailingContent = { Switch(checked, onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun Section(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 4.dp))
 }
 
 @Composable
-private fun StatusRow(ok: Boolean, title: String, sub: String, action: String, onClick: () -> Unit) {
-    ListItem(
-        leadingContent = {
-            Icon(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline, null,
-                tint = if (ok) Color(0xFF7ED957) else MaterialTheme.colorScheme.primary)
-        },
-        headlineContent = { Text(title) },
-        supportingContent = { Text(sub) },
-        trailingContent = { if (!ok) OutlinedButton(onClick = onClick) { Text(action) } },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+private fun Item(icon: ImageVector, title: String, sub: String?, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(32.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
+    }
 }
 
 @SuppressLint("BatteryLife")

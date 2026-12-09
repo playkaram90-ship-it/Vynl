@@ -268,6 +268,9 @@ object MediaHub {
         if (c.isPlayingNow()) c.transportControls.pause() else c.transportControls.play()
     }
 
+    fun play() { (controller ?: run { refresh(); controller })?.transportControls?.play() }
+    fun pause() { controller?.transportControls?.pause() }
+
     fun next() { (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
     fun previous() { (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
     fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
