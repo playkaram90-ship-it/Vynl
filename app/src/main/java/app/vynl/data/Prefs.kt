@@ -45,6 +45,9 @@ enum class ClockPos(val label: String) {
     TOP_LEFT("Oben links"), TOP_CENTER("Oben Mitte"), TOP_RIGHT("Oben rechts"), BOTTOM_LEFT("Unten links"), BOTTOM_RIGHT("Unten rechts"),
 }
 
+/** Small song title + artist under the cover. */
+enum class SongInfo(val label: String) { OFF("Aus"), PLAIN("Schlicht"), GRADIENT("Farbverlauf") }
+
 /** Light that moves with the music around the record. */
 enum class Visualizer(val label: String) { OFF("Aus"), GLOW("Leuchtring"), BARS("Balken"), WAVE("Welle") }
 
@@ -141,6 +144,7 @@ data class Settings(
     val dust: Float = 0f,
     /** Every song gets its own look (always the same one for the same song). */
     val autoLook: Boolean = false,
+    val songInfo: SongInfo = SongInfo.GRADIENT,
     /** Own background photo: how blurry (0 = sharp) and how much darker. */
     val photoBlur: Float = 0.25f,
     val photoDim: Float = 0.15f,
@@ -216,6 +220,7 @@ object Prefs {
             vizColor = sp.getInt("vizColor", d.vizColor),
             dust = sp.getFloat("dust", d.dust),
             autoLook = sp.getBoolean("autoLook", d.autoLook),
+            songInfo = enumOr(sp.getString("songInfo", null), d.songInfo),
             photoBlur = sp.getFloat("photoBlur", d.photoBlur),
             photoDim = sp.getFloat("photoDim", d.photoDim),
         )
@@ -279,6 +284,7 @@ object Prefs {
             .putInt("vizColor", n.vizColor)
             .putFloat("dust", n.dust)
             .putBoolean("autoLook", n.autoLook)
+            .putString("songInfo", n.songInfo.name)
             .putFloat("photoBlur", n.photoBlur)
             .putFloat("photoDim", n.photoDim)
             .apply()

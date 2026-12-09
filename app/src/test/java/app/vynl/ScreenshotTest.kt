@@ -788,6 +788,22 @@ class ScreenshotTest {
         Prefs.update { Settings() }
     }
 
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun songInfoTablet() {
+        playingWith(purpleArt(), "Midnight Rain", "Nova & The Lights")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.GRADIENT, selectedDesignId = "preset_auto_galaxy", showLyrics = true, showClock = true,
+            clockPos = app.vynl.data.ClockPos.TOP_CENTER, clockScale = 0.5f, coverFrame = app.vynl.data.CoverFrame.METAL, tonearmStyle = app.vynl.data.TonearmStyle.BLACK_GOLD) }
+        manualShot("song_info")
+    }
+
+    @Test
+    fun songInfoPhone() {
+        playingWith(greenArt(), "Green Hours", "Mira")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral", songInfo = app.vynl.data.SongInfo.PLAIN) }
+        manualShot("song_info_phone")
+    }
+
     @Test fun discs() {
         val art = fakeArt()
         Presets.all.forEach { d ->

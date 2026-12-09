@@ -102,6 +102,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -552,6 +553,36 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             }
             if (settings.showTonearm) {
                 if (l.vertical) rotate(90f, Offset(cx, cy)) { drawTonearm(cx, cy, r, arm, settings.tonearmStyle) } else drawTonearm(cx, cy, r, arm, settings.tonearmStyle)
+            }
+        }
+
+        // small title + artist under the cover (in portrait under the record), plain or in the cover's colours
+        if (settings.songInfo != app.vynl.data.SongInfo.OFF && !only && track != null && !(settings.showTitle && !lyricsOn)) {
+            val gap = with(density) { 12.dp.toPx() }
+            val sw = base.sleeve.width()
+            val (x0, y0, boxW) = if (base.vertical) Triple(base.cx + ox - base.r, base.cy + oy + base.r + gap, base.r * 2)
+                else Triple(base.sleeve.left + ox, base.sleeve.bottom + oy + gap, sw)
+            val titleSp = with(density) { (sw * 0.052f).toSp() }.value.coerceIn(12f, 24f)
+            val infoAlpha = ((slide.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            val (c1, c2) = remember(art, onBg) { autoLyricsColors(art, onBg.red > 0.5f).let { Color(it.first) to Color(it.second) } }
+            val gradient = settings.songInfo == app.vynl.data.SongInfo.GRADIENT
+            val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2))
+            Column(
+                Modifier.offset { IntOffset(x0.roundToInt(), y0.roundToInt()) }.width(with(density) { boxW.toDp() })
+                    .graphicsLayer { alpha = infoAlpha },
+                horizontalAlignment = if (base.vertical) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                val tStyle = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(titleSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = FontWeight.SemiBold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.01f, androidx.compose.ui.unit.TextUnitType.Em))
+                val aStyle = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(titleSp * 0.78f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(0.04f, androidx.compose.ui.unit.TextUnitType.Em))
+                if (gradient) {
+                    Text(track.title, style = tStyle.copy(brush = brush), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = aStyle.copy(brush = brush, alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text(track.title, style = tStyle, color = onBg.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = aStyle, color = onBg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
 

@@ -60,6 +60,8 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
                 row.forEach { q -> LayoutChip(q.label, false, g, Modifier.weight(1f)) { set(q.apply) } }
             }
         }
+        Text("Titel & Interpret unter dem Cover", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(app.vynl.data.SongInfo.entries.map { it.label }, settings.songInfo.ordinal, g) { i -> set { it.copy(songInfo = app.vynl.data.SongInfo.entries[i]) } }
         Segmented(listOf("Platte hinten", "Platte vorne"), if (settings.discOnTop) 1 else 0, g) { i -> set { it.copy(discOnTop = i == 1) } }
 
         SliderRow("Platte  ·  ${(settings.discScale * 100).roundToInt()} %", settings.discScale, 0.6f..1.45f, g) { v -> set { it.copy(discScale = v) } }
