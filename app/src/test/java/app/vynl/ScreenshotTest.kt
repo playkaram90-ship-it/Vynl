@@ -201,7 +201,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 300f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText("Auto Marmor", substring = true).performClick()
+        openCat("Platten")
         compose.mainClock.advanceTimeBy(1500)
         compose.activityRule.scenario.onActivity { a ->
             val v = a.window.decorView
@@ -236,7 +236,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2500)
         compose.onRoot().performTouchInput { click(Offset(300f, 300f)) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText("Farben", substring = true).performClick()
+        openCat("Farben")
         compose.mainClock.advanceTimeBy(800)
         // drag in the colour field -> record changes live
         val tab = compose.onNodeWithText("Vinyl").fetchSemanticsNode().boundsInRoot
@@ -851,7 +851,7 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2300)
         compose.onRoot().performTouchInput { click(Offset(1150f, 400f)); advanceEventTime(120); click(Offset(1152f, 402f)); advanceEventTime(150); click(Offset(1150f, 400f)) }
         compose.mainClock.advanceTimeBy(200)
-        compose.onNodeWithText("10 s  ⏩").assertExists()
+        compose.onNodeWithText("+10 s").assertExists()
         shootRaw("double_tap_seek")
         Prefs.update { Settings() }
     }
@@ -971,7 +971,7 @@ class ScreenshotTest {
         // quick chip opens the clock style, with a way back
         compose.onNodeWithText("Uhr").performClick()
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithText("‹  Zurück zum Anordnen").assertExists()
+        compose.onNodeWithText("Zurück zum Anordnen").assertExists()
         Thread.sleep(1500); compose.mainClock.advanceTimeBy(800)
         shootRaw("arrange_clock_colors")
         Prefs.update { Settings() }
