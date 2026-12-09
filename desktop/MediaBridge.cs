@@ -26,6 +26,8 @@ namespace Vinyla
         private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
         private readonly HashSet<GlobalSystemMediaTransportControlsSession> _hooked = new HashSet<GlobalSystemMediaTransportControlsSession>();
         private System.Threading.Timer _timer;
+        private bool _artFound;
+        private int _artTries;
         private string _pinned;          // source the user picked by hand (null = automatic)
         private string _artKey;          // song whose cover was sent last
         private string _lastSentSession;
@@ -204,13 +206,17 @@ namespace Vinyla
                         hasTimeline = dur > 0,
                     },
                 }));
-                if ((key != _artKey || _dirtyProps) && props != null)
+                // read the cover when the song changes; browsers often give the picture a moment after the title, so try again until there is one
+                bool newSong = key != _artKey;
+                if (newSong) { _artKey = key; _artFound = false; _artTries = 0; }
+                if (props != null && (newSong || (!_artFound && (_dirtyProps || _artTries < 8))))
                 {
                     _dirtyProps = false;
-                    if (key != _artKey)
+                    _artTries++;
+                    var data = await ReadArt(props);
+                    if (data != null || newSong)
                     {
-                        _artKey = key;
-                        var data = await ReadArt(props);
+                        _artFound = data != null;
                         _send(JsonSerializer.Serialize(new { type = "art", key, data }));
                     }
                 }
@@ -326,6 +332,9 @@ namespace Vinyla
             await Task.Delay(150);
             Kick();
         }
+
+        /// <summary>Sends everything again (the page was loaded anew).</summary>
+        public void Resend() { _artKey = null; _dirtyProps = true; Kick(); }
 
         public void Dispose() { _timer?.Dispose(); }
     }

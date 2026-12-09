@@ -135,7 +135,8 @@ namespace Vinyla
             var uri = new Uri(e.Request.Uri);
             var path = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
             if (path.Length == 0) path = "index.html";
-            var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("web/" + path);
+            var asm = Assembly.GetExecutingAssembly();
+            var stream = asm.GetManifestResourceStream("web/" + path) ?? asm.GetManifestResourceStream("web\\" + path.Replace('/', '\\'));
             if (stream == null)
             {
                 e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
@@ -190,6 +191,7 @@ namespace Vinyla
                         _media = new MediaBridge(Post);
                         await _media.StartAsync();
                     }
+                    else _media.Resend();
                     break;
                 case "fullscreen": SetFullscreen(m.TryGetProperty("on", out var on) ? on.GetBoolean() : !_fullscreen); break;
                 case "topmost": TopMost = m.TryGetProperty("on", out var t) && t.GetBoolean(); break;

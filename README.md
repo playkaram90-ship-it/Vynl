@@ -198,6 +198,23 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Statistik** – Songs & Hörzeit heute / 7 Tage / gesamt, Wochen-Diagramm, Top-Songs und Top-Künstler.
 - Komplett offline, keine Werbung, kein Tracking.
 
+## Vinyla für Windows (PC / Laptop)
+
+Fertig zum Weitergeben: [`pc/Vinyla-PC-1.0.zip`](pc/Vinyla-PC-1.0.zip) – entpacken, `Vinyla.exe` starten, fertig (Anleitung liegt bei).
+
+- **Musik-Verbindung ohne Login:** Vinyla liest die Windows-Mediensteuerung („Wird gerade wiedergegeben“ im Lautstärke-Fenster).
+  Damit klappen die Spotify-App, YouTube und YouTube Music in Chrome/Edge/Firefox/Opera/Brave, Apple Music, Deezer, TIDAL, VLC usw.
+  Titel, Künstler, Cover, Position, Play/Pause/Weiter/Spulen kommen von dort.
+- **Gleiche Optik wie auf Android:** alle Platten (gleiche IDs), Hintergründe, 11 Lyrics-Stile, Uhr mit Effekten, Nachtuhr
+  (Doppelklick auf die Uhr), Musik-Licht, Glas-Effekte, Layout, Tempo, eigene Platten und eigenes Hintergrundbild.
+- **Looks** wandern per `VINYLA1:`-Code zwischen PC und Handy/Tablet (gleiche Einstellungs-Namen).
+- Tasten: Leertaste, ←/→, F (Vollbild), L, S (Studio), U, N, Esc.
+- Nicht am PC: Google-Sync, Widgets, Plattenregal/Statistik.
+
+Technik: `desktop/` – kleines WinForms-Fenster mit WebView2 (Edge-Engine), die Oberfläche (`desktop/web/`) steckt in der exe.
+Bauen (geht auch unter Linux): `cd desktop && dotnet publish -c Release` → eine einzelne `Vinyla.exe` (Windows 10 1809+ / 11, x64).
+Zum Ausprobieren ohne Windows: `desktop/web` mit einem lokalen Webserver öffnen, `?mock` spielt einen Demo-Song.
+
 ## Einrichtung auf dem Handy
 
 1. APK installieren (Installation aus unbekannten Quellen erlauben).
