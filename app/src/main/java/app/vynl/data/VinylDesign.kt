@@ -1,0 +1,74 @@
+package app.vynl.data
+
+import org.json.JSONObject
+import java.util.UUID
+
+enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpacity: Boolean) {
+    CLASSIC("Klassisch", false, false),
+    COLOR("Farbig", false, true),
+    SPLATTER("Splatter", true, true),
+    MARBLE("Marmor", true, true),
+    SPLIT("Zweifarbig", true, true),
+    GALAXY("Galaxie", true, false),
+    PICTURE("Bild-Vinyl", false, false),
+}
+
+enum class LabelMode(val label: String) { COVER("Albumcover"), COLOR("Farbiges Label") }
+
+data class VinylDesign(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Mein Vinyl",
+    val style: VinylStyle = VinylStyle.CLASSIC,
+    val baseColor: Int = 0xFF151515.toInt(),
+    val accent1: Int = 0xFFFF4F8B.toInt(),
+    val accent2: Int = 0xFF3FD0FF.toInt(),
+    val opacity: Float = 0.9f,
+    val labelMode: LabelMode = LabelMode.COVER,
+    val labelColor: Int = 0xFFFFB547.toInt(),
+    val labelTextColor: Int = 0xFF1A1A1A.toInt(),
+    val seed: Int = 7,
+    val builtIn: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("name", name).put("style", style.name)
+        .put("base", baseColor).put("a1", accent1).put("a2", accent2)
+        .put("opacity", opacity.toDouble()).put("label", labelMode.name)
+        .put("labelColor", labelColor).put("labelText", labelTextColor).put("seed", seed)
+
+    companion object {
+        fun fromJson(o: JSONObject) = VinylDesign(
+            id = o.getString("id"),
+            name = o.optString("name", "Vinyl"),
+            style = runCatching { VinylStyle.valueOf(o.getString("style")) }.getOrDefault(VinylStyle.CLASSIC),
+            baseColor = o.optInt("base"),
+            accent1 = o.optInt("a1"),
+            accent2 = o.optInt("a2"),
+            opacity = o.optDouble("opacity", 0.9).toFloat(),
+            labelMode = runCatching { LabelMode.valueOf(o.getString("label")) }.getOrDefault(LabelMode.COVER),
+            labelColor = o.optInt("labelColor"),
+            labelTextColor = o.optInt("labelText"),
+            seed = o.optInt("seed", 7),
+        )
+    }
+}
+
+object Presets {
+    const val CLASSIC_ID = "preset_classic"
+    val all = listOf(
+        VinylDesign(CLASSIC_ID, "Klassisch Schwarz", VinylStyle.CLASSIC, builtIn = true),
+        VinylDesign("preset_cherry", "Kirschrot", VinylStyle.COLOR, baseColor = 0xFFC8102E.toInt(), opacity = 0.82f, builtIn = true),
+        VinylDesign("preset_neon", "Neon Splatter", VinylStyle.SPLATTER, baseColor = 0xFF111111.toInt(),
+            accent1 = 0xFFFF3D9A.toInt(), accent2 = 0xFF2CE6FF.toInt(), opacity = 1f, seed = 11, builtIn = true),
+        VinylDesign("preset_ocean", "Ozean Marmor", VinylStyle.MARBLE, baseColor = 0xFF0B3D63.toInt(),
+            accent1 = 0xFF5FD3E8.toInt(), accent2 = 0xFFF2F2F2.toInt(), opacity = 0.95f, seed = 4, builtIn = true),
+        VinylDesign("preset_sunset", "Sonnenuntergang", VinylStyle.SPLIT, baseColor = 0xFFFF7A2F.toInt(),
+            accent1 = 0xFF7B2CBF.toInt(), accent2 = 0xFFFFD166.toInt(), opacity = 0.9f, builtIn = true),
+        VinylDesign("preset_galaxy", "Galaxie", VinylStyle.GALAXY, baseColor = 0xFF090A1F.toInt(),
+            accent1 = 0xFF8E5CFF.toInt(), accent2 = 0xFF29B6F6.toInt(), seed = 21, builtIn = true),
+        VinylDesign("preset_picture", "Bild-Vinyl", VinylStyle.PICTURE, labelMode = LabelMode.COLOR,
+            labelColor = 0xFF111111.toInt(), labelTextColor = 0xFFFFFFFF.toInt(), builtIn = true),
+        VinylDesign("preset_gold", "Goldene Schallplatte", VinylStyle.COLOR, baseColor = 0xFFD4A537.toInt(),
+            opacity = 1f, labelMode = LabelMode.COLOR, labelColor = 0xFF7A0019.toInt(),
+            labelTextColor = 0xFFF5D67B.toInt(), builtIn = true),
+    )
+}

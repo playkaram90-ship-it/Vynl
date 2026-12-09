@@ -1,0 +1,287 @@
+package app.vynl.music
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.app.NotificationManagerCompat
+import app.vynl.data.Prefs
+import app.vynl.data.StatsStore
+import app.vynl.widget.WidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+data class Track(
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val art: Bitmap?,
+) {
+    val key get() = "${artist.lowercase()}|${title.lowercase()}"
+}
+
+data class PlayerState(
+    val track: Track? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0,
+    val updateTime: Long = 0,
+    val speed: Float = 1f,
+    val packageName: String? = null,
+    val appLabel: String? = null,
+    val hasPermission: Boolean = false,
+    val canSeek: Boolean = false,
+) {
+    fun currentPosition(now: Long = SystemClock.elapsedRealtime()): Long {
+        val p = if (isPlaying) positionMs + ((now - updateTime) * speed).toLong() else positionMs
+        val d = track?.durationMs ?: 0
+        return if (d > 0) p.coerceIn(0, d) else p.coerceAtLeast(0)
+    }
+
+    fun progress(): Float {
+        val d = track?.durationMs ?: 0
+        return if (d > 0) currentPosition().toFloat() / d else 0f
+    }
+}
+
+object MediaHub {
+    private lateinit var app: Context
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var controller: MediaController? = null
+    private var listenerRegistered = false
+
+    private var artKey: String? = null
+    private var artCache: Bitmap? = null
+
+    // statistics bookkeeping
+    private var statKey: String? = null
+    private var statPlayedMs = 0L
+    private var statCounted = false
+
+    /** Advances while music plays; used for widget animation frames. */
+    var widgetAngle = 0f
+        private set
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        refresh()
+        if (android.os.Build.FINGERPRINT == "robolectric") return // no background ticker in tests
+        scope.launch {
+            var n = 0
+            while (isActive) {
+                delay(1000)
+                n++
+                tick(n)
+            }
+        }
+    }
+
+    /** Only for screenshot tests. */
+    fun setStateForTest(s: PlayerState) { _state.value = s }
+
+    fun hasNotificationAccess(context: Context = app): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
+        onSessions(list ?: emptyList())
+    }
+
+    /** (Re)connects to the system media sessions. Safe to call often. */
+    fun refresh() {
+        if (!::app.isInitialized) return
+        if (!hasNotificationAccess()) {
+            if (_state.value.hasPermission || controller != null) {
+                setController(null)
+            }
+            _state.value = PlayerState(hasPermission = false)
+            return
+        }
+        val msm = app.getSystemService(MediaSessionManager::class.java) ?: return
+        val comp = ComponentName(app, MediaListenerService::class.java)
+        try {
+            if (!listenerRegistered) {
+                msm.addOnActiveSessionsChangedListener(sessionsListener, comp, main)
+                listenerRegistered = true
+            }
+            onSessions(msm.getActiveSessions(comp))
+        } catch (e: SecurityException) {
+            listenerRegistered = false
+            _state.value = PlayerState(hasPermission = false)
+        }
+    }
+
+    private fun MediaController.isPlayingNow(): Boolean {
+        val s = playbackState?.state
+        return s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING
+    }
+
+    private fun onSessions(list: List<MediaController>) {
+        val best = list.firstOrNull { it.isPlayingNow() } ?: list.firstOrNull()
+        val cur = controller
+        val curAlive = cur != null && list.any { it.sessionToken == cur.sessionToken }
+        if (curAlive && (cur!!.isPlayingNow() || best?.isPlayingNow() != true)) {
+            publish()
+            return
+        }
+        setController(best)
+    }
+
+    private val callback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
+        override fun onSessionDestroyed() {
+            setController(null)
+            refresh()
+        }
+    }
+
+    private fun setController(c: MediaController?) {
+        controller?.unregisterCallback(callback)
+        controller = c
+        c?.registerCallback(callback, main)
+        publish()
+    }
+
+    private fun publish() {
+        val c = controller
+        if (c == null) {
+            _state.value = PlayerState(hasPermission = hasNotificationAccess())
+            onChanged()
+            return
+        }
+        val ps = c.playbackState
+        val track = c.metadata?.let { buildTrack(it) }
+        _state.value = PlayerState(
+            track = track,
+            isPlaying = c.isPlayingNow(),
+            positionMs = ps?.position ?: 0,
+            updateTime = ps?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
+            speed = ps?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            packageName = c.packageName,
+            appLabel = appLabel(c.packageName),
+            hasPermission = true,
+            canSeek = (ps?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L,
+        )
+        onChanged()
+    }
+
+    private fun onChanged() {
+        val key = _state.value.track?.key
+        if (key != statKey) {
+            statKey = key
+            statPlayedMs = 0
+            statCounted = false
+        }
+        WidgetUpdater.requestUpdate(app)
+    }
+
+    private fun buildTrack(md: MediaMetadata): Track? {
+        val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: ""
+        val artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
+        val album = md.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        if (title.isBlank() && artist.isBlank()) return null
+        val duration = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
+
+        val rawArt = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val uri = md.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: md.getString(MediaMetadata.METADATA_KEY_ART_URI)
+            ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+        val key = "$title|$artist|$album|${rawArt?.generationId}|${rawArt?.width}|$uri"
+        if (key != artKey) {
+            artKey = key
+            artCache = (rawArt ?: uri?.let { loadUri(it) })?.let { scale(it) }
+        }
+        return Track(title, artist, album, duration, artCache)
+    }
+
+    private fun loadUri(s: String): Bitmap? = runCatching {
+        val uri = Uri.parse(s)
+        if (uri.scheme !in setOf("content", "file", "android.resource")) return null
+        app.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+
+    private fun scale(b: Bitmap): Bitmap? = runCatching {
+        if (b.isRecycled) return null
+        val max = 640
+        val src = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+        if (src.width <= max && src.height <= max) src.copy(Bitmap.Config.ARGB_8888, false)
+        else {
+            val f = max.toFloat() / maxOf(src.width, src.height)
+            Bitmap.createScaledBitmap(src, (src.width * f).toInt().coerceAtLeast(1), (src.height * f).toInt().coerceAtLeast(1), true)
+        }
+    }.getOrNull()
+
+    private fun appLabel(pkg: String): String = runCatching {
+        val pm = app.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
+    private fun tick(n: Int) {
+        val s = _state.value
+        val t = s.track
+        if (s.isPlaying && t != null) {
+            StatsStore.addListening(t.title, t.artist, 1000)
+            statPlayedMs += 1000
+            val threshold = if (t.durationMs > 0) minOf(30_000L, t.durationMs / 2) else 30_000L
+            if (!statCounted && statPlayedMs >= threshold) {
+                statCounted = true
+                StatsStore.countPlay(t.title, t.artist)
+            }
+            if (Prefs.settings.value.animateWidgets && n % 2 == 0) {
+                widgetAngle = (widgetAngle + 24f) % 360f
+                WidgetUpdater.requestUpdate(app)
+            } else if (n % 10 == 0) {
+                WidgetUpdater.requestUpdate(app) // keep widget progress bars fresh
+            }
+        }
+        if (n % 5 == 0 && (!s.isPlaying || controller == null)) refresh()
+    }
+
+    // ---- Controls ----
+    fun playPause() {
+        val c = controller ?: run { refresh(); controller } ?: return
+        if (c.isPlayingNow()) c.transportControls.pause() else c.transportControls.play()
+    }
+
+    fun next() { (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
+    fun previous() { (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
+    fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
+
+    fun openPlayer(context: Context) {
+        val c = controller
+        runCatching {
+            val pi = c?.sessionActivity
+            if (pi != null) { pi.send(); return }
+            val pkg = c?.packageName ?: return
+            context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(it)
+            }
+        }
+    }
+}

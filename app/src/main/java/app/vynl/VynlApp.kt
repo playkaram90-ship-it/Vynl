@@ -1,0 +1,17 @@
+package app.vynl
+
+import android.app.Application
+import app.vynl.data.DesignStore
+import app.vynl.data.Prefs
+import app.vynl.data.StatsStore
+import app.vynl.music.MediaHub
+
+class VynlApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Prefs.init(this)
+        DesignStore.init(this)
+        StatsStore.init(this)
+        MediaHub.init(this)
+    }
+}
