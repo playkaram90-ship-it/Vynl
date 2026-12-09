@@ -20,8 +20,8 @@ android {
         applicationId = "app.vynl"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "2.15.0"
+        versionCode = 28
+        versionName = "2.16.0"
     }
 
     signingConfigs {

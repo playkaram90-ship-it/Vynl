@@ -114,12 +114,15 @@ fun CrateDialog(onDismiss: () -> Unit) {
         }
         var searchOpen by remember { mutableStateOf(false) }
         if (searchOpen) PlaySongDialog { searchOpen = false }
+        var shelfOpen by remember { mutableStateOf(false) }
+        if (shelfOpen) ShelfDialog { shelfOpen = false }
         CrateContent(
             records = records,
             loader = { r -> if (now != null && r.key == StatsStore.songKey(now.title, now.artist)) now.art ?: CoverCache.load(r.title, r.artist) else CoverCache.load(r.title, r.artist) },
             reloadKey = version,
             onClose = onDismiss,
             onSearch = { searchOpen = true },
+            onShelf = { shelfOpen = true },
             onPlay = { r -> MediaHub.playFromSearch(context, "${r.artist} ${r.title}".trim(), r.title, r.artist) },
             onQueue = { r -> if (app.vynl.music.SongQueue.add(r.title, r.artist)) "Auf der Warteliste ✓ – kommt nach diesem Song" else "Steht schon auf der Warteliste" },
         )
@@ -164,6 +167,7 @@ fun CrateContent(
     onSearch: () -> Unit,
     onPlay: (CrateRecord) -> String,
     onQueue: ((CrateRecord) -> String)? = null,
+    onShelf: (() -> Unit)? = null,
     reloadKey: Int = 0,
     startIndex: Int = 0,
     pulledPreview: Float = 0f,
@@ -382,7 +386,10 @@ fun CrateContent(
                 Text("Plattenkiste", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text("Deine zuletzt gehörten Songs", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onShelf != null) Text("Regal", color = Color(0xFF1A110C), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color(0xFFFFD9A0))
+                        .clickable(onClick = onShelf).testTag("openShelf").padding(horizontal = 14.dp, vertical = 10.dp))
                 IconButton(onClick = onSearch, modifier = Modifier.glass(GlassColors(true), androidx.compose.foundation.shape.CircleShape)) {
                     Icon(Icons.Rounded.Search, "Song suchen", tint = Color.White)
                 }
@@ -397,7 +404,7 @@ fun CrateContent(
 private const val SLEEVE_PX = 420
 
 /** Pre-renders a cardboard sleeve: cover (or a generated one), gloss, wear ring, edge. */
-private fun renderSleeve(art: Bitmap?, rec: CrateRecord): Bitmap {
+internal fun renderSleeve(art: Bitmap?, rec: CrateRecord): Bitmap {
     val n = SLEEVE_PX
     val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(b)
@@ -441,7 +448,7 @@ private fun renderSleeve(art: Bitmap?, rec: CrateRecord): Bitmap {
 }
 
 /** Pre-renders the black record that slides out of the sleeve, with the cover as label. */
-private fun renderRecord(art: Bitmap?, rec: CrateRecord): Bitmap {
+internal fun renderRecord(art: Bitmap?, rec: CrateRecord): Bitmap {
     val n = SLEEVE_PX
     val b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(b)

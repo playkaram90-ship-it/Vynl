@@ -422,6 +422,74 @@ class ScreenshotTest {
         app.vynl.music.SongQueue.clear()
     }
 
+    private fun shelfItems(): List<app.vynl.ui.ShelfItem> {
+        val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
+        val names = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
+            "Get Lucky" to "Daft Punk", "Purple Haze" to "Nova", "Wanderer" to "Emahoy Tsege", "Green Light" to "Lorde", "Sunset" to "Kavinsky",
+            "قصاد عيني" to "عمرو دياب", "Diaspora" to "Unknown", "Instant Crush" to "Daft Punk", "Ribs" to "Lorde")
+        return names.mapIndexed { i, (t, a) ->
+            val art = arts[i % arts.size]
+            val dom = art?.let { app.vynl.render.ColorUtil.dominant(it) }
+            val hsv = FloatArray(3).also { if (dom != null) android.graphics.Color.colorToHSV(dom, it) }
+            app.vynl.ui.ShelfItem(app.vynl.data.SongStat(t, a, 40 - i * 3, (40 - i * 3) * 200_000L), art, if (dom == null || hsv[1] < 0.12f) -1f else hsv[0], hsv[2])
+        }
+    }
+
+    @Test
+    fun shelfPhone() {
+        compose.setContent { VynlTheme { app.vynl.ui.ShelfContent(shelfItems(), onClose = {}) } }
+        shootRaw("shelf_phone")
+        compose.onNodeWithTag("shelfSort_ARTIST").performClick(); compose.waitForIdle()
+        shootRaw("shelf_artist")
+        compose.onNodeWithTag("shelfSort_COLOR").performClick(); compose.waitForIdle()
+        shootRaw("shelf_color")
+        compose.onNodeWithTag("shelf_Blossom").performClick()
+        compose.mainClock.advanceTimeBy(2500)
+        shootRaw("shelf_pulled")
+        compose.onNodeWithTag("shelfPlay").assertExists()
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun shelfTablet() {
+        compose.setContent { VynlTheme { app.vynl.ui.ShelfContent(shelfItems(), onClose = {}) } }
+        shootRaw("shelf_tablet")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun dreamMode() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        val now = SystemClock.elapsedRealtime()
+        app.vynl.music.SleepTimer.setDreamForTest(app.vynl.music.SleepTimer.Dream(now - 20 * 60_000L, now + 10 * 60_000L))
+        shoot("dream_mid") { app.vynl.ui.ShowcaseScreen() }
+        app.vynl.music.SleepTimer.cancel()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun dreamDone() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        val now = SystemClock.elapsedRealtime()
+        app.vynl.music.SleepTimer.setDreamForTest(app.vynl.music.SleepTimer.Dream(now - 30 * 60_000L, now, done = true))
+        shoot("dream_done") { app.vynl.ui.ShowcaseScreen() }
+        app.vynl.music.SleepTimer.cancel()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun colorSourceSwitch() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, selectedDesignId = "preset_auto_floral") }
+        manualShot("color_source", listOf(" Hintergrund"))
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.PHOTO, autoMatch = true) }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Cover").performClick(); compose.mainClock.advanceTimeBy(300)
+        assertTrue("colours from cover", Prefs.settings.value.colorFromCover)
+        Prefs.update { Settings() }
+    }
+
     private fun crateShot(name: String, pulled: Float) {
         val arts = listOf(fakeArt(), blueArt(), pinkArt(), null, purpleArt(), greyArt(), greenArt(), fakeArt(), null, blueArt())
         val recs = listOf("Midnight Drive" to "The Neon Lights", "Edlarean Moonrise" to "Barry Walker Jr.", "Blossom" to "Lena Rose",
@@ -486,6 +554,24 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsWaveBeside() = lyricsModeShot("lyrics_wave", app.vynl.data.LyricsMode.WAVE, false, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyStory() = lyricsModeShot("lyrics_only_story", app.vynl.data.LyricsMode.STORY, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsStoryArabic() = lyricsModeShot("lyrics_story_arabic", app.vynl.data.LyricsMode.STORY, false, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyType() = lyricsModeShot("lyrics_only_type", app.vynl.data.LyricsMode.TYPE, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsTypeArabic() = lyricsModeShot("lyrics_type_arabic", app.vynl.data.LyricsMode.TYPE, true, true)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsOnlyKaraoke() = lyricsModeShot("lyrics_only_karaoke", app.vynl.data.LyricsMode.KARAOKE, true, false)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsKaraokeArabic() = lyricsModeShot("lyrics_karaoke_arabic", app.vynl.data.LyricsMode.KARAOKE, false, true)
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsOnlyList() = lyricsModeShot("lyrics_only_list", app.vynl.data.LyricsMode.LIST, true, false)

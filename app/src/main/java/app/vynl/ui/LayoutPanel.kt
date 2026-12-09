@@ -169,11 +169,19 @@ fun AutoMatchSwitch(g: GlassColors, onInteract: () -> Unit = {}) {
         Text(
             when {
                 !s.autoMatch -> "Aus: deine eigenen Farben bleiben, egal welches Lied läuft."
+                photo && s.colorFromCover -> "Lyrics, Uhr, Licht und Rahmen nehmen die Farben aus dem Cover – dein Bild bleibt trotzdem im Hintergrund."
                 photo -> "Lyrics, Uhr, Licht und Rahmen nehmen die Farben aus deinem Hintergrundbild."
                 else -> "Lyrics, Uhr, Licht und Rahmen nehmen die Farben aus dem Cover – bei jedem Lied neu."
             },
             color = g.subtle, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 2.dp),
         )
+        // gallery photo behind: choose where the colours come from - some covers just have the better colours
+        if (photo && s.autoMatch) {
+            Text("Farben von", color = g.subtle, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp))
+            Segmented(listOf("Hintergrundbild", "Cover"), if (s.colorFromCover) 1 else 0, g, Modifier.testTag("colorSource")) { i ->
+                onInteract(); Prefs.update { it.copy(colorFromCover = i == 1) }
+            }
+        }
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import app.vynl.data.ClockEffect
 import app.vynl.data.ClockFont
@@ -133,6 +134,20 @@ fun ClockPanel(settings: Settings, art: Bitmap?, g: GlassColors, startTab: Int =
                     end == null -> "Aus"
                     end == SleepTimer.AFTER_SONG -> "Stoppt nach diesem Lied"
                     else -> "Stoppt in ${SleepTimer.minutesLeft(now)} Min."
+                }
+                // the cosy version: Schlaf-Modus - slower record, darker and warmer light, stars, soft fade-out
+                val dream by SleepTimer.dream.collectAsState()
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A1B3D).copy(alpha = 0.55f)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("☾  Schlaf-Modus", color = Color(0xFFFFE7B0), style = MaterialTheme.typography.titleMedium)
+                    Text(if (dream != null) "Läuft – noch ${SleepTimer.minutesLeft(now) ?: 0} Min. Die Platte wird langsamer, das Licht wärmer und dunkler, am Ende kommen Sterne und die Musik wird ganz sanft leiser."
+                        else "Die Platte dreht sich immer langsamer, das Licht wird warm und dunkel, Sterne gehen auf – und die Musik schläft in den letzten Minuten sanft ein.",
+                        color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(15, 30, 45, 60).forEach { m -> LayoutChip("$m", false, g, Modifier.weight(1f).testTag("dream$m")) { onInteract(); SleepTimer.startDream(context, m) } }
+                    }
                 }
                 Text(status, color = g.content, style = MaterialTheme.typography.titleMedium)
                 Text("Die Musik wird am Ende 30 Sekunden lang leiser und pausiert dann. Die Lautstärke ist danach wieder wie vorher.",

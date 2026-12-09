@@ -70,7 +70,7 @@ enum class LyricsFont(val label: String) {
 }
 
 /** How the lyrics move: scrolling list, or one big line at a time with words popping in. */
-enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("Wort-Pop"), WAVE("Farbwelle") }
+enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("Wort-Pop"), WAVE("Farbwelle"), STORY("Story"), TYPE("Tippen"), KARAOKE("Karaoke") }
 
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
@@ -129,6 +129,8 @@ data class Settings(
     val lyricsWidth: Float = 0.44f,
     /** Portrait: share of the screen height the lyrics get (the record sits above). */
     val lyricsHeight: Float = 0.5f,
+    /** With a gallery photo behind: colours from the cover instead of the photo. */
+    val colorFromCover: Boolean = false,
     val lyricsFill: LyricsFill = LyricsFill.CLEAN,
     /** Lyrics on the left, record on the right (landscape). */
     val lyricsLeft: Boolean = false,
@@ -230,6 +232,7 @@ object Prefs {
             lyricsScale = sp.getFloat("lyScale", d.lyricsScale),
             lyricsWidth = sp.getFloat("lyWidth", d.lyricsWidth),
             lyricsHeight = sp.getFloat("lyHeight", d.lyricsHeight),
+            colorFromCover = sp.getBoolean("colorCover", d.colorFromCover),
             lyricsFill = enumOr(sp.getString("lyFill", null), d.lyricsFill),
             lyricsLeft = sp.getBoolean("lyLeft", d.lyricsLeft),
             hiddenDesigns = sp.getStringSet("hidden", null)?.toSet() ?: d.hiddenDesigns,
@@ -343,6 +346,7 @@ object Prefs {
             .putFloat("lyScale", n.lyricsScale)
             .putFloat("lyWidth", n.lyricsWidth)
             .putFloat("lyHeight", n.lyricsHeight)
+            .putBoolean("colorCover", n.colorFromCover)
             .putString("lyFill", n.lyricsFill.name)
             .putBoolean("lyLeft", n.lyricsLeft)
             .putStringSet("hidden", n.hiddenDesigns)

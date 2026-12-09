@@ -22,6 +22,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -139,6 +140,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vynl.data.BgMode
 import app.vynl.data.DesignStore
@@ -306,7 +308,12 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val blur = remember(art, settings.bgMode) { if (settings.bgMode == BgMode.BLUR && art != null) blurred(art).asImageBitmap() else null }
     val onBg = if (bg.luminance() > 0.5f && blur == null) Color(0xFF1A1A1A) else Color.White
 
-    val angle by rememberSpin(st.isPlaying, settings.rpm)
+    // Schlaf-Modus: the record gets slower and slower (down to a quarter) while the evening goes on
+    val dream by app.vynl.music.SleepTimer.dream.collectAsStateWithLifecycle()
+    var dreamNow by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(dream) { while (dream != null) { dreamNow = android.os.SystemClock.elapsedRealtime(); delay(2_000) } }
+    val dreamP = dream?.progress(dreamNow) ?: 0f
+    val angle by rememberSpin(st.isPlaying, settings.rpm * (1f - 0.75f * dreamP))
 
     // music light: real loudness when allowed, otherwise a gentle pulse
     val vizOn = settings.visualizer != app.vynl.data.Visualizer.OFF
@@ -323,8 +330,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     }
     // the leading picture for every "passend" colour: your own photo when it is the background, otherwise the cover
     val photoVer by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
-    val leadArt = remember(art, settings.bgMode, photoVer) {
-        if (settings.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.has()) app.vynl.data.PhotoBg.thumb(app.vynl.data.PhotoBg.current, 160, 160) ?: art else art
+    val leadArt = remember(art, settings.bgMode, photoVer, settings.colorFromCover) {
+        if (settings.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.has() && !(settings.colorFromCover && art != null)) app.vynl.data.PhotoBg.thumb(app.vynl.data.PhotoBg.current, 160, 160) ?: art else art
     }
     val frameColor = remember(leadArt, settings.autoMatch, settings.frameColor, onBg) {
         if (!settings.autoMatch || leadArt == null) settings.frameColor else {
@@ -980,6 +987,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) { PermissionCard() }
             }
         }
+
+        dream?.let { d -> DreamOverlay(d, dreamP, interactive) }
 
         if (interactive) {
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
@@ -1801,4 +1810,55 @@ private fun SurpriseSource(sel: Int, g: GlassColors, onInteract: () -> Unit) {
         },
         color = g.subtle, style = MaterialTheme.typography.bodySmall,
     )
+}
+
+/**
+ * Schlaf-Modus over the scene: the room gets darker and warmer bit by bit, a few stars come out and twinkle
+ * slowly, a small moon shows how long it's left. At the end: dark, a crescent moon and "Gute Nacht".
+ */
+@Composable
+private fun DreamOverlay(d: app.vynl.music.SleepTimer.Dream, p: Float, interactive: Boolean) {
+    val shown by animateFloatAsState(if (d.done) 1f else p, tween(2000), label = "dreamP")
+    val t = rememberInfiniteTransition(label = "dream")
+    val tw by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "tw")
+    val stars = remember { List(34) { i -> val r = kotlin.random.Random(i * 977L); floatArrayOf(r.nextFloat(), r.nextFloat() * 0.75f, r.nextFloat() * 6.28f, 0.6f + r.nextFloat() * 1.6f) } }
+    Box(Modifier.fillMaxSize().then(if (d.done && interactive) Modifier.pointerInput(Unit) { detectTapGestures { app.vynl.music.SleepTimer.dismissDream() } } else Modifier)) {
+        Canvas(Modifier.fillMaxSize()) {
+            // warm dusk: darker towards the edges, an amber touch in the middle
+            val dark = if (d.done) 0.93f else 0.08f + 0.62f * shown
+            drawRect(Color(0xFF07040C).copy(alpha = dark))
+            drawRect(Brush.radialGradient(listOf(Color(0xFFFF9A3C).copy(alpha = 0.10f * shown), Color.Transparent),
+                center = Offset(size.width / 2, size.height * 0.55f), radius = size.maxDimension * 0.6f))
+            drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f * shown)),
+                center = center, radius = size.maxDimension * 0.75f))
+            // stars come out after the first third
+            val sa = ((shown - 0.25f) / 0.5f).coerceIn(0f, 1f)
+            if (sa > 0f) stars.forEach { st ->
+                val a = sa * (0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(tw * st[3] + st[2])))
+                drawCircle(Color(0xFFFFF4DC).copy(alpha = a * 0.85f), radius = st[3] * 1.6f, center = Offset(st[0] * size.width, st[1] * size.height))
+            }
+            if (d.done) {
+                // crescent moon
+                val r = size.minDimension * 0.07f
+                val c = Offset(size.width / 2, size.height * 0.42f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE7B0).copy(alpha = 0.25f), Color.Transparent), center = c, radius = r * 3.2f), r * 3.2f, c)
+                val moon = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(c, r))
+                    val cut = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c + Offset(r * 0.45f, -r * 0.3f), r * 0.9f)) }
+                    op(this, cut, androidx.compose.ui.graphics.PathOperation.Difference)
+                }
+                drawPath(moon, Color(0xFFFFE7B0))
+            }
+        }
+        if (d.done) {
+            Column(Modifier.align(Alignment.Center).padding(top = 180.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Gute Nacht", color = Color(0xFFFFE7B0), fontSize = 34.sp, fontFamily = FontFamily.Serif)
+                Text("Antippen zum Aufwachen", color = Color.White.copy(alpha = 0.35f), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        } else {
+            val left = ((d.end - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0) + 59_999) / 60_000
+            Text("☾  Schlaf-Modus · noch $left Min.", color = Color(0xFFFFE7B0).copy(alpha = 0.45f + 0.2f * shown), fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+        }
+    }
 }

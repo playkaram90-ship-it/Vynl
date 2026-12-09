@@ -57,8 +57,11 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
     ) {
         Segmented(listOf("Ansicht", "Farbe", "Schrift"), tab, g) { onInteract(); tab = it }
         if (tab == 0) {
-        Segmented(LyricsMode.entries.map { it.label }, settings.lyricsMode.ordinal, g) { i ->
-            onInteract(); Prefs.update { it.copy(lyricsMode = LyricsMode.entries[i]) }
+        // two rows: the classic ones, then the story-style ones
+        LyricsMode.entries.chunked(4).forEach { row ->
+            Segmented(row.map { it.label }, row.indexOf(settings.lyricsMode), g) { i ->
+                onInteract(); Prefs.update { it.copy(lyricsMode = row[i]) }
+            }
         }
         Segmented(listOf("Mit Platte", "Nur Lyrics"), if (settings.lyricsOnly) 1 else 0, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsOnly = i == 1) }
@@ -67,6 +70,9 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                 LyricsMode.FOCUS -> "Fokus: eine große Zeile, die Wörter steigen nacheinander auf, während sie gesungen werden."
                 LyricsMode.POP -> "Wort-Pop: jedes Wort ploppt genau dann auf, wenn es gesungen wird – mit kleinem Federn und Dreh."
                 LyricsMode.WAVE -> "Farbwelle: Buchstabe für Buchstabe läuft eine Farbwelle durch die Zeile, jeder Buchstabe hüpft kurz mit."
+                LyricsMode.STORY -> "Story: wie ein Lyrics-Sticker in einer Insta-Story – jedes Wort springt in seinem eigenen Farbkästchen hoch, leicht schräg."
+                LyricsMode.TYPE -> "Tippen: die Zeile wird live getippt, mit blinkendem Strich – wie die Schreibmaschinen-Schrift in Stories."
+                LyricsMode.KARAOKE -> "Karaoke: die ganze Zeile steht da, die Farbe läuft Wort für Wort genau mit dem Gesang durch."
                 else -> "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich."
             }, color = g.subtle, style = MaterialTheme.typography.bodySmall)
         SliderRow("Größe", "${(settings.lyricsScale * 100).toInt()} %", g) { m -> GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g, m) }
