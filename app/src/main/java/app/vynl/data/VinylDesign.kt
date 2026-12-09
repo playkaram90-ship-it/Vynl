@@ -64,6 +64,18 @@ data class VinylDesign(
 object Presets {
     const val CLASSIC_ID = "preset_classic"
     const val AUTO_ID = "preset_auto"
+
+    /** The prettiest designs first in the quick picker. */
+    val featured = listOf(
+        "preset_auto_floral", "preset_auto_lily", "preset_floral", "preset_lily", "preset_floral_cream", "preset_lily_night",
+        "preset_auto_smoke", "preset_auto", "preset_rose", "preset_espresso", "preset_auto_galaxy", "preset_auto_splatter",
+        "preset_ocean", "preset_neon", "preset_sunset",
+    )
+
+    /** Picker order: featured, then your own designs, then the rest (auto first). */
+    fun sorted(list: List<VinylDesign>): List<VinylDesign> = list.sortedWith(
+        compareBy<VinylDesign> { d -> featured.indexOf(d.id).let { if (it >= 0) it else if (!d.builtIn) 100 else if (d.style.auto) 200 else 300 } },
+    )
     val all = listOf(
         VinylDesign(AUTO_ID, "Auto Marmor", VinylStyle.AUTO, labelMode = LabelMode.TEXT, seed = 5, builtIn = true),
         VinylDesign("preset_auto_splatter", "Auto Splatter", VinylStyle.AUTO_SPLATTER, labelMode = LabelMode.TEXT, seed = 9, builtIn = true),
@@ -98,6 +110,12 @@ object Presets {
         VinylDesign("preset_lily", "Lilien", VinylStyle.FLORAL, baseColor = 0xFF0E0E0F.toInt(),
             accent1 = 0xFFE0577F.toInt(), accent2 = 0xFFE7A08C.toInt(), labelMode = LabelMode.TEXT,
             labelColor = 0xFFE7AFC0.toInt(), labelTextColor = 0xFF3A1A24.toInt(), seed = 7, builtIn = true),
+        VinylDesign("preset_floral_cream", "Blumen Creme", VinylStyle.FLORAL, baseColor = 0xFFE9E1D3.toInt(),
+            accent1 = 0xFFE58FAB.toInt(), accent2 = 0xFFB8445F.toInt(), labelMode = LabelMode.TEXT,
+            labelColor = 0xFF3B2A2E.toInt(), labelTextColor = 0xFFF4E9E2.toInt(), seed = 10, builtIn = true),
+        VinylDesign("preset_lily_night", "Lilien Nachtblau", VinylStyle.FLORAL, baseColor = 0xFF0D1B2E.toInt(),
+            accent1 = 0xFF9CCBFF.toInt(), accent2 = 0xFFF4EFE6.toInt(), labelMode = LabelMode.TEXT,
+            labelColor = 0xFFDCE9F7.toInt(), labelTextColor = 0xFF14263D.toInt(), seed = 9, builtIn = true),
         VinylDesign("preset_gold", "Goldene Schallplatte", VinylStyle.COLOR, baseColor = 0xFFD4A537.toInt(),
             opacity = 1f, labelMode = LabelMode.COLOR, labelColor = 0xFF7A0019.toInt(),
             labelTextColor = 0xFFF5D67B.toInt(), builtIn = true),

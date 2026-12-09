@@ -444,6 +444,77 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun lyricsOnlyList() = lyricsModeShot("lyrics_only_list", app.vynl.data.LyricsMode.LIST, true, false)
 
+
+    private fun layoutShot(name: String, f: (Prefs.() -> Unit)? = null, block: (app.vynl.data.Settings) -> app.vynl.data.Settings) {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { block(it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_DARK,
+            selectedDesignId = "preset_auto_floral", tonearmStyle = app.vynl.data.TonearmStyle.CHROME, coverFrame = app.vynl.data.CoverFrame.NONE)) }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+        Prefs.update { it.withDefaultLayout().copy(coverFrame = app.vynl.data.CoverFrame.NONE) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutOnTopWood() = layoutShot("layout_ontop_wood") { it.copy(discOnTop = true, discOut = 0.55f, discScale = 1.05f, coverFrame = app.vynl.data.CoverFrame.WOOD) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutTiltedGold() = layoutShot("layout_tilted_gold") { it.copy(coverTilt = -6f, discOut = 0.6f, coverFrame = app.vynl.data.CoverFrame.GOLD) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutBigMosaic() = layoutShot("layout_big_mosaic") { it.copy(discOnTop = true, discOut = 0.62f, discScale = 1.32f, coverScale = 0.8f, coverTilt = 4f, coverFrame = app.vynl.data.CoverFrame.MOSAIC) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutGalleryMetal() = layoutShot("layout_gallery") { it.copy(coverFrame = app.vynl.data.CoverFrame.GALLERY, sceneY = -0.05f) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutMetal() = layoutShot("layout_metal") { it.copy(coverFrame = app.vynl.data.CoverFrame.METAL, coverTilt = 3f) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun layoutPanel() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Layout").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        shootRaw("layout_panel")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun designPicker() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText(" Auto Blumen").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(1500); compose.mainClock.advanceTimeBy(600)
+        shootRaw("design_picker")
+    }
+
+    private fun cleanLyrics(name: String, mode: app.vynl.data.LyricsMode, font: app.vynl.data.LyricsFont, scale: Float) {
+        playingAt(blueArt(), "قصاد عيني", "عمرو دياب", 11_800)
+        app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|قصاد عيني", amrLyrics())
+        Prefs.update {
+            it.withDefaultLayout().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsFont = font, lyricsOnly = false,
+                lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO, lyricsMode = mode, lyricsFill = app.vynl.data.LyricsFill.CLEAN, lyricsScale = scale,
+                selectedDesignId = "preset_floral")
+        }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+        Prefs.update { it.copy(lyricsMode = app.vynl.data.LyricsMode.LIST, lyricsScale = 1f) }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsCleanList() = cleanLyrics("lyrics_clean_list", app.vynl.data.LyricsMode.LIST, app.vynl.data.LyricsFont.HAND, 1.2f)
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsCleanFocus() = cleanLyrics("lyrics_clean_focus", app.vynl.data.LyricsMode.FOCUS, app.vynl.data.LyricsFont.ELEGANT, 1.2f)
+
     @Test fun discs() {
         val art = fakeArt()
         Presets.all.forEach { d ->

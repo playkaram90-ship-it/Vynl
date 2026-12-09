@@ -4,8 +4,15 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v1.6.1.apk`](apk/Vynl-v1.6.1.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v1.7.0.apk`](apk/Vynl-v1.7.0.apk) (Android 8.0+)
 
+<p>
+<img src="docs/layouts_frames.png" width="760">
+</p>
+<p>
+<img src="docs/design_picker.png" width="560">
+<img src="docs/lyrics_clean.png" width="560">
+</p>
 <p>
 <img src="docs/crate.png" width="560">
 <img src="docs/crate_pulled.png" width="560">
@@ -44,6 +51,18 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 
 ## Funktionen
 
+- **Layout frei gestalten (neu in 1.7)** – im Deko-Modus auf „Layout“: Platte **vor oder hinter** dem Cover,
+  Größe von Platte und Cover, **Cover schräg** stellen, wie weit die Platte herausschaut, Platz für die Lyrics.
+  Solange das Panel offen ist, lässt sich die ganze Szene **mit dem Finger verschieben**. Schnellwahl: Klassisch,
+  Platte vorne, Schräg, Große Platte. Alles gleitet weich in die neue Position.
+- **Bilderrahmen fürs Cover (neu)** – Holz, Metall, Gold, **Mosaik** (Steinchen in den Coverfarben), Galerie
+  (weißes Passepartout) oder Farbig mit eigener Farbe.
+- **Saubere Lyrics-Füllung (neu)** – „Klar“: die Farbe liegt genau auf den gesungenen Buchstaben, scharfe Kante,
+  kein Schleier über den anderen Wörtern (auch im Fokus-Modus); „Weich“ ist der alte Glüh-Verlauf.
+  **Lyrics-Größe** frei einstellbar.
+- **Platten-Auswahl neu (neu)** – zwei Reihen zum Blättern, die schönsten zuerst (Auto Blumen, Auto Lilien,
+  Blumen Vintage, Lilien, neu: Blumen Creme und Lilien Nachtblau …). „+ Neue Platte“ erstellt eine eigene,
+  **gedrückt halten** = bearbeiten, ausblenden oder löschen.
 - **Plattenkiste (neu in 1.6)** – alle Songs, die du gehört hast, stehen als hohe Plattenhüllen fast seitlich
   nebeneinander, echt in 3D, auf einem glänzenden Boden mit **Spiegelung**. Wischen = durchblättern (mit Schwung), Hülle antippen = die Platte rutscht
   heraus und der Song startet in YouTube Music bzw. deiner Musik-App. Öffnen über das Plattenkisten-Symbol oben rechts.

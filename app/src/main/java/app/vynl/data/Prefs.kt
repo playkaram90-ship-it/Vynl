@@ -36,6 +36,14 @@ enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus") }
 
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
+/** Frame around the album cover. */
+enum class CoverFrame(val label: String) {
+    NONE("Ohne"), WOOD("Holz"), METAL("Metall"), GOLD("Gold"), MOSAIC("Mosaik"), GALLERY("Galerie"), COLOR("Farbig"),
+}
+
+/** How the sung part of a lyrics line fills: clean edge in one colour, or the soft glowing gradient. */
+enum class LyricsFill(val label: String) { CLEAN("Klar"), SOFT("Weich") }
+
 enum class Orientation(val label: String) { AUTO("Automatisch"), LANDSCAPE("Quer"), PORTRAIT("Hoch") }
 
 data class Settings(
@@ -58,7 +66,34 @@ data class Settings(
     val lyricsMode: LyricsMode = LyricsMode.LIST,
     /** Lyrics over the whole screen, only a small spinning record in the corner. */
     val lyricsOnly: Boolean = false,
+    // --- layout of the deco scene (all adjustable in the "Layout" panel) ---
+    val discScale: Float = 1f,
+    val coverScale: Float = 1f,
+    /** Cover rotation in degrees (slightly crooked looks nice). */
+    val coverTilt: Float = 0f,
+    /** Record drawn over the cover instead of behind it. */
+    val discOnTop: Boolean = false,
+    /** How far the record comes out of the sleeve (0.3 = mostly inside, 1 = fully out). */
+    val discOut: Float = 0.72f,
+    /** Moves the whole scene, as fraction of the screen. */
+    val sceneX: Float = 0f,
+    val sceneY: Float = 0f,
+    val coverFrame: CoverFrame = CoverFrame.NONE,
+    val frameColor: Int = 0xFF2B2B2B.toInt(),
+    val lyricsScale: Float = 1f,
+    /** Share of the screen used by the lyrics next to the record (landscape). */
+    val lyricsWidth: Float = 0.44f,
+    val lyricsFill: LyricsFill = LyricsFill.CLEAN,
+    /** Built-in designs the user removed from the quick picker. */
+    val hiddenDesigns: Set<String> = emptySet(),
 ) {
+    /** Reset only the scene layout. */
+    fun withDefaultLayout(): Settings {
+        val d = Settings()
+        return copy(discScale = d.discScale, coverScale = d.coverScale, coverTilt = d.coverTilt, discOnTop = d.discOnTop,
+            discOut = d.discOut, sceneX = d.sceneX, sceneY = d.sceneY, lyricsScale = d.lyricsScale, lyricsWidth = d.lyricsWidth)
+    }
+
     fun rpmLabel(): String = SpinSpeed.entries.firstOrNull { kotlin.math.abs(it.rpm - rpm) < 0.5f }?.label ?: rpm.toInt().toString()
 }
 
@@ -90,6 +125,19 @@ object Prefs {
             sheen = sp.getFloat("sheen", d.sheen),
             lyricsMode = enumOr(sp.getString("lyMode", null), d.lyricsMode),
             lyricsOnly = sp.getBoolean("lyOnly", d.lyricsOnly),
+            discScale = sp.getFloat("discScale", d.discScale),
+            coverScale = sp.getFloat("coverScale", d.coverScale),
+            coverTilt = sp.getFloat("coverTilt", d.coverTilt),
+            discOnTop = sp.getBoolean("discOnTop", d.discOnTop),
+            discOut = sp.getFloat("discOut", d.discOut),
+            sceneX = sp.getFloat("sceneX", d.sceneX),
+            sceneY = sp.getFloat("sceneY", d.sceneY),
+            coverFrame = enumOr(sp.getString("frame", null), d.coverFrame),
+            frameColor = sp.getInt("frameColor", d.frameColor),
+            lyricsScale = sp.getFloat("lyScale", d.lyricsScale),
+            lyricsWidth = sp.getFloat("lyWidth", d.lyricsWidth),
+            lyricsFill = enumOr(sp.getString("lyFill", null), d.lyricsFill),
+            hiddenDesigns = sp.getStringSet("hidden", null)?.toSet() ?: d.hiddenDesigns,
         )
     }
 
@@ -118,6 +166,19 @@ object Prefs {
             .putFloat("sheen", n.sheen)
             .putString("lyMode", n.lyricsMode.name)
             .putBoolean("lyOnly", n.lyricsOnly)
+            .putFloat("discScale", n.discScale)
+            .putFloat("coverScale", n.coverScale)
+            .putFloat("coverTilt", n.coverTilt)
+            .putBoolean("discOnTop", n.discOnTop)
+            .putFloat("discOut", n.discOut)
+            .putFloat("sceneX", n.sceneX)
+            .putFloat("sceneY", n.sceneY)
+            .putString("frame", n.coverFrame.name)
+            .putInt("frameColor", n.frameColor)
+            .putFloat("lyScale", n.lyricsScale)
+            .putFloat("lyWidth", n.lyricsWidth)
+            .putString("lyFill", n.lyricsFill.name)
+            .putStringSet("hidden", n.hiddenDesigns)
             .apply()
     }
 }

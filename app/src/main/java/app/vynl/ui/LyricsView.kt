@@ -82,12 +82,16 @@ fun LyricsView(
     mode: app.vynl.data.LyricsMode = app.vynl.data.LyricsMode.LIST,
     /** Fullscreen lyrics: bigger text. */
     big: Boolean = false,
+    /** User size factor for the text. */
+    scale: Float = 1f,
+    fill: app.vynl.data.LyricsFill = app.vynl.data.LyricsFill.CLEAN,
 ) {
     val color = look.base
-    val glow = Shadow(look.glow, blurRadius = 30f)
+    val clean = fill == app.vynl.data.LyricsFill.CLEAN
+    val glow = if (clean) Shadow(look.sungA.copy(alpha = 0.28f), blurRadius = 14f) else Shadow(look.glow, blurRadius = 30f)
     when (state) {
         is LyricsState.Synced -> if (mode == app.vynl.data.LyricsMode.FOCUS) {
-            FocusLyrics(state.lines, positionMs, look, big, livePosition ?: { positionMs }, modifier)
+            FocusLyrics(state.lines, positionMs, look, big, livePosition ?: { positionMs }, modifier, scale, clean)
         } else {
             val lines = state.lines
             // Arabic songs look best centred; Latin text sits at the side in landscape
@@ -148,7 +152,7 @@ fun LyricsView(
                             else -> TransformOrigin(0f, 0.5f)
                         }
                         val end = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 4000)
-                        val k = look.font.scale(rtl)
+                        val k = look.font.scale(rtl) * scale
                         val style = TextStyle(
                             fontFamily = look.font.family(rtl),
                             fontWeight = look.font.weight(rtl),
@@ -168,7 +172,7 @@ fun LyricsView(
                                 .padding(vertical = 1.dp)
                                 .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha; transformOrigin = origin },
                         ) {
-                            if (current) KaraokeText(text, style, look, glow, line.timeMs, end, livePosition ?: { positionMs }, rtl)
+                            if (current) KaraokeText(text, style, look, glow, line.timeMs, end, livePosition ?: { positionMs }, rtl, clean)
                             else Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style)
                         }
                     }
@@ -223,7 +227,7 @@ private val LinePad = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
 @Composable
 private fun KaraokeText(
     text: String, style: TextStyle, look: LyricsLook, glow: Shadow,
-    start: Long, end: Long, position: () -> Long, rtl: Boolean,
+    start: Long, end: Long, position: () -> Long, rtl: Boolean, clean: Boolean = true,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var frame by remember { mutableLongStateOf(0L) }
@@ -232,23 +236,26 @@ private fun KaraokeText(
         val left = (0 until l.lineCount).minOf { l.getLineLeft(it) }
         val right = (0 until l.lineCount).maxOf { l.getLineRight(it) }
         val cs = if (rtl) listOf(look.sungB, look.sungA) else listOf(look.sungA, look.sungB)
-        Brush.horizontalGradient(cs, startX = left, endX = right.coerceAtLeast(left + 1f))
+        // clean: one colour, exactly on the letters; soft: gradient across the line
+        if (clean) SolidColor(look.sungA) else Brush.horizontalGradient(cs, startX = left, endX = right.coerceAtLeast(left + 1f))
     } ?: SolidColor(look.sungA)
     Box(Modifier.fillMaxWidth()) {
-        Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style.copy(color = look.base.copy(alpha = 0.42f)), onTextLayout = { layout = it })
+        Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style.copy(color = look.base.copy(alpha = if (clean) 0.5f else 0.42f)), onTextLayout = { layout = it })
         Text(
             text,
             Modifier.fillMaxWidth()
                 .drawWithContent {
                     frame // redraw every frame (draw phase only, no recomposition)
                     val l = layout ?: return@drawWithContent
-                    val progress = ((position() - start).toFloat() / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                    // the fill is done a bit before the next line starts (singers pause at line ends)
+                    val dur = ((end - start) * 0.92f).coerceAtLeast(1f)
+                    val progress = ((position() - start).toFloat() / dur).coerceIn(0f, 1f)
                     val canvas = drawContext.canvas
                     canvas.saveLayer(androidx.compose.ui.geometry.Rect(-60f, -60f, size.width + 60f, size.height + 60f), androidx.compose.ui.graphics.Paint())
                     drawContent()
                     val ox = 12.dp.toPx()
                     val oy = 6.dp.toPx()
-                    val feather = 34.dp.toPx()
+                    val feather = (if (clean) 7.dp else 34.dp).toPx()
                     val widths = (0 until l.lineCount).map { l.getLineRight(it) - l.getLineLeft(it) }
                     var remaining = widths.sum() * progress
                     for (i in 0 until l.lineCount) {

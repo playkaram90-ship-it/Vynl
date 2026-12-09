@@ -1,0 +1,104 @@
+package app.vynl.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.vynl.data.CoverFrame
+import app.vynl.data.Prefs
+import app.vynl.data.Settings
+import app.vynl.render.ColorUtil
+import kotlin.math.roundToInt
+
+/** Ready-made arrangements of record and cover. */
+private enum class QuickLayout(val label: String, val apply: (Settings) -> Settings) {
+    CLASSIC("Klassisch", { it.withDefaultLayout().copy(lyricsScale = it.lyricsScale, lyricsWidth = it.lyricsWidth) }),
+    ON_TOP("Platte vorne", { it.copy(discOnTop = true, discOut = 0.55f, discScale = 1.05f, coverScale = 1f, coverTilt = 0f) }),
+    TILTED("Schräg", { it.copy(discOnTop = false, discOut = 0.6f, discScale = 1f, coverScale = 1f, coverTilt = -6f) }),
+    BIG("Große Platte", { it.copy(discOnTop = true, discOut = 0.62f, discScale = 1.32f, coverScale = 0.8f, coverTilt = 4f) }),
+}
+
+/**
+ * Arrange the deco scene: record in front of or behind the cover, sizes, tilt, how far the record comes out,
+ * a frame for the cover. While this panel is open the whole scene can be dragged with a finger.
+ */
+@Composable
+fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: Boolean, onInteract: () -> Unit) {
+    fun set(f: (Settings) -> Settings) { onInteract(); Prefs.update(f) }
+    Column(
+        Modifier.width(350.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
+            .heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("✋  Szene mit dem Finger verschieben", color = g.content, style = MaterialTheme.typography.labelLarge)
+        QuickLayout.entries.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { q -> LayoutChip(q.label, false, g, Modifier.weight(1f)) { set(q.apply) } }
+            }
+        }
+        Segmented(listOf("Platte hinten", "Platte vorne"), if (settings.discOnTop) 1 else 0, g) { i -> set { it.copy(discOnTop = i == 1) } }
+
+        SliderRow("Platte  ·  ${(settings.discScale * 100).roundToInt()} %", settings.discScale, 0.6f..1.45f, g) { v -> set { it.copy(discScale = v) } }
+        SliderRow("Cover  ·  ${(settings.coverScale * 100).roundToInt()} %", settings.coverScale, 0.5f..1.3f, g) { v -> set { it.copy(coverScale = v) } }
+        SliderRow("Cover schräg  ·  ${settings.coverTilt.roundToInt()}°", settings.coverTilt, -15f..15f, g) { v ->
+            set { it.copy(coverTilt = if (kotlin.math.abs(v) < 0.8f) 0f else v) }
+        }
+        SliderRow("Platte raus  ·  ${(settings.discOut * 100).roundToInt()} %", settings.discOut, 0.25f..1f, g) { v -> set { it.copy(discOut = v) } }
+        if (lyricsBeside) {
+            SliderRow("Platz für Lyrics  ·  ${(settings.lyricsWidth * 100).roundToInt()} %", settings.lyricsWidth, 0.3f..0.62f, g) { v -> set { it.copy(lyricsWidth = v) } }
+        }
+
+        Text("Rahmen fürs Cover", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        CoverFrame.entries.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { f -> LayoutChip(f.label, settings.coverFrame == f, g, Modifier.weight(1f)) { set { it.copy(coverFrame = f) } } }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (settings.coverFrame == CoverFrame.COLOR) {
+            val suggestions = (ColorUtil.palette(art, 5) + listOf(0xFF1C1C1E, 0xFFF4F1EA, 0xFF8E1F33, 0xFF1D3F8F, 0xFF2E7D5B).map { it.toInt() }).distinct()
+            ColorPickerPro(settings.frameColor, { c -> set { it.copy(frameColor = c) } }, suggestions, g)
+        }
+        LayoutChip("Alles zurücksetzen", false, g, Modifier.fillMaxWidth()) { set { it.withDefaultLayout().copy(coverFrame = CoverFrame.NONE) } }
+    }
+}
+
+@Composable
+private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, g: GlassColors, onChange: (Float) -> Unit) {
+    Column {
+        Text(label, color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        GlassSlider(value, onChange, range, g)
+    }
+}
+
+@Composable
+fun LayoutChip(label: String, sel: Boolean, g: GlassColors, modifier: Modifier, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (sel) (if (g.dark) Color.Black else Color.White) else g.content,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+        textAlign = TextAlign.Center,
+        modifier = modifier.clip(RoundedCornerShape(50))
+            .background(if (sel) g.content else g.content.copy(alpha = 0.09f))
+            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+    )
+}

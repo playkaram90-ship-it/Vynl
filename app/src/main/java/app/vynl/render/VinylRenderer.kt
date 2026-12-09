@@ -15,6 +15,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
+import app.vynl.data.CoverFrame
 import app.vynl.data.LabelMode
 import app.vynl.data.TonearmStyle
 import app.vynl.data.VinylDesign
@@ -510,19 +511,29 @@ object VinylRenderer {
     /** Geometry of the sleeve + record composition, shared by app, widgets and share card. */
     data class SceneLayout(val sleeve: RectF, val cx: Float, val cy: Float, val r: Float, val vertical: Boolean = false)
 
-    fun sceneLayout(w: Float, h: Float, slide: Float = 1f): SceneLayout {
+    /**
+     * Where sleeve and record go. [discScale] / [coverScale] resize them, [discOut] is how far the record
+     * comes out of the sleeve (in sleeve widths). Everything is fitted into w × h.
+     */
+    fun sceneLayout(w: Float, h: Float, slide: Float = 1f, discScale: Float = 1f, coverScale: Float = 1f, discOut: Float = 0.72f): SceneLayout {
+        val rK = 0.48f * discScale
         if (h > w * 1.15f) {
             // portrait: sleeve on top, record slides out downwards, tonearm mounted bottom-right
-            val s = minOf(w / 1.15f, h / 1.9f)
+            val total = 0.5f * coverScale + discOut + rK * 1.3f
+            val s = minOf(w / (1.15f * maxOf(coverScale, rK * 2.1f)), h / (total + 0.09f))
             val cxs = w / 2f
-            val top = (h - s * 1.81f) / 2f
-            val left = cxs - s / 2f
-            return SceneLayout(RectF(left, top, left + s, top + s), cxs, top + s * 0.5f + s * 0.72f * slide, s * 0.48f, true)
+            val cs = s * coverScale
+            val top = (h - s * total) / 2f
+            val cys = top + cs / 2f
+            return SceneLayout(RectF(cxs - cs / 2, cys - cs / 2, cxs + cs / 2, cys + cs / 2), cxs, cys + s * discOut * slide, s * rK, true)
         }
-        val s = minOf(w / 1.92f, h * 0.84f)
-        val left = (w - s * 1.83f) / 2f
-        val top = (h - s) / 2f
-        return SceneLayout(RectF(left, top, left + s, top + s), left + s * 0.5f + s * 0.72f * slide, top + s / 2f, s * 0.48f)
+        val total = 0.5f * coverScale + discOut + rK * 1.3f
+        val s = minOf(w / (total + 0.09f), h * 0.84f / maxOf(coverScale, rK * 2f))
+        val cs = s * coverScale
+        val left = (w - s * total) / 2f
+        val cxs = left + cs / 2f
+        val cy = h / 2f
+        return SceneLayout(RectF(cxs - cs / 2, cy - cs / 2, cxs + cs / 2, cy + cs / 2), cxs + s * discOut * slide, cy, s * rK)
     }
 
     /** Sleeve + spinning record as one bitmap (widgets, share card). */
@@ -554,13 +565,30 @@ object VinylRenderer {
         return out
     }
 
-    fun drawSleeve(c: Canvas, rect: RectF, art: Bitmap?, p: Paint) {
-        val rad = rect.width() * 0.012f
+    fun frameWidth(frame: CoverFrame, size: Float): Float = when (frame) {
+        CoverFrame.NONE -> 0f
+        CoverFrame.GALLERY -> size * 0.11f
+        CoverFrame.MOSAIC -> size * 0.08f
+        else -> size * 0.06f
+    }
+
+    /** Album sleeve, optionally tilted by [tilt] degrees and with a picture frame around it. */
+    fun drawSleeve(c: Canvas, rect: RectF, art: Bitmap?, p: Paint, frame: CoverFrame = CoverFrame.NONE, frameColor: Int = 0xFF2B2B2B.toInt(), tilt: Float = 0f) {
+        c.save()
+        if (tilt != 0f) c.rotate(tilt, rect.centerX(), rect.centerY())
+        // the frame fits into the sleeve's space, the cover gets a bit smaller instead
+        val k = frameWidth(frame, 1f)
+        val fw = rect.width() * k / (1f + 2f * k)
+        val outer = RectF(rect)
+        @Suppress("NAME_SHADOWING") val rect = RectF(rect.left + fw, rect.top + fw, rect.right - fw, rect.bottom - fw)
+        val rad = if (frame == CoverFrame.NONE) rect.width() * 0.012f else 0f
         p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
-        p.color = 0x40000000
-        p.maskFilter = BlurMaskFilter(rect.width() * 0.035f, BlurMaskFilter.Blur.NORMAL)
-        c.drawRoundRect(RectF(rect.left, rect.top + rect.height() * 0.02f, rect.right, rect.bottom + rect.height() * 0.025f), rad, rad, p)
+        p.color = if (frame == CoverFrame.NONE) 0x40000000 else 0x55000000
+        p.maskFilter = BlurMaskFilter(outer.width() * 0.035f, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(RectF(outer.left, outer.top + outer.height() * 0.02f, outer.right, outer.bottom + outer.height() * 0.025f), rad, rad, p)
         p.maskFilter = null
+        if (frame != CoverFrame.NONE) drawFrame(c, outer, rect, frame, frameColor, art, p)
+        p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
         p.color = 0xFF000000.toInt()
         c.save()
         c.clipPath(Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) })
@@ -569,13 +597,120 @@ object VinylRenderer {
             c.drawRect(rect, p)
             p.shader = null
         }
-        // paper edge highlight
+        // paper edge highlight / inner shadow of the frame
         p.style = Paint.Style.STROKE
-        p.strokeWidth = rect.width() * 0.006f
-        p.color = 0x30FFFFFF
+        p.strokeWidth = rect.width() * (if (frame == CoverFrame.NONE) 0.006f else 0.012f)
+        p.color = if (frame == CoverFrame.NONE) 0x30FFFFFF else 0x50000000
         c.drawRoundRect(rect, rad, rad, p)
         c.restore()
+        c.restore()
         p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+    }
+
+    private fun drawFrame(c: Canvas, outer: RectF, inner: RectF, frame: CoverFrame, color: Int, art: Bitmap?, p: Paint) {
+        p.reset(); p.isAntiAlias = true
+        val ring = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRect(outer, Path.Direction.CW); addRect(inner, Path.Direction.CW)
+        }
+        val fw = inner.left - outer.left
+        fun material(colors: IntArray, pos: FloatArray? = null) {
+            p.shader = LinearGradient(outer.left, outer.top, outer.right, outer.bottom, colors, pos, Shader.TileMode.CLAMP)
+            c.drawPath(ring, p); p.shader = null
+        }
+        fun mitre(alpha: Int) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = maxOf(1f, fw * 0.03f); p.color = Color.argb(alpha, 0, 0, 0)
+            c.drawLine(outer.left, outer.top, inner.left, inner.top, p); c.drawLine(outer.right, outer.top, inner.right, inner.top, p)
+            c.drawLine(outer.left, outer.bottom, inner.left, inner.bottom, p); c.drawLine(outer.right, outer.bottom, inner.right, inner.bottom, p)
+            p.style = Paint.Style.FILL
+        }
+        fun bevel() {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = maxOf(1.5f, fw * 0.07f)
+            p.color = 0x55FFFFFF; c.drawRect(RectF(outer.left + p.strokeWidth / 2, outer.top + p.strokeWidth / 2, outer.right - p.strokeWidth / 2, outer.bottom - p.strokeWidth / 2), p)
+            p.color = 0x66000000; c.drawRect(RectF(inner.left - p.strokeWidth / 2, inner.top - p.strokeWidth / 2, inner.right + p.strokeWidth / 2, inner.bottom + p.strokeWidth / 2), p)
+            p.style = Paint.Style.FILL
+        }
+        when (frame) {
+            CoverFrame.WOOD -> {
+                material(intArrayOf(0xFF8B5A2B.toInt(), 0xFF6B3F1D.toInt(), 0xFF9A6634.toInt(), 0xFF5A3417.toInt()), floatArrayOf(0f, 0.35f, 0.65f, 1f))
+                // wood grain along each side
+                c.save(); c.clipPath(ring)
+                val rnd = Random(17)
+                p.style = Paint.Style.STROKE
+                repeat(70) {
+                    p.strokeWidth = maxOf(1f, fw * (0.02f + rnd.nextFloat() * 0.04f))
+                    p.color = if (rnd.nextBoolean()) 0x26000000 else 0x14FFE0B0
+                    val off = rnd.nextFloat() * fw
+                    when (it % 4) {
+                        0 -> c.drawLine(outer.left, outer.top + off, outer.right, outer.top + off + (rnd.nextFloat() - 0.5f) * fw * 0.3f, p)
+                        1 -> c.drawLine(outer.left, outer.bottom - off, outer.right, outer.bottom - off + (rnd.nextFloat() - 0.5f) * fw * 0.3f, p)
+                        2 -> c.drawLine(outer.left + off, outer.top, outer.left + off + (rnd.nextFloat() - 0.5f) * fw * 0.3f, outer.bottom, p)
+                        else -> c.drawLine(outer.right - off, outer.top, outer.right - off + (rnd.nextFloat() - 0.5f) * fw * 0.3f, outer.bottom, p)
+                    }
+                }
+                p.style = Paint.Style.FILL
+                c.restore()
+                mitre(0x55); bevel()
+            }
+            CoverFrame.METAL -> {
+                material(intArrayOf(0xFFEDEFF2.toInt(), 0xFF8E949C.toInt(), 0xFFF8F9FA.toInt(), 0xFF9AA0A8.toInt(), 0xFF6E747C.toInt()), floatArrayOf(0f, 0.3f, 0.5f, 0.75f, 1f))
+                mitre(0x40); bevel()
+            }
+            CoverFrame.GOLD -> {
+                material(intArrayOf(0xFFF7E08A.toInt(), 0xFFB8862F.toInt(), 0xFFFFF1B8.toInt(), 0xFF9C7224.toInt(), 0xFFE9C766.toInt()), floatArrayOf(0f, 0.3f, 0.5f, 0.75f, 1f))
+                // inner ridge
+                p.style = Paint.Style.STROKE; p.strokeWidth = fw * 0.12f; p.color = 0x667A5418
+                val m = fw * 0.5f
+                c.drawRect(RectF(outer.left + m, outer.top + m, outer.right - m, outer.bottom - m), p)
+                p.style = Paint.Style.FILL
+                mitre(0x40); bevel()
+            }
+            CoverFrame.MOSAIC -> {
+                p.color = 0xFF2E2C2A.toInt(); c.drawPath(ring, p)
+                val pal = (ColorUtil.palette(art, 6).ifEmpty { listOf(0xFF3F7CAC.toInt(), 0xFFE0A458.toInt(), 0xFFF4F1E8.toInt()) })
+                val tile = fw / 2f
+                val gap = maxOf(1f, tile * 0.12f)
+                val rnd = Random(5)
+                c.save(); c.clipPath(ring)
+                var y = outer.top
+                while (y < outer.bottom) {
+                    var x = outer.left
+                    while (x < outer.right) {
+                        val inside = x + tile > inner.left && x < inner.right && y + tile > inner.top && y < inner.bottom
+                        if (!inside) {
+                            val base = pal[rnd.nextInt(pal.size)]
+                            p.color = when (rnd.nextInt(3)) { 0 -> lighten(base, 0.25f); 1 -> shade(base, 0.2f); else -> base }
+                            c.drawRect(x + gap / 2, y + gap / 2, x + tile - gap / 2, y + tile - gap / 2, p)
+                            p.color = 0x22FFFFFF
+                            c.drawRect(x + gap / 2, y + gap / 2, x + tile - gap / 2, y + gap / 2 + tile * 0.25f, p)
+                        }
+                        x += tile
+                    }
+                    y += tile
+                }
+                c.restore()
+                bevel()
+            }
+            CoverFrame.GALLERY -> {
+                p.color = 0xFF161616.toInt(); c.drawPath(ring, p)
+                val bw = fw * 0.2f
+                p.color = 0xFFF6F3EC.toInt()
+                c.drawPath(Path().apply {
+                    fillType = Path.FillType.EVEN_ODD
+                    addRect(RectF(outer.left + bw, outer.top + bw, outer.right - bw, outer.bottom - bw), Path.Direction.CW)
+                    addRect(inner, Path.Direction.CW)
+                }, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = maxOf(1f, fw * 0.03f); p.color = 0x33000000
+                c.drawRect(RectF(inner.left - p.strokeWidth, inner.top - p.strokeWidth, inner.right + p.strokeWidth, inner.bottom + p.strokeWidth), p)
+                p.style = Paint.Style.FILL
+            }
+            CoverFrame.COLOR -> {
+                material(intArrayOf(lighten(color, 0.18f), color, shade(color, 0.25f)))
+                mitre(0x40); bevel()
+            }
+            CoverFrame.NONE -> {}
+        }
     }
 
     /** Colours / materials of one tonearm look. */

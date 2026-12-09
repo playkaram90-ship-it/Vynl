@@ -55,9 +55,11 @@ fun FocusLyrics(
     big: Boolean,
     position: () -> Long,
     modifier: Modifier = Modifier,
+    scale: Float = 1f,
+    clean: Boolean = true,
 ) {
     val idx = lines.indexOfLast { it.timeMs <= positionMs + 250 }
-    val size = if (big) 52.sp else 40.sp
+    val size = (if (big) 52.sp else 40.sp) * scale
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
             AnimatedContent(
@@ -73,7 +75,7 @@ fun FocusLyrics(
                 } else {
                     val line = lines[i]
                     val end = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 4000)
-                    WordLine(line.text.ifBlank { "♪ ♪ ♪" }, line.timeMs, end, look, size, position)
+                    WordLine(line.text.ifBlank { "♪ ♪ ♪" }, line.timeMs, end, look, size, position, clean)
                 }
             }
             val next = lines.getOrNull(idx + 1)?.text?.takeIf { it.isNotBlank() }
@@ -96,7 +98,7 @@ fun FocusLyrics(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WordLine(text: String, start: Long, end: Long, look: LyricsLook, size: TextUnit, position: () -> Long) {
+private fun WordLine(text: String, start: Long, end: Long, look: LyricsLook, size: TextUnit, position: () -> Long, clean: Boolean) {
     val rtl = remember(text) { isRtl(text) }
     val words = remember(text) { text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
     // each word gets a share of the line time by its length (+1 for the pause between words)
@@ -116,26 +118,33 @@ private fun WordLine(text: String, start: Long, end: Long, look: LyricsLook, siz
                 val from = acc / total
                 acc += weights[wi]
                 val to = acc / total
-                val tint = lerp(look.sungA, look.sungB, if (words.size > 1) wi / (words.size - 1f) else 0f)
-                Text(
-                    word,
-                    style = TextStyle(
-                        fontFamily = look.font.family(rtl), fontWeight = look.font.weight(rtl),
-                        fontSize = size * look.font.scale(rtl), color = tint,
-                        shadow = Shadow(tint.copy(alpha = 0.55f), blurRadius = 26f),
-                    ),
-                    modifier = Modifier.graphicsLayer {
+                val tint = if (clean) look.sungA else lerp(look.sungA, look.sungB, if (words.size > 1) wi / (words.size - 1f) else 0f)
+                val ts = TextStyle(fontFamily = look.font.family(rtl), fontWeight = look.font.weight(rtl), fontSize = size * look.font.scale(rtl))
+                val amount = {
+                    val p = ((position() - start).toFloat() / ((end - start) * 0.92f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    // a word starts appearing a little before its turn
+                    val w = ((p - from + 0.05f) / ((to - from) + 0.05f)).coerceIn(0f, 1f)
+                    1f - (1f - w).pow(3)
+                }
+                Box(
+                    Modifier.graphicsLayer {
                         frame // re-run every frame (layer only, no recomposition)
-                        val p = ((position() - start).toFloat() / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
-                        // a word starts appearing a little before its turn
-                        val w = ((p - from + 0.06f) / ((to - from) + 0.06f)).coerceIn(0f, 1f)
-                        val e = 1f - (1f - w).pow(3)
-                        alpha = 0.22f + 0.78f * e
+                        val e = amount()
                         translationY = (1f - e) * rise
-                        val sc = 0.9f + 0.1f * e
+                        val sc = 0.92f + 0.08f * e
                         scaleX = sc; scaleY = sc
+                        if (!clean) alpha = 0.22f + 0.78f * e
                     },
-                )
+                ) {
+                    if (clean) {
+                        // not sung yet: plain dim text; sung: the same letters fade into colour, nothing spills onto other words
+                        Text(word, style = ts.copy(color = look.base.copy(alpha = 0.38f)))
+                        Text(word, style = ts.copy(color = tint, shadow = Shadow(tint.copy(alpha = 0.3f), blurRadius = 12f)),
+                            modifier = Modifier.graphicsLayer { frame; alpha = amount() })
+                    } else {
+                        Text(word, style = ts.copy(color = tint, shadow = Shadow(tint.copy(alpha = 0.55f), blurRadius = 26f)))
+                    }
+                }
             }
         }
     }

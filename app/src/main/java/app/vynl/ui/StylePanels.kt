@@ -59,6 +59,14 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
         }
         Text(if (settings.lyricsMode == LyricsMode.FOCUS) "Fokus: eine große Zeile, die Wörter erscheinen nacheinander, während sie gesungen werden."
             else "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        Text("Größe  ·  ${(settings.lyricsScale * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g)
+        Text("Füllung beim Singen", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Segmented(app.vynl.data.LyricsFill.entries.map { it.label }, settings.lyricsFill.ordinal, g) { i ->
+            onInteract(); Prefs.update { it.copy(lyricsFill = app.vynl.data.LyricsFill.entries[i]) }
+        }
+        Text(if (settings.lyricsFill == app.vynl.data.LyricsFill.CLEAN) "Klar: die Farbe liegt genau auf den gesungenen Buchstaben, scharfe Kante, kein Schleier."
+            else "Weich: Farbverlauf mit Glühen und weicher Kante.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
         Text("Farbe", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         Segmented(LyricsColorMode.entries.map { it.label }, settings.lyricsColorMode.ordinal, g) { i ->
             onInteract(); Prefs.update { it.copy(lyricsColorMode = LyricsColorMode.entries[i]) }
