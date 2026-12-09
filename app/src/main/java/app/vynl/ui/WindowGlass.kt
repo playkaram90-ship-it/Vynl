@@ -41,9 +41,9 @@ private class Flake(var x: Float, var y: Float, val r: Float, val speed: Float, 
  * fewer drops plus snow falling outside ("Winterfenster"). Everything is drawn in code.
  */
 @Composable
-fun WindowGlass(winter: Boolean, modifier: Modifier = Modifier, view: ImageBitmap? = null) {
+fun WindowGlass(winter: Boolean, modifier: Modifier = Modifier, view: ImageBitmap? = null, drops: Boolean = true) {
     var tick by remember { mutableLongStateOf(0L) }
-    val sim = remember(winter) { GlassSim(winter) }
+    val sim = remember(winter, drops) { GlassSim(winter, drops) }
     LaunchedEffect(sim) {
         var last = 0L
         while (isActive) {
@@ -63,7 +63,7 @@ fun WindowGlass(winter: Boolean, modifier: Modifier = Modifier, view: ImageBitma
     }
 }
 
-private class GlassSim(val winter: Boolean) {
+private class GlassSim(val winter: Boolean, val wet: Boolean = true) {
     private val rnd = Random(7)
     private var size = Size.Zero
     private var unit = 1f
@@ -80,9 +80,12 @@ private class GlassSim(val winter: Boolean) {
         size = s
         unit = min(s.width, s.height) / 400f
         drops.clear(); beads.clear(); flakes.clear(); still.clear()
-        repeat(if (winter) 35 else 70) { still += newStill().also { s -> s.grow = 1f } }
-        repeat(if (winter) 7 else 16) { drops += newDrop(rnd.nextFloat() * s.height) }
-        if (winter) repeat(90) { flakes += newFlake(rnd.nextFloat() * s.height) }
+        if (wet) {
+            repeat(if (winter) 35 else 70) { still += newStill().also { s -> s.grow = 1f } }
+            repeat(if (winter) 7 else 16) { drops += newDrop(rnd.nextFloat() * s.height) }
+        }
+        // only snow: more flakes, falling thick
+        if (winter) repeat(if (wet) 90 else 140) { flakes += newFlake(rnd.nextFloat() * s.height) }
     }
 
     private fun newStill() = Still(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height, unit * (1.2f + rnd.nextFloat() * rnd.nextFloat() * 4.5f))
@@ -120,7 +123,7 @@ private class GlassSim(val winter: Boolean) {
         }
         // new rain lands on the glass
         val target = if (winter) 35 else 70
-        if (still.size < target && rnd.nextFloat() < dt * (if (winter) 2f else 8f)) still += newStill()
+        if (wet && still.size < target && rnd.nextFloat() < dt * (if (winter) 2f else 8f)) still += newStill()
         for (st in still) if (st.grow < 1f) st.grow = (st.grow + dt * 3f).coerceAtMost(1f)
         val it = beads.iterator()
         while (it.hasNext()) { val b = it.next(); b.life -= dt / 14f; if (b.life <= 0f) it.remove() }

@@ -37,12 +37,23 @@ data class VinylDesign(
     val labelTextColor: Int = 0xFF1A1A1A.toInt(),
     val seed: Int = 7,
     val builtIn: Boolean = false,
+    /** Own picture printed on the record (file in the app), on the whole record or only the label. */
+    val image: String? = null,
+    val imageOnLabel: Boolean = false,
+    val imageAlpha: Float = 1f,
+    /** Own drawing on top (transparent PNG in the app). */
+    val drawing: String? = null,
+    /** 0..1: glitter specks / rainbow holo shimmer - both sparkle as the record turns. */
+    val glitter: Float = 0f,
+    val holo: Float = 0f,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("style", style.name)
         .put("base", baseColor).put("a1", accent1).put("a2", accent2)
         .put("opacity", opacity.toDouble()).put("label", labelMode.name)
         .put("labelColor", labelColor).put("labelText", labelTextColor).put("seed", seed)
+        .put("image", image ?: "").put("imageOnLabel", imageOnLabel).put("imageAlpha", imageAlpha.toDouble())
+        .put("drawing", drawing ?: "").put("glitter", glitter.toDouble()).put("holo", holo.toDouble())
 
     companion object {
         fun fromJson(o: JSONObject) = VinylDesign(
@@ -57,6 +68,12 @@ data class VinylDesign(
             labelColor = o.optInt("labelColor"),
             labelTextColor = o.optInt("labelText"),
             seed = o.optInt("seed", 7),
+            image = o.optString("image", "").ifBlank { null },
+            imageOnLabel = o.optBoolean("imageOnLabel", false),
+            imageAlpha = o.optDouble("imageAlpha", 1.0).toFloat(),
+            drawing = o.optString("drawing", "").ifBlank { null },
+            glitter = o.optDouble("glitter", 0.0).toFloat(),
+            holo = o.optDouble("holo", 0.0).toFloat(),
         )
     }
 }

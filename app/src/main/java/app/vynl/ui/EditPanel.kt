@@ -36,7 +36,7 @@ import app.vynl.render.VinylRenderer
 import java.util.UUID
 import kotlin.random.Random
 
-private enum class EditTab(val label: String) { VINYL("Vinyl"), LABEL("Label"), MUSTER("Muster") }
+private enum class EditTab(val label: String) { VINYL("Vinyl"), LABEL("Label"), MUSTER("Muster"), ART("Bild ✏") }
 
 /** Classic quick colours next to the ones from the cover. */
 private val QUICK = listOf(
@@ -64,6 +64,13 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
         DesignStore.saveLive(f(base))
         if (Prefs.settings.value.selectedDesignId != DesignStore.LIVE_ID) Prefs.update { it.copy(selectedDesignId = DesignStore.LIVE_ID) }
     }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var painting by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) app.vynl.data.VinylAssets.importImage(context, uri)?.let { name -> edit { it.copy(image = name) } }
+    }
+    if (painting) VinylPaintDialog(base, art, onDone = { name -> painting = false; edit { it.copy(drawing = name) } }, onCancel = { painting = false })
 
     Column(
         Modifier.panelWidth(340.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures()
@@ -95,6 +102,26 @@ fun EditPanel(current: VinylDesign, art: Bitmap?, g: GlassColors, onInteract: ()
                     Text("Das Label zeigt das Albumcover. Wähle „Songtitel“ oder „Farbig“ für eigene Farben.",
                         color = g.subtle, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            EditTab.ART -> {
+                StyleChip(if (base.image == null) "📷  Eigenes Bild auf die Platte" else "📷  Anderes Bild", false, g, Modifier.fillMaxWidth()) {
+                    onInteract()
+                    picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                if (base.image != null) {
+                    Segmented(listOf("Ganze Platte", "Nur Label"), if (base.imageOnLabel) 1 else 0, g) { i -> edit { it.copy(imageOnLabel = i == 1) } }
+                    if (!base.imageOnLabel) {
+                        Text("Bild-Deckkraft  ·  ${(base.imageAlpha * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+                        GlassSlider(base.imageAlpha, { v -> edit { it.copy(imageAlpha = v) } }, 0.1f..1f, g)
+                    }
+                    StyleChip("Bild entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(image = null) } }
+                }
+                StyleChip(if (base.drawing == null) "✏  Auf der Platte malen" else "✏  Weiter malen", false, g, Modifier.fillMaxWidth()) { onInteract(); painting = true }
+                if (base.drawing != null) StyleChip("Zeichnung entfernen", false, g, Modifier.fillMaxWidth()) { edit { it.copy(drawing = null) } }
+                Text("Glitzer  ·  ${(base.glitter * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+                GlassSlider(base.glitter, { v -> edit { it.copy(glitter = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
+                Text("Holo-Schimmer (Regenbogen, dreht sich mit)  ·  ${(base.holo * 100).toInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+                GlassSlider(base.holo, { v -> edit { it.copy(holo = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
             }
             EditTab.MUSTER -> {
                 val styles = VinylStyle.entries.filter { !it.auto }

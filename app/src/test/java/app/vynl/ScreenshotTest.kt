@@ -761,6 +761,74 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun snowOnly() {
+        app.vynl.data.PhotoBg.set(fakePhoto())
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, photoBlur = 0.5f, glassFx = app.vynl.data.GlassFx.SNOW, selectedDesignId = "preset_auto_floral") }
+        manualShot("snow_only")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun customVinylArt() {
+        // own picture on the record + a painted mandala ring + glitter + holo
+        val draw = Bitmap.createBitmap(1024, 1024, Bitmap.Config.ARGB_8888)
+        val c = Canvas(draw)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14f; color = 0xFFFFE14D.toInt(); strokeCap = Paint.Cap.ROUND }
+        for (k in 0 until 8) { c.save(); c.rotate(k * 45f, 512f, 512f); c.drawLine(512f, 120f, 600f, 300f, p); c.drawCircle(512f, 90f, 18f, p); c.restore() }
+        val d = app.vynl.data.VinylDesign(id = app.vynl.data.DesignStore.LIVE_ID, name = "Mein Vinyl", style = app.vynl.data.VinylStyle.CLASSIC,
+            image = app.vynl.data.VinylAssets.store(fakePhoto(), png = false), imageAlpha = 0.85f,
+            drawing = app.vynl.data.VinylAssets.store(draw, png = true), glitter = 0.5f, holo = 0.6f)
+        app.vynl.data.DesignStore.saveLive(d)
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = app.vynl.data.DesignStore.LIVE_ID) }
+        manualShot("vinyl_art")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun paintDialog() {
+        var saved: String? = "none"
+        compose.setContent {
+            VynlTheme { app.vynl.ui.VinylPaintDialog(app.vynl.data.VinylDesign(style = app.vynl.data.VinylStyle.GALAXY), blueArt(), onDone = { saved = it }, onCancel = {}) }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("8×").performClick()
+        compose.onNodeWithText("💡 Neon").performClick()
+        compose.waitForIdle()
+        shootNow("paint_dialog_empty")
+        compose.onNodeWithText("✓ Auf die Platte").performClick()
+        compose.waitForIdle()
+        assertTrue(saved == null) // nothing painted yet -> no drawing
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun doubleTapSeek() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral", showLyrics = true, lyricsOnly = true) }
+        val keep = lastPlaying!!
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(300)
+        MediaHub.setStateForTest(keep.copy(updateTime = SystemClock.elapsedRealtime()))
+        compose.mainClock.advanceTimeBy(2300)
+        compose.onRoot().performTouchInput { click(Offset(1150f, 400f)); advanceEventTime(120); click(Offset(1152f, 402f)); advanceEventTime(150); click(Offset(1150f, 400f)) }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("10 s  ⏩").assertExists()
+        shootRaw("double_tap_seek")
+        Prefs.update { Settings() }
+    }
+
+    @Test
+    fun photosPhone() {
+        app.vynl.data.PhotoBg.add(fakePhoto())
+        app.vynl.data.PhotoBg.add(pinkArt())
+        app.vynl.data.PhotoBg.setFrame(2f, 0.6f, 0f)
+        playingWith(greenArt(), "Green Hours", "Mira")
+        Prefs.update { Settings().copy(bgMode = app.vynl.data.BgMode.PHOTO, glassFx = app.vynl.data.GlassFx.RAIN, selectedDesignId = "preset_auto_floral") }
+        manualShot("photos_phone", listOf("Hintergrund"))
+        assertTrue(app.vynl.data.PhotoBg.count() >= 2)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun glassOverPhoto() {
         app.vynl.data.PhotoBg.set(fakePhoto())
         playingWith(pinkArt(), "Blossom", "Lena Rose")

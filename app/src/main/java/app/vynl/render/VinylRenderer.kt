@@ -208,8 +208,17 @@ object VinylRenderer {
             }
         }
 
+        // ---- own picture over the whole record ----
+        val ownImg = app.vynl.data.VinylAssets.load(design.image)
+        if (ownImg != null && !design.imageOnLabel) {
+            p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+            p.alpha = (design.imageAlpha.coerceIn(0.1f, 1f) * 255).toInt()
+            drawCenterCrop(c, ownImg, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
+            p.alpha = 255
+        }
+
         // ---- grooves ----
-        val lightGrooves = design.style == VinylStyle.PICTURE || luminance(design.baseColor) < 0.35f
+        val lightGrooves = design.style == VinylStyle.PICTURE || (ownImg != null && !design.imageOnLabel) || luminance(design.baseColor) < 0.35f
         val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = maxOf(1f, r / 320f)
@@ -236,6 +245,39 @@ object VinylRenderer {
         gp.strokeWidth = r * 0.012f
         gp.color = if (lightGrooves) 0x22FFFFFF else 0x22000000
         c.drawCircle(cx, cy, labelR * 1.04f, gp)
+        // ---- glitter, holo shimmer, own drawing ----
+        if (design.holo > 0.01f) {
+            p.reset(); p.isAntiAlias = true
+            p.shader = android.graphics.SweepGradient(cx, cy,
+                intArrayOf(0xFFFF4FD8.toInt(), 0xFF4FC3FF.toInt(), 0xFF7CFFB2.toInt(), 0xFFFFF36B.toInt(), 0xFFFF8A4F.toInt(), 0xFFFF4FD8.toInt()), null)
+            p.alpha = (design.holo.coerceIn(0f, 1f) * 110).toInt()
+            p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+            c.drawCircle(cx, cy, r, p)
+            p.xfermode = null; p.shader = null; p.alpha = 255
+        }
+        if (design.glitter > 0.01f) {
+            val gr2 = Random(design.seed + 7)
+            p.reset(); p.isAntiAlias = true
+            repeat((design.glitter.coerceIn(0f, 1f) * 900).toInt()) {
+                val ang = gr2.nextFloat() * 6.2832f
+                val rad = labelR * 1.08f + (r * 0.97f - labelR * 1.08f) * kotlin.math.sqrt(gr2.nextFloat())
+                val x = cx + kotlin.math.cos(ang) * rad; val y = cy + kotlin.math.sin(ang) * rad
+                val k = gr2.nextFloat()
+                p.color = when { k < 0.55f -> 0xFFFFFFFF.toInt(); k < 0.8f -> 0xFFFFE08A.toInt(); else -> 0xFFBFE8FF.toInt() }
+                p.alpha = 90 + gr2.nextInt(165)
+                val sz = r * (0.002f + gr2.nextFloat() * 0.006f)
+                c.drawCircle(x, y, sz, p)
+                if (gr2.nextFloat() < 0.08f) { // a few little stars
+                    p.strokeWidth = sz * 0.5f
+                    c.drawLine(x - sz * 3, y, x + sz * 3, y, p); c.drawLine(x, y - sz * 3, x, y + sz * 3, p)
+                }
+            }
+            p.alpha = 255
+        }
+        app.vynl.data.VinylAssets.load(design.drawing)?.let { d ->
+            p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true
+            c.drawBitmap(d, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
+        }
         // rim
         gp.strokeWidth = r * 0.02f
         gp.color = 0x55000000
@@ -243,7 +285,12 @@ object VinylRenderer {
         c.restore()
 
         // ---- label ----
-        if ((design.labelMode == LabelMode.COVER || design.labelMode == LabelMode.BIG_COVER) && art != null) {
+        if (ownImg != null && design.imageOnLabel) {
+            c.save()
+            c.clipPath(Path().apply { addCircle(cx, cy, labelR, Path.Direction.CW) })
+            drawCenterCrop(c, ownImg, RectF(cx - labelR, cy - labelR, cx + labelR, cy + labelR), p)
+            c.restore()
+        } else if ((design.labelMode == LabelMode.COVER || design.labelMode == LabelMode.BIG_COVER) && art != null) {
             c.save()
             c.clipPath(Path().apply { addCircle(cx, cy, labelR, Path.Direction.CW) })
             drawCenterCrop(c, art, RectF(cx - labelR, cy - labelR, cx + labelR, cy + labelR), p)

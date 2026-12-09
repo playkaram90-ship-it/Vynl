@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vynl erkennt den Song, der gerade in *
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vynl-v2.5.0.apk`](apk/Vynl-v2.5.0.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vynl-v2.6.0.apk`](apk/Vynl-v2.6.0.apk) (Android 8.0+)
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -59,6 +59,10 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 ## Funktionen
 
 - **Uhr in dunklen Cover-Tönen (neu in 2.3)** – Farbe „Dunkel“; wird auch beim automatischen Uhr-Wechsel pro Lied benutzt
+- **Vor- und zurückspulen per Doppeltipp (neu in 2.6)** – zweimal rechts tippen = 5 s vor, links = 5 s zurück, jeder weitere Tipp 5 s mehr (wie bei YouTube)
+- **Eigene Platten mit Bild & Malen (neu in 2.6)** – eigenes Foto auf die ganze Platte oder aufs Label, frei malen (Stift, Neon, Regenbogen, Spray, Radierer, Spiegeln im Kreis für Mandala-Muster), Glitzer und Holo-Schimmer, die mit der Platte funkeln (Farben → „Bild ✏“)
+- **Bis zu 6 eigene Hintergrundbilder (neu in 2.6)** – wechseln auf Wunsch bei jedem Lied, „Überrasch mich“ nimmt sie mit; jedes Bild mit den Fingern verschieben und zoomen
+- **Nur Schnee (neu in 2.6)** – „Schnee“ zeigt jetzt nur Schnee, ohne Regentropfen
 - **Meine Anordnungen (neu in 2.5)** – 5 Speicherplätze im Anordnen-Modus für Platte, Cover, Rahmen, Lyrics und Uhr: antippen = laden, lange drücken = speichern
 - **Klein bleibt zusammen (neu in 2.5)** – Platte und Cover werden beim Verkleinern wirklich kleiner und bleiben dicht beieinander
 - **Farben vom eigenen Foto (neu in 2.5)** – nach der Bildwahl nehmen Lyrics, Uhr, Musik-Licht und Cover-Rahmen ihre Farben aus deinem Foto („Alle Farben an dieses Bild anpassen“); auch „Überrasch mich“ nutzt dann das Foto

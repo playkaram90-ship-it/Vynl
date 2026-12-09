@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,6 +106,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -214,7 +216,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE, PHOTO }
 
 /** Where record and cover are, to know what two fingers are resizing. */
 private class SceneHit(val cx: Float, val cy: Float, val r: Float, val left: Float, val top: Float, val right: Float, val bottom: Float, val discOnTop: Boolean)
@@ -251,6 +253,15 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     LaunchedEffect(st.track?.key, settings.autoLook) {
         val t = st.track
         if (settings.autoLook && t != null) surprise(t.art, app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode().toLong())
+    }
+
+    // several own photos: another one for every new song
+    LaunchedEffect(st.track?.key) {
+        val t = st.track ?: return@LaunchedEffect
+        val s0 = Prefs.settings.value
+        if (s0.photoRotate && s0.bgMode == BgMode.PHOTO && app.vynl.data.PhotoBg.count() > 1) {
+            app.vynl.data.PhotoBg.selectRandom(kotlin.random.Random(app.vynl.data.StatsStore.songKey(t.title, t.artist).hashCode()))
+        }
     }
 
     // "Uhr passt sich jedem Lied an": a fitting clock style per song (same song = same style)
@@ -332,7 +343,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist, { searchOpen = false }, duration)
-    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     // while arranging with the fingers everything follows directly, otherwise it glides
@@ -347,8 +358,60 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val sceneZoom by animateFloatAsState(settings.sceneZoom, lay, label = "sz")
     val lyricsWidth by animateFloatAsState(settings.lyricsWidth, lay, label = "lw")
     val panelState = rememberUpdatedState(panel)
+    // double tap on the left / right side: 5 s back / ahead, every further tap 5 s more (like YouTube)
+    var seekFlash by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var seekFlashKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(seekFlashKey) { if (seekFlashKey > 0) { delay(800); seekFlash = null } }
+    val seekTaps = if (!interactive) Modifier else Modifier.pointerInput(Unit) {
+        var lastUp = Long.MIN_VALUE / 2
+        var lastUpPos = Offset.Zero
+        var base = 0L
+        var pendingBase = 0L
+        var chainSide = 0
+        var chainUntil = Long.MIN_VALUE / 2
+        var count = 0
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val now = down.uptimeMillis
+            val side = when { down.position.x < size.width * 0.35f -> -1; down.position.x > size.width * 0.65f -> 1; else -> 0 }
+            val st0 = MediaHub.state.value
+            val free = panelState.value == Panel.NONE && st0.canSeek && st0.track != null
+            val chaining = free && side != 0 && side == chainSide && now < chainUntil
+            val double = free && side != 0 && now - lastUp < 320 && (down.position - lastUpPos).getDistance() < 140.dp.toPx()
+            if (chaining || double) {
+                if (chaining) count++ else { count = 1; base = pendingBase }
+                val dur = st0.track?.durationMs ?: 0L
+                val target = (base + side * 5000L * count).let { t -> if (dur > 0) t.coerceIn(0L, dur - 500) else t.coerceAtLeast(0L) }
+                MediaHub.seekTo(target)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                chainSide = side; chainUntil = now + 700
+                seekFlash = side to count * 5; seekFlashKey++
+                lastUp = Long.MIN_VALUE / 2
+                down.consume()
+                do {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    e.changes.forEach { it.consume() }
+                } while (e.changes.any { it.pressed })
+                chainUntil = (currentEvent.changes.firstOrNull()?.uptimeMillis ?: now) + 700
+                return@awaitEachGesture
+            }
+            chainSide = 0
+            // remember where the song was before this tap: a tap on a lyrics line jumps, the double tap should not count that
+            pendingBase = st0.currentPosition()
+            var moved = false
+            var up: androidx.compose.ui.input.pointer.PointerInputChange? = null
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop || e.changes.size > 1) moved = true
+                if (!c.pressed) { up = c; break }
+            }
+            val u = up
+            if (u != null && !moved && u.uptimeMillis - now < 300) { lastUp = u.uptimeMillis; lastUpPos = u.position } else lastUp = Long.MIN_VALUE / 2
+        }
+    }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(bg).then(seekTaps)) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val landscape = w >= h
@@ -543,8 +606,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         }
 
         // wet glass in front: the built-in rain/winter windows, or rain/snow over any background
-        val glassOn = settings.bgMode.animated || settings.glassFx != app.vynl.data.GlassFx.OFF
-        val snowy = settings.bgMode == BgMode.WINTER || settings.glassFx == app.vynl.data.GlassFx.SNOW
+        // the rain/winter window backgrounds bring their own glass; otherwise the "Nasses Fenster" choice counts
+        val fx = if (settings.bgMode.animated) app.vynl.data.GlassFx.OFF else settings.glassFx
+        val glassOn = settings.bgMode.animated || fx != app.vynl.data.GlassFx.OFF
+        val snowy = settings.bgMode == BgMode.WINTER || fx == app.vynl.data.GlassFx.SNOW
+        val wet = fx != app.vynl.data.GlassFx.SNOW
         if (glassOn) {
             // what the drops show: your photo sharp (it's only blurry "outside"), else the background itself
             val lensView by androidx.compose.runtime.produceState<ImageBitmap?>(null, isPhoto, photoVersion, settings.photoDim, texture, blur, art) {
@@ -553,7 +619,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                     app.vynl.data.PhotoBg.render((texW * f).roundToInt().coerceAtLeast(1), (texH * f).roundToInt().coerceAtLeast(1), 0f, settings.photoDim)?.asImageBitmap()
                 } else texture ?: blur ?: art?.asImageBitmap()
             }
-            WindowGlass(snowy, Modifier.fillMaxSize(), lensView)
+            WindowGlass(snowy, Modifier.fillMaxSize(), lensView, drops = wet)
         }
 
         if (only) Canvas(Modifier.fillMaxSize().then(gestures)) {
@@ -755,6 +821,30 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
             )
         }
 
+        // moving the own photo: one finger moves, two fingers zoom
+        if (panel == Panel.PHOTO && interactive) Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    poke++
+                    val pb = app.vynl.data.PhotoBg
+                    val z = (pb.zoom() * zoom).coerceIn(1f, 4f)
+                    pb.setFrame(z, pb.offX() - pan.x * 2f / size.width, pb.offY() - pan.y * 2f / size.height)
+                }
+            },
+        )
+
+        seekFlash?.let { (side, secs) ->
+            Box(
+                Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.32f)
+                    .background(Brush.horizontalGradient(
+                        if (side < 0) listOf(Color.White.copy(alpha = 0.16f), Color.Transparent) else listOf(Color.Transparent, Color.White.copy(alpha = 0.16f)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (side < 0) "⏪  $secs s" else "$secs s  ⏩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 10.dp))
+            }
+        }
+
         if (interactive && !st.hasPermission) {
             Box(Modifier.align(Alignment.TopCenter).padding(16.dp).widthIn(max = 520.dp)) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) { PermissionCard() }
@@ -807,7 +897,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                         onOrder = { top -> poke++; Prefs.update { it.copy(discOnTop = top) } }, onReset = {
                                         poke++; Prefs.update { it.withDefaultLayout().copy(clockDX = 0f, clockDY = 0f, clockScale = 1f) }
                                     }) { panel = Panel.NONE }
-                                    Panel.BACKGROUND -> BackgroundPanel(settings.bgMode, art, g) { poke++ }
+                                    Panel.BACKGROUND -> BackgroundPanel(settings.bgMode, art, g, onAdjust = { poke++; panel = Panel.PHOTO }) { poke++ }
+                                    Panel.PHOTO -> PhotoAdjustHelp(g, onReset = { poke++; app.vynl.data.PhotoBg.setFrame(1f, 0f, 0f) }) { poke++; panel = Panel.BACKGROUND }
                                     Panel.CLOCK -> ClockPanel(settings, art, g, startTab) { poke++ }
                                     Panel.EFFECTS -> EffectsPanel(settings, g) { poke++ }
                                     Panel.NONE -> {}
@@ -821,7 +912,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 }
                                 IconButton(onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
                             }
-                            if (narrow && panel != Panel.ARRANGE) {
+                            if (narrow && panel != Panel.ARRANGE && panel != Panel.PHOTO) {
                                 // phones: every button visible at once, big tiles, no sideways scrolling
                                 fun toggle(p: Panel) { poke++; panel = if (panel == p) Panel.NONE else p }
                                 val tiles = buildList {
@@ -854,7 +945,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                     }
                                 }
                             }
-                            if (!narrow && panel != Panel.ARRANGE) Row(
+                            if (!narrow && panel != Panel.ARRANGE && panel != Panel.PHOTO) Row(
                                 pill.blockParentGestures().widthIn(max = with(density) { (w - (if (narrow) 32.dp else 200.dp).toPx()).coerceAtLeast(200f).toDp() })
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1106,11 +1197,13 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
     val accent = pal.maxByOrNull { ColorUtil.saturation(it) } ?: dom
     val frameColor = if (light) ColorUtil.pastel(accent) else ColorUtil.darkTint(accent, 0.35f)
     val (font, fx) = clockLooks.pick()
+    // your own photos join in: sometimes one of them, and another one if a photo is already showing
+    val usePhoto = app.vynl.data.PhotoBg.has() && (cur.bgMode == BgMode.PHOTO || r.nextInt(3) == 0)
+    if (usePhoto && app.vynl.data.PhotoBg.count() > 1) app.vynl.data.PhotoBg.selectRandom(r)
     Prefs.update {
         it.copy(
             selectedDesignId = records.pick(),
-            // your own photo stays - you picked it on purpose
-            bgMode = if (cur.bgMode == BgMode.PHOTO) BgMode.PHOTO else backgrounds.pick(),
+            bgMode = if (usePhoto) BgMode.PHOTO else backgrounds.pick(),
             coverFrame = if (art == null) app.vynl.data.CoverFrame.NONE else frames.pick(),
             frameColor = frameColor,
             coverTilt = if (r.nextInt(3) == 0) (if (r.nextBoolean()) -5f else 5f) else 0f,
@@ -1125,7 +1218,7 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime()) {
         )
     }
     // with your own photo behind it, the colours come from the photo instead
-    if (cur.bgMode == BgMode.PHOTO) matchPhoto()
+    if (usePhoto) matchPhoto()
     MediaHub.refresh()
 }
 
@@ -1156,7 +1249,7 @@ private fun matchPhoto() {
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */
 @Composable
-private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
+private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAdjust: () -> Unit = {}, onInteract: () -> Unit) {
     val context = LocalContext.current
     val photoVersion by app.vynl.data.PhotoBg.version.collectAsStateWithLifecycle()
     val s by Prefs.settings.collectAsStateWithLifecycle()
@@ -1182,7 +1275,36 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onIn
     ) {
         Text("Hintergrund", style = MaterialTheme.typography.labelLarge)
         if (selected == BgMode.PHOTO) {
-            LayoutChip("🖼  Anderes Bild aus der Galerie", false, g, Modifier.fillMaxWidth()) { onInteract(); pick() }
+            // your photos: tap = show it, ✕ = remove, + = add another (up to 6)
+            val thumbs = androidx.compose.runtime.produceState<List<Pair<Int, ImageBitmap>>>(emptyList(), photoVersion) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    app.vynl.data.PhotoBg.slots().mapNotNull { i -> app.vynl.data.PhotoBg.thumb(i, 120, 80)?.let { i to it.asImageBitmap() } }
+                }
+            }.value
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                thumbs.forEach { (i, img) ->
+                    val cur = i == app.vynl.data.PhotoBg.current
+                    Box(
+                        Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(10.dp))
+                            .border(if (cur) 2.dp else 1.dp, if (cur) g.content else g.content.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .tap { onInteract(); app.vynl.data.PhotoBg.select(i); matchPhoto() },
+                    ) {
+                        androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        if (cur && thumbs.size > 1) Text("✕", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(bottomStart = 8.dp))
+                                .tap { onInteract(); app.vynl.data.PhotoBg.remove(i) }.padding(horizontal = 6.dp, vertical = 1.dp))
+                    }
+                }
+                if (thumbs.size < app.vynl.data.PhotoBg.MAX) Box(
+                    Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(g.content.copy(alpha = 0.08f))
+                        .border(1.dp, g.content.copy(alpha = 0.25f), RoundedCornerShape(10.dp)).tap { onInteract(); pick() },
+                    contentAlignment = Alignment.Center,
+                ) { Text("＋", style = MaterialTheme.typography.titleMedium, color = g.content) }
+            }
+            if (thumbs.size > 1) Segmented(listOf("Bild bleibt", "Wechselt pro Lied"), if (s.photoRotate) 1 else 0, g) { i ->
+                onInteract(); Prefs.update { it.copy(photoRotate = i == 1) }
+            }
+            LayoutChip("✋  Bild verschieben & zoomen", false, g, Modifier.fillMaxWidth()) { onInteract(); onAdjust() }
             LayoutChip("🎨  Alle Farben an dieses Bild anpassen", false, g, Modifier.fillMaxWidth()) { onInteract(); matchPhoto() }
             Text("Unschärfe  ·  ${(s.photoBlur * 100).roundToInt()} %", color = g.subtle, style = MaterialTheme.typography.labelMedium)
             GlassSlider(s.photoBlur, { v -> onInteract(); Prefs.update { it.copy(photoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g)
@@ -1346,6 +1468,21 @@ private fun DrawScope.drawMusicLight(style: app.vynl.data.Visualizer, bands: Flo
             drawCircle(col.copy(alpha = 0.12f * strength * (0.5f + bass)), r * 1.1f, c)
         }
         app.vynl.data.Visualizer.OFF -> {}
+    }
+}
+
+/** While moving the photo: what to do, reset, done. */
+@Composable
+private fun PhotoAdjustHelp(g: GlassColors, onReset: () -> Unit, onDone: () -> Unit) {
+    Column(
+        Modifier.panelWidth(420.dp).glass(g, RoundedCornerShape(24.dp)).blockParentGestures().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("☝ Bild verschieben   ·   ✌ auseinander = näher ran, zusammen = weiter weg", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LayoutChip("↺  Zurücksetzen", false, g, Modifier.weight(1f), onReset)
+            LayoutChip("✓  Fertig", true, g, Modifier.weight(1f), onDone)
+        }
     }
 }
 

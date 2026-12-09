@@ -16,24 +16,70 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The user's own background photo (from the gallery). A copy is kept inside the app, so it still works
- * if the original is deleted. Can be blurred and darkened.
+ * The user's own background photos (up to 6, from the gallery). Copies are kept inside the app, so they still
+ * work if the originals are deleted. One is shown at a time - blurred, darkened, zoomed and moved as you like.
  */
 object PhotoBg {
-    private var file: File? = null
-    private var cached: Bitmap? = null
+    const val MAX = 6
+    private var dir: File? = null
+    private var sp: android.content.SharedPreferences? = null
+    private val cache = HashMap<Int, Bitmap>()
+    private val mem = HashMap<String, Float>() // frames when not initialised (tests)
+    private var currentSlot = 0
     private val _version = MutableStateFlow(0)
-    /** Changes whenever a new photo was chosen. */
+    /** Changes whenever photos were added, removed, chosen or moved. */
     val version: StateFlow<Int> = _version.asStateFlow()
 
     fun init(context: Context) {
-        file = File(context.filesDir, "background.jpg")
-        _version.value = if (file?.exists() == true) 1 else 0
+        dir = context.filesDir
+        sp = context.getSharedPreferences("photobg", Context.MODE_PRIVATE)
+        currentSlot = sp?.getInt("current", 0) ?: 0
+        if (!fileOf(currentSlot).exists()) currentSlot = slots().firstOrNull() ?: 0
+        _version.value = if (has()) 1 else 0
     }
 
-    fun has(): Boolean = file?.exists() == true
+    private fun fileOf(i: Int) = File(dir ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp"), if (i == 0) "background.jpg" else "background_$i.jpg")
 
-    /** Copies the chosen picture (scaled down, upright) into the app. */
+    /** Slots that hold a photo. */
+    fun slots(): List<Int> = (0 until MAX).filter { cache.containsKey(it) || fileOf(it).exists() }
+    fun count() = slots().size
+    fun has(): Boolean = slots().isNotEmpty()
+    val current: Int get() = currentSlot
+
+    fun select(i: Int) {
+        if (i !in slots()) return
+        currentSlot = i; sp?.edit()?.putInt("current", i)?.apply(); bump()
+    }
+
+    /** Another of your photos than the current one (for a new song or "Überrasch mich"). */
+    fun selectRandom(r: kotlin.random.Random = kotlin.random.Random) {
+        val others = slots().filter { it != currentSlot }
+        if (others.isNotEmpty()) select(others[r.nextInt(others.size)])
+    }
+
+    fun remove(i: Int) {
+        cache.remove(i); fileOf(i).delete()
+        sp?.edit()?.remove("z$i")?.remove("x$i")?.remove("y$i")?.apply()
+        if (i == currentSlot) currentSlot = slots().firstOrNull() ?: 0
+        sp?.edit()?.putInt("current", currentSlot)?.apply()
+        bump()
+    }
+
+    private fun bump() { _version.value = _version.value + 1 }
+
+    // zoom (1..4) and position (-1..1 each way) of a photo
+    private fun getF(k: String, d: Float) = sp?.getFloat(k, d) ?: mem[k] ?: d
+    fun zoom(i: Int = currentSlot) = getF("z$i", 1f)
+    fun offX(i: Int = currentSlot) = getF("x$i", 0f)
+    fun offY(i: Int = currentSlot) = getF("y$i", 0f)
+    fun setFrame(zoom: Float, x: Float, y: Float, i: Int = currentSlot) {
+        val z = zoom.coerceIn(1f, 4f); val xx = x.coerceIn(-1f, 1f); val yy = y.coerceIn(-1f, 1f)
+        sp?.edit()?.putFloat("z$i", z)?.putFloat("x$i", xx)?.putFloat("y$i", yy)?.apply()
+        if (sp == null) { mem["z$i"] = z; mem["x$i"] = xx; mem["y$i"] = yy }
+        bump()
+    }
+
+    /** Copies the chosen picture (scaled down, upright) into a free place (or over the current one when all 6 are full). */
     fun save(context: Context, uri: Uri): Boolean = runCatching {
         val maxSide = 1920
         val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 28) {
@@ -51,23 +97,37 @@ object PhotoBg {
             while (max(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
             context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }!!
         }
-        set(bmp)
+        add(bmp)
         true
     }.getOrDefault(false)
 
-    /** Use this bitmap as the photo (also for tests). */
-    fun set(bmp: Bitmap) {
-        file?.outputStream()?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        cached = bmp
-        _version.value = _version.value + 1
+    /** Adds this bitmap as a new photo and shows it (also for tests). */
+    fun add(bmp: Bitmap) {
+        val i = (0 until MAX).firstOrNull { it !in slots() } ?: currentSlot
+        runCatching { fileOf(i).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        cache[i] = bmp
+        sp?.edit()?.remove("z$i")?.remove("x$i")?.remove("y$i")?.apply()
+        mem.remove("z$i"); mem.remove("x$i"); mem.remove("y$i")
+        currentSlot = i; sp?.edit()?.putInt("current", i)?.apply()
+        bump()
     }
 
-    private fun bitmap(): Bitmap? {
-        cached?.let { return it }
-        val f = file ?: return null
-        if (!f.exists()) return null
-        return runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()?.also { cached = it }
+    /** Replaces the current photo (tests). */
+    fun set(bmp: Bitmap) {
+        runCatching { fileOf(currentSlot).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        cache[currentSlot] = bmp
+        bump()
     }
+
+    private fun bitmap(i: Int = currentSlot): Bitmap? {
+        cache[i]?.let { return it }
+        val f = fileOf(i)
+        if (!f.exists()) return null
+        return runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()?.also { cache[i] = it }
+    }
+
+    /** Small preview of one photo. */
+    fun thumb(i: Int, w: Int, h: Int): Bitmap? = render(w, h, 0f, 0f, i)
 
     /** The photo's main colours, most prominent first. */
     fun palette(n: Int = 5): List<Int> = app.vynl.render.ColorUtil.palette(bitmap(), n)
@@ -84,9 +144,9 @@ object PhotoBg {
         )
     }
 
-    /** The photo filling [w]×[h] (cropped in the middle), blurred by [blur] 0..1 and darkened by [dim] 0..1. */
-    fun render(w: Int, h: Int, blur: Float, dim: Float): Bitmap? {
-        val src = bitmap() ?: return null
+    /** The photo filling [w]×[h] (zoomed and moved as set), blurred by [blur] 0..1 and darkened by [dim] 0..1. */
+    fun render(w: Int, h: Int, blur: Float, dim: Float, slot: Int = currentSlot): Bitmap? {
+        val src = bitmap(slot) ?: return null
         if (w <= 0 || h <= 0) return null
         // the blurrier, the smaller we can work (much faster, and smoother)
         val work = if (blur < 0.02f) 1f else (1f - blur * 0.8f).coerceIn(0.2f, 1f)
@@ -94,9 +154,11 @@ object PhotoBg {
         val wh = (h * work).roundToInt().coerceAtLeast(1)
         val out = Bitmap.createBitmap(ww, wh, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        val scale = max(ww.toFloat() / src.width, wh.toFloat() / src.height)
-        val sw = (ww / scale).roundToInt(); val sh = (wh / scale).roundToInt()
-        val sx = (src.width - sw) / 2; val sy = (src.height - sh) / 2
+        val z = zoom(slot)
+        val scale = max(ww.toFloat() / src.width, wh.toFloat() / src.height) * z
+        val sw = (ww / scale).roundToInt().coerceIn(1, src.width); val sh = (wh / scale).roundToInt().coerceIn(1, src.height)
+        val sx = ((src.width - sw) / 2f * (1f + offX(slot))).roundToInt().coerceIn(0, src.width - sw)
+        val sy = ((src.height - sh) / 2f * (1f + offY(slot))).roundToInt().coerceIn(0, src.height - sh)
         c.drawBitmap(src, Rect(sx, sy, sx + sw, sy + sh), Rect(0, 0, ww, wh), Paint(Paint.FILTER_BITMAP_FLAG))
         if (blur >= 0.02f) {
             val radius = (blur * max(ww, wh) / 45f).roundToInt().coerceAtLeast(1)

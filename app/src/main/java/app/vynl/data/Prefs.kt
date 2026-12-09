@@ -161,6 +161,8 @@ data class Settings(
     /** Own background photo: how blurry (0 = sharp) and how much darker. */
     val photoBlur: Float = 0.25f,
     val photoDim: Float = 0.15f,
+    /** Several own photos: a different one for every song. */
+    val photoRotate: Boolean = false,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -239,6 +241,7 @@ object Prefs {
             glassFx = enumOr(sp.getString("glassFx", null), d.glassFx),
             photoBlur = sp.getFloat("photoBlur", d.photoBlur),
             photoDim = sp.getFloat("photoDim", d.photoDim),
+            photoRotate = sp.getBoolean("photoRotate", d.photoRotate),
         )
     }
 
@@ -346,6 +349,7 @@ object Prefs {
             .putString("glassFx", n.glassFx.name)
             .putFloat("photoBlur", n.photoBlur)
             .putFloat("photoDim", n.photoDim)
+            .putBoolean("photoRotate", n.photoRotate)
             .apply()
     }
 }
