@@ -582,6 +582,21 @@ class ScreenshotTest {
         Prefs.update { it.copy(lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO) }
     }
 
+
+    @Test
+    fun controlsPhone() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.AURORA, selectedDesignId = "preset_auto_floral") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(200f, 300f)) }
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(1500); compose.mainClock.advanceTimeBy(600)
+        shootRaw("controls_phone")
+        Prefs.update { it.copy(bgMode = app.vynl.data.BgMode.COVER_LIGHT, showLyrics = false) }
+    }
+
     @Test fun discs() {
         val art = fakeArt()
         Presets.all.forEach { d ->

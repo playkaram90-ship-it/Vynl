@@ -24,6 +24,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.GridView
@@ -534,7 +536,8 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 }
                             }
                             Row(
-                                pill.blockParentGestures().padding(horizontal = 10.dp, vertical = 8.dp),
+                                pill.blockParentGestures().widthIn(max = with(density) { (w - 200.dp.toPx()).coerceAtLeast(200f).toDp() })
+                                    .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -543,6 +546,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                         .border(1.5.dp, onBg.copy(alpha = 0.5f), CircleShape)
                                         .clickable { poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND },
                                 )
+                                Chip(Icons.Rounded.Casino, "Überrasch mich", false, g) { poke++; surprise(art) }
                                 Chip(Icons.Rounded.Wallpaper, "Hintergrund", panel == Panel.BACKGROUND, g) {
                                     poke++; panel = if (panel == Panel.BACKGROUND) Panel.NONE else Panel.BACKGROUND
                                 }
@@ -704,6 +708,34 @@ private fun DesignPanel(art: Bitmap?, track: Track?, selectedId: String, hidden:
             modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         GlassSlider(s.sheen, { v -> onInteract(); Prefs.update { it.copy(sheen = v) } }, 0f..1f, g)
     }
+}
+
+/**
+ * "Überrasch mich": a complete random look that still fits the cover - a pretty record (mostly the
+ * cover-coloured ones), a background, sometimes a frame and a crooked cover, tonearm and lyrics font.
+ */
+private fun surprise(art: Bitmap?) {
+    val r = kotlin.random.Random(System.nanoTime())
+    val records = listOf("preset_auto_floral", "preset_auto_lily", "preset_auto_smoke", "preset_auto", "preset_auto_galaxy",
+        "preset_auto_splatter", "preset_floral", "preset_lily", "preset_floral_cream", "preset_lily_night", "preset_rose", "preset_espresso")
+    val backgrounds = listOf(BgMode.COVER_LIGHT, BgMode.COVER_DARK, BgMode.BLUR, BgMode.GRADIENT, BgMode.AURORA, BgMode.SPOTLIGHT,
+        BgMode.STARS, BgMode.WOOD, BgMode.CONCRETE, BgMode.LINEN, BgMode.MARBLE)
+    val frames = listOf(app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.NONE, app.vynl.data.CoverFrame.WOOD,
+        app.vynl.data.CoverFrame.METAL, app.vynl.data.CoverFrame.GOLD, app.vynl.data.CoverFrame.MOSAIC, app.vynl.data.CoverFrame.GALLERY)
+    Prefs.update {
+        it.copy(
+            selectedDesignId = records[r.nextInt(records.size)],
+            bgMode = backgrounds[r.nextInt(backgrounds.size)],
+            coverFrame = frames[r.nextInt(frames.size)],
+            coverTilt = if (r.nextInt(3) == 0) (if (r.nextBoolean()) -5f else 5f) else 0f,
+            discOnTop = r.nextInt(3) == 0,
+            tonearmStyle = app.vynl.data.TonearmStyle.entries[r.nextInt(app.vynl.data.TonearmStyle.entries.size)],
+            lyricsFont = app.vynl.data.LyricsFont.entries[r.nextInt(app.vynl.data.LyricsFont.entries.size)],
+            lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO,
+            frameColor = ColorUtil.palette(art, 3).firstOrNull()?.let { c -> ColorUtil.darkTint(c, 0.35f) } ?: it.frameColor,
+        )
+    }
+    MediaHub.refresh()
 }
 
 /** All backgrounds as little previews, the painted ones with the current cover's colours. */

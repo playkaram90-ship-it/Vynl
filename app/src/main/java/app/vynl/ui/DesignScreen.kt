@@ -105,7 +105,7 @@ fun DesignScreen() {
                     )
                 }
             }
-            items(designs, key = { it.id }) { d ->
+            items(app.vynl.data.Presets.sorted(designs.filter { it.id != DesignStore.LIVE_ID }), key = { it.id }) { d ->
                 val selected = d.id == settings.selectedDesignId
                 Card(
                     onClick = { Prefs.update { it.copy(selectedDesignId = d.id) }; MediaHub.refresh() },
