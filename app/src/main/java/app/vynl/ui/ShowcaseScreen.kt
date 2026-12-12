@@ -115,6 +115,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -269,6 +270,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     var ytLinkOpen by remember { mutableStateOf(false) }
     if (ytLinkOpen) YoutubeLinkDialog { ytLinkOpen = false }
+    var castOpen by remember { mutableStateOf(false) }
+    if (castOpen) PhoneTvDialog { castOpen = false }
+    val castLive by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
     val ytStatus by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
     val st by MediaHub.state.collectAsStateWithLifecycle()
     val settings by Prefs.settings.collectAsStateWithLifecycle()
@@ -1113,6 +1117,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
                             if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
+                            // phone: to the TV - find it, remote, style live (lit up while the style goes along live)
+                            if (!isTv) IconButton(modifier = Modifier.focusRing().testTag("castButton"), onClick = { poke++; castOpen = true }) {
+                                Icon(Icons.Rounded.Cast, "Auf den Fernseher", tint = if (castLive) MaterialTheme.colorScheme.primary else onBg)
+                            }
                             // TV: open YouTube, Vinyla lies on top as soon as a song plays there
                             if (isTv && TvOverlay.youtubeInstalled(context)) IconButton(modifier = Modifier.focusRing(), onClick = {
                                 if (!TvOverlay.canShow(context)) android.widget.Toast.makeText(context, "Erst erlauben: Menü → Einstellungen → Fernseher", android.widget.Toast.LENGTH_LONG).show()

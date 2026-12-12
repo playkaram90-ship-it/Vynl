@@ -19,6 +19,16 @@
     <queries>
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.spotify.music" />
+        <!-- TV: Vinyla must be able to open these again (YouTube freezes when it is not in front) -->
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.youtube.tvmusic" />
+        <package android:name="com.google.android.youtube.tvkids" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.spotify.tv.android" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         </intent>

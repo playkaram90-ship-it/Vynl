@@ -116,6 +116,13 @@ object TvLink {
                 val have = d?.let { x -> DesignStore.designs.value.firstOrNull { it.id == x.id } }
                 val fixed = if (!m.optBoolean("pics") && d != null && have != null)
                     look.copy(design = d.copy(image = have.image, drawing = have.drawing).toJson()) else look
+                // the phone's own background photo: the picture only when it is new (or the TV lost it)
+                val photoKey = m.optString("photoKey").ifBlank { null }
+                val photoB64 = m.optString("photo").ifBlank { null }
+                if (photoKey != null && (photoB64 != null || PhotoBg.phoneKey() == photoKey)) main.post {
+                    PhotoBg.fromPhone(photoB64?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }, photoKey,
+                        m.optDouble("pz", 1.0).toFloat(), m.optDouble("px", 0.0).toFloat(), m.optDouble("py", 0.0).toFloat())
+                }
                 main.post {
                     Looks.apply(app, fixed)
                     if (m.optBoolean("toast")) Toast.makeText(app, "Stil vom Handy übernommen", Toast.LENGTH_SHORT).show()
@@ -135,7 +142,7 @@ object TvLink {
             }
         }
         val st = MediaHub.state.value
-        return JSONObject().put("ok", true).put("playing", st.isPlaying)
+        return JSONObject().put("ok", true).put("photoKey", PhotoBg.phoneKey()).put("playing", st.isPlaying)
             .put("title", st.track?.title).put("artist", st.track?.artist).put("app", st.appLabel)
     }
 
@@ -207,6 +214,7 @@ object TvLink {
     fun command(c: String, by: Long = 0) { scope.launch { send(JSONObject().put("type", "cmd").put("c", c).put("by", by)) } }
 
     private var lastDesign: String? = null
+    private var lastPhoto: String? = null
 
     /** The phone's style to the TV. The record's pictures only when another record was chosen. */
     fun sendStyle(toast: Boolean = false, done: ((Boolean) -> Unit)? = null) {
@@ -214,8 +222,23 @@ object TvLink {
             val look = Looks.snapshot(app, "Vom Handy", freezeLive = false)
             val designId = look.designOrNull()?.let { "${it.id}|${it.image}|${it.drawing}" }
             val pics = designId != null && designId != lastDesign
-            val ok = send(JSONObject().put("type", "look").put("code", Looks.encode(look, withPictures = pics)).put("pics", pics).put("toast", toast)) != null
-            if (ok) lastDesign = designId
+            val m = JSONObject().put("type", "look").put("code", Looks.encode(look, withPictures = pics)).put("pics", pics).put("toast", toast)
+            // own gallery photo as background: goes along (the picture itself only when it changed)
+            val photoKey = if (Prefs.settings.value.bgMode == BgMode.PHOTO && PhotoBg.has()) {
+                val f = PhotoBg.fileFor(PhotoBg.current)
+                "${PhotoBg.current}|${f.length()}|${f.lastModified()}".also { k ->
+                    m.put("photoKey", k).put("pz", PhotoBg.zoom().toDouble()).put("px", PhotoBg.offX().toDouble()).put("py", PhotoBg.offY().toDouble())
+                    if (k != lastPhoto) runCatching { m.put("photo", android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)) }
+                }
+            } else null
+            var answer = send(m)
+            // the TV does not have this photo (yet / any more): send it once with the picture
+            if (answer != null && photoKey != null && !m.has("photo") && answer.optString("photoKey") != photoKey) {
+                runCatching { m.put("photo", android.util.Base64.encodeToString(PhotoBg.fileFor(PhotoBg.current).readBytes(), android.util.Base64.NO_WRAP)) }
+                answer = send(m)
+            }
+            val ok = answer != null
+            if (ok) { lastDesign = designId; if (photoKey != null) lastPhoto = photoKey }
             done?.let { f -> main.post { f(ok) } }
         }
     }
@@ -225,7 +248,7 @@ object TvLink {
     @OptIn(FlowPreview::class)
     private fun watchStyle() {
         styleJob = scope.launch {
-            Prefs.settings.drop(1).debounce(700).collect { if (_live.value) sendStyle() }
+            kotlinx.coroutines.flow.merge(Prefs.settings.drop(1), PhotoBg.version.drop(1)).debounce(700).collect { if (_live.value) sendStyle() }
         }
     }
 }

@@ -166,6 +166,24 @@ object PhotoBg {
         register(i, bmp)
     }
 
+    /** TV: the place for the photo that comes from the phone (the last of the 30). */
+    const val PHONE_SLOT = MAX - 1
+
+    /** Key of the phone photo the TV holds (to ask for it only when it is new). */
+    fun phoneKey(): String? = sp?.getString("phoneKey", null)
+
+    /** TV: shows the phone's background photo - [jpeg] only when it is new, otherwise the one kept from last time. */
+    fun fromPhone(jpeg: ByteArray?, key: String, zoom: Float, x: Float, y: Float) {
+        if (jpeg != null) {
+            val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return
+            runCatching { fileOf(PHONE_SLOT).writeBytes(jpeg) }
+            register(PHONE_SLOT, bmp)
+            sp?.edit()?.putString("phoneKey", key)?.apply()
+        } else if (PHONE_SLOT in slots()) select(PHONE_SLOT)
+        else return
+        setFrame(zoom, x, y, PHONE_SLOT)
+    }
+
     /** A saved picture becomes the shown one. */
     private fun register(i: Int, bmp: Bitmap) {
         small.remove(i)

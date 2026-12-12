@@ -72,6 +72,8 @@ object TvOverlay {
     fun youtubePackage(context: Context): String? {
         val chosen = prefs(context).getString("ytApp", null)
         if (chosen != null && launchFor(context, chosen) != null) return chosen
+        // the YouTube app whose music the TV last reported
+        MediaHub.lastSeenOf(youtubeApps)?.takeIf { launchFor(context, it) != null }?.let { return it }
         return youtubeApps.firstOrNull { launchFor(context, it) != null }
     }
 
@@ -105,7 +107,7 @@ object TvOverlay {
      */
     fun bringBackYoutube(context: Context, then: (() -> Unit)? = null): Boolean {
         val app = context.applicationContext
-        val pkg = youtubePackage(app) ?: run { note("Keine YouTube-App gefunden"); return false }
+        val pkg = youtubePackage(app) ?: run { note("Keine YouTube-App gefunden (Android zeigt sie Vinyla nicht)"); return false }
         val launch = launchFor(app, pkg) ?: return false
         val overlay = Prefs.settings.value.tvOverlay && canShow(app)
         if (overlay) show(app)

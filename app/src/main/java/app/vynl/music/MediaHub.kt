@@ -375,6 +375,10 @@ object MediaHub {
         if (n % 3 == 0) remember()
     }
 
+    /** Of these apps, the one whose music was seen last (null if none of them was seen in the last hour). */
+    fun lastSeenOf(pkgs: Collection<String>): String? =
+        seen.entries.filter { it.key in pkgs }.maxByOrNull { it.value.first }?.key
+
     /** Every music app seen in the last hour: package -> (last seen, state, title). Also while another app is in front. */
     private val seen = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, String>>()
 

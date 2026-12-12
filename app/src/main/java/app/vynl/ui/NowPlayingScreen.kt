@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.SkipNext
@@ -183,6 +184,13 @@ private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onSh
             Spacer(Modifier.size(8.dp))
         } else {
             IconButton(onClick = { playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
+            // phone: to the TV (find it, remote, style live)
+            var castOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val live by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
+            if (castOpen) PhoneTvDialog { castOpen = false }
+            IconButton(onClick = { castOpen = true }) {
+                Icon(Icons.Rounded.Cast, "Auf den Fernseher", tint = if (live) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
+            }
             IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Teilen") }
         }
         androidx.compose.material3.FilledTonalButton(onClick = onToggleFullscreen, modifier = Modifier.focusRing()) {

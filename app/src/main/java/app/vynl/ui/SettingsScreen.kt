@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.KeyEventType
@@ -521,7 +522,7 @@ internal fun YoutubeLinkCard() {
  * Phone: find Vinyla on the TV in the same Wi-Fi, send the style there (once or live) and use the phone as a remote.
  */
 @Composable
-private fun PhoneTvCard() {
+internal fun PhoneTvCard() {
     val screens by app.vynl.data.TvLink.screens.collectAsStateWithLifecycle()
     val live by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
     val tv by app.vynl.data.TvLink.tvState.collectAsStateWithLifecycle()
@@ -537,10 +538,16 @@ private fun PhoneTvCard() {
     }
     Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("phoneTv")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Mit dem Fernseher verbinden", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.Cast, null, tint = MaterialTheme.colorScheme.primary)
+                Text("  Auf den Fernseher", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
             if (screens.isEmpty()) {
-                Text("Suche Vinyla auf dem Fernseher … Fernseher an, Vinyla dort einmal geöffnet und beide im selben WLAN?",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Suche Vinyla auf dem Fernseher …\nFernseher an, Vinyla dort einmal geöffnet und beide im selben WLAN?",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 return@Column
             }
             @OptIn(ExperimentalLayoutApi::class)
@@ -590,6 +597,19 @@ internal fun YoutubeLinkDialog(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                 YoutubeLinkCard()
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).focusRing()) { Text("Schließen") }
+            }
+        }
+    }
+}
+
+/** Phone: the "cast" window - find the TV, remote, send the style - right from the player, without the settings. */
+@Composable
+internal fun PhoneTvDialog(onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), tonalElevation = 6.dp) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                PhoneTvCard()
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fertig") }
             }
         }
     }
