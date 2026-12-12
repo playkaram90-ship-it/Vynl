@@ -10,6 +10,24 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -95,95 +113,94 @@ fun SettingsScreen() {
     var widgetDialog by remember { mutableStateOf(false) }
     val pm = context.getSystemService(PowerManager::class.java)
     val batteryOk = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    val isTv = Tv.isTv(context)
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Einstellungen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().verticalScroll(rememberScrollState())
+            .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
+            .padding(horizontal = 16.dp).padding(bottom = 16.dp),
+    ) {
+        Text("Einstellungen", color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp))
+
+        // live preview: what you change below shows up here at once
+        SettingsPreview(s, st)
 
         // --- only shown while something is missing ---
         if (!st.hasPermission || !batteryOk) {
-            Card(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Einrichtung abschließen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!st.hasPermission) {
-                        Text("Vinyla muss sehen dürfen, welcher Song läuft.")
-                        Button(onClick = { Tv.openNotificationAccess(context) }) {
-                            Text("Musik-Erkennung erlauben")
-                        }
-                    }
-                    if (!batteryOk) {
-                        Text("Damit Widgets auch im Hintergrund aktuell bleiben:")
-                        OutlinedButton(onClick = { requestBattery(context) }) { Text("Im Hintergrund laufen lassen") }
-                    }
+            IosGroup("Einrichtung abschließen", if (!st.hasPermission) "Vinyla muss sehen dürfen, welcher Song läuft." else "Damit Widgets auch im Hintergrund aktuell bleiben.") {
+                if (!st.hasPermission) IosRow(Icons.Rounded.MusicNote, Ios.Red, "Musik-Erkennung erlauben", chevron = true, titleColor = Ios.Blue,
+                    onClick = { Tv.openNotificationAccess(context) })
+                if (!batteryOk) IosRow(Icons.Rounded.BatteryChargingFull, Ios.Green, "Im Hintergrund laufen lassen", chevron = true, titleColor = Ios.Blue,
+                    onClick = { requestBattery(context) })
+            }
+        }
+
+        IosGroup("Auf allen Geräten") { CloudSyncCard() }
+
+        IosGroup("Platte", "Tonarm auf die Platte ziehen = Song läuft, wegziehen = Pause.") {
+            IosRow(Icons.Rounded.Speed, Ios.Orange, "Drehgeschwindigkeit", value = "${s.rpm.roundToInt()} U/min")
+            Column(Modifier.padding(start = 60.dp, end = 16.dp)) {
+                Slider(
+                    value = s.rpm, valueRange = MIN_RPM..MAX_RPM,
+                    onValueChange = { v -> Prefs.update { it.copy(rpm = v) } },
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Ios.Orange, inactiveTrackColor = Ios.Off),
+                )
+            }
+            val sel = SpinSpeed.entries.indexOfFirst { abs(s.rpm - it.rpm) < 0.5f }
+            IosChipRow(SpinSpeed.entries.map { it.label }, sel) { i -> Prefs.update { it.copy(rpm = SpinSpeed.entries[i].rpm) } }
+            IosToggleRow(Icons.Rounded.TouchApp, Ios.Indigo, "Tonarm", checked = s.showTonearm) { v -> Prefs.update { it.copy(showTonearm = v) } }
+            if (s.showTonearm) {
+                Row(Modifier.padding(start = 52.dp, top = 4.dp, bottom = 8.dp)) { TonearmPicker(s.tonearmStyle, GlassColors(dark = true)) {} }
+            }
+            IosRow(Icons.Rounded.Palette, Ios.Pink, "Aussehen der Platte", "Unter „Designs“ – „Auto“ passt sich jedem Cover an")
+        }
+
+        IosGroup("Bildschirm") {
+            IosRow(Icons.Rounded.Wallpaper, Ios.Teal, "Hintergrund")
+            // the video tile only once a video was chosen (that happens in the Deko-Modus → Hintergrund)
+            val modes = BgMode.entries.filter { it != BgMode.VIDEO || app.vynl.data.VideoBg.has() || s.bgMode == it }
+            IosChipRow(modes.map { it.label }, modes.indexOf(s.bgMode)) { i -> Prefs.update { it.copy(bgMode = modes[i]) } }
+            IosRow(Icons.Rounded.ScreenRotation, Ios.Gray, "Bildschirm drehen")
+            IosSegmentRow(Orientation.entries.map { it.label }, s.orientation.ordinal, Modifier.padding(start = 44.dp)) { i ->
+                Prefs.update { it.copy(orientation = Orientation.entries[i]) }
+            }
+            IosToggleRow(Icons.Rounded.Title, Ios.Blue, "Songtitel einblenden", "Titel und Künstler unter der Platte", s.showTitle) { v -> Prefs.update { it.copy(showTitle = v) } }
+            IosToggleRow(Icons.Rounded.Album, Ios.Purple, "Mit Plattenspieler starten", "Beim Öffnen direkt die Platte im Vollbild zeigen", s.showcaseOnStart) { v ->
+                Prefs.update { it.copy(showcaseOnStart = v) }
+            }
+            if (!isTv && android.os.Build.VERSION.SDK_INT >= 31) {
+                IosToggleRow(Icons.Rounded.BlurOn, Ios.Mint, "Echtes Milchglas", "Leisten und Panels zeigen den Hintergrund weich verschwommen. Aus = getöntes Glas, spart etwas Akku", s.glassBlur) { v ->
+                    Prefs.update { it.copy(glassBlur = v) }
                 }
             }
-        }
-
-        Section("Auf allen Geräten")
-        CloudSyncCard()
-
-        Section("Platte")
-        Item(Icons.Rounded.Speed, "Drehgeschwindigkeit", "${s.rpm.roundToInt()} Umdrehungen pro Minute") {}
-        Slider(
-            value = s.rpm, valueRange = MIN_RPM..MAX_RPM,
-            onValueChange = { v -> Prefs.update { it.copy(rpm = v) } },
-            modifier = Modifier.padding(start = 56.dp, end = 8.dp),
-        )
-        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SpinSpeed.entries.forEach { sp ->
-                FilterChip(selected = abs(s.rpm - sp.rpm) < 0.5f, onClick = { Prefs.update { it.copy(rpm = sp.rpm) } }, label = { Text(sp.label) })
-            }
-        }
-        Item(Icons.Rounded.TouchApp, "Tonarm", "Auf die Platte ziehen = Song läuft, wegziehen = Pause") {
-            Switch(s.showTonearm, { v -> Prefs.update { it.copy(showTonearm = v) } })
-        }
-        if (s.showTonearm) {
-            Row(Modifier.padding(start = 48.dp, top = 4.dp)) { TonearmPicker(s.tonearmStyle, GlassColors(dark = true)) {} }
-        }
-        Item(Icons.Rounded.Palette, "Aussehen der Platte", "Unter „Designs“ – „Auto“ passt sich jedem Cover an") {}
-
-        Section("Bildschirm")
-        Item(Icons.Rounded.Wallpaper, "Hintergrund", null) {}
-        FlowRow(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // the video tile only once a video was chosen (that happens in the Deko-Modus → Hintergrund)
-            BgMode.entries.filter { it != BgMode.VIDEO || app.vynl.data.VideoBg.has() || s.bgMode == it }.forEach { m ->
-                FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
-            }
-        }
-        Item(Icons.Rounded.Palette, "Alle Farben zurücksetzen", "Platte, Lyrics und Rahmen wieder passend zum Cover") {
-            androidx.compose.material3.TextButton(onClick = {
+            IosRow(Icons.Rounded.Refresh, Ios.Gray, "Alle Farben zurücksetzen", "Platte, Lyrics und Rahmen wieder passend zum Cover", titleColor = Ios.Blue, onClick = {
                 Prefs.update {
                     it.copy(selectedDesignId = app.vynl.data.Presets.autoFor(app.vynl.data.DesignStore.current()),
                         lyricsColorMode = app.vynl.data.LyricsColorMode.AUTO, frameColor = app.vynl.data.Settings().frameColor)
                 }
                 app.vynl.music.MediaHub.refresh()
-            }) { Text("Zurücksetzen") }
+                Toast.makeText(context, "Farben passen wieder zum Cover", Toast.LENGTH_SHORT).show()
+            })
         }
-        Item(Icons.Rounded.Lyrics, "Lyrics", "Songtext läuft mit der Musik mit (braucht Internet)") {
-            Switch(s.showLyrics, { v -> Prefs.update { it.copy(showLyrics = v) } })
-        }
-        Item(Icons.Rounded.Title, "Songtitel einblenden", "Titel und Künstler unter der Platte") {
-            Switch(s.showTitle, { v -> Prefs.update { it.copy(showTitle = v) } })
-        }
-        Item(Icons.Rounded.ScreenRotation, "Bildschirm drehen", null) {}
-        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Orientation.entries.forEach { o ->
-                FilterChip(selected = s.orientation == o, onClick = { Prefs.update { it.copy(orientation = o) } }, label = { Text(o.label) })
-            }
-        }
-        Item(Icons.Rounded.MusicNote, "Mit Plattenspieler starten", "Beim Öffnen direkt die Platte im Vollbild zeigen") {
-            Switch(s.showcaseOnStart, { v -> Prefs.update { it.copy(showcaseOnStart = v) } })
-        }
-        if (!Tv.isTv(context) && android.os.Build.VERSION.SDK_INT >= 31) {
-            Item(Icons.Rounded.BlurOn, "Echtes Milchglas", "Leisten und Panels zeigen den Hintergrund weich verschwommen. Aus = getöntes Glas, spart etwas Akku") {
-                Switch(s.glassBlur, { v -> Prefs.update { it.copy(glassBlur = v) } })
+
+        IosGroup("Lyrics", "Lange auf eine Zeile drücken = als Bild teilen. Mehr Stil im Deko-Modus unter Gestalten → Lyrics.") {
+            IosToggleRow(Icons.Rounded.Lyrics, Ios.Pink, "Lyrics", "Songtext läuft mit der Musik mit (braucht Internet)", s.showLyrics) { v -> Prefs.update { it.copy(showLyrics = v) } }
+            if (s.showLyrics) {
+                IosSegmentRow(app.vynl.data.LyricsStage.entries.map { it.label }, s.stage.ordinal, Modifier.padding(start = 44.dp)) { i ->
+                    Prefs.update { it.withStage(app.vynl.data.LyricsStage.entries[i]) }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 31) IosToggleRow(Icons.Rounded.BlurOn, Ios.Indigo, "Tiefenschärfe", "Nur die gesungene Zeile ist scharf", s.lyricsDepth) { v ->
+                    Prefs.update { it.copy(lyricsDepth = v) }
+                }
+                IosRow(Icons.Rounded.Translate, Ios.Orange, "Arabisch / Persisch")
+                IosChipRow(app.vynl.data.ArabicFont.entries.map { it.label }, s.arabicFont.ordinal) { i ->
+                    Prefs.update { it.copy(arabicFont = app.vynl.data.ArabicFont.entries[i]) }
+                }
             }
         }
 
-        if (Tv.isTv(context)) {
-            Section("Fernseher")
+        if (isTv) {
             // re-check the permission every time the screen comes back (the user may just have allowed it)
             var overlayOk by remember { mutableStateOf(TvOverlay.canShow(context)) }
             val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -192,85 +209,63 @@ fun SettingsScreen() {
                 life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) }
             }
             var noPage by remember { mutableStateOf(false) }
-            YoutubeLinkCard()
-            Item(Icons.Rounded.MusicNote, "Von selbst über YouTube legen",
-                "YouTube stoppt, sobald man es verlässt. Darum bleib einfach in YouTube: Sobald ein Lied spielt, legt sich Vinyla von selbst darüber. " +
-                    "Fernbedienung dann: OK = Pause, ←/→ = Lied (2× = spulen), ↓/↑ = Lyrics, OK lange drücken = Vinyla-Menü, Zurück = Vinyla weg.") {
-                Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
+            IosGroup("Fernseher") { YoutubeLinkCard() }
+            IosGroup(null, "YouTube stoppt, sobald man es verlässt. Darum bleib einfach in YouTube: Sobald ein Lied spielt, legt sich Vinyla von selbst darüber. " +
+                "Fernbedienung dann: OK = Pause, ←/→ = Lied (2× = spulen), ↓/↑ = Lyrics, OK lange drücken = Vinyla-Menü, Zurück = Vinyla weg.") {
+                IosToggleRow(Icons.Rounded.Tv, Ios.Red, "Von selbst über YouTube legen", checked = s.tvOverlay) { v -> Prefs.update { it.copy(tvOverlay = v) } }
+                IosRow(Icons.Rounded.Science, Ios.Orange, "Probe: Vinyla über YouTube",
+                    "Drücken, dann innerhalb von 10 Sekunden zu YouTube wechseln und ein Lied starten. Zurück = Vinyla weg.",
+                    chevron = true, titleColor = if (overlayOk) Color.White else Ios.Secondary, onClick = { if (overlayOk) TvOverlay.probe(context) })
+                if (TvOverlay.youtubeInstalled(context)) IosRow(Icons.Rounded.SmartDisplay, Ios.Red, "YouTube mit Vinyla starten",
+                    "Such dein Lied aus – sobald es spielt, legt sich Vinyla von selbst darüber.",
+                    chevron = true, titleColor = if (overlayOk) Color.White else Ios.Secondary, onClick = { if (overlayOk) TvOverlay.startYoutube(context) })
             }
-            Item(Icons.Rounded.MusicNote, "Probe: Vinyla über YouTube",
-                "Drücken, dann innerhalb von 10 Sekunden zu YouTube wechseln und ein Lied starten. Vinyla legt sich darüber – " +
-                    "so siehst du, ob der Fernseher das erlaubt und ob der Ton weiterläuft. Zurück = Vinyla weg.") {
-                OutlinedButton(onClick = { TvOverlay.probe(context) }, enabled = overlayOk, modifier = Modifier.focusRing()) { Text("Probe") }
-            }
-            if (TvOverlay.youtubeInstalled(context)) Item(Icons.Rounded.MusicNote, "YouTube mit Vinyla starten",
-                "Öffnet YouTube. Such dein Lied aus – sobald es spielt, legt sich Vinyla von selbst darüber. YouTube nicht verlassen.") {
-                Button(onClick = { TvOverlay.startYoutube(context) }, enabled = overlayOk) { Text("Starten") }
+            if (s.tvOverlay && !overlayOk) {
+                IosGroup(null, if (noPage) "Dein Fernseher hat dafür keine Einstellungsseite. Einmal vom PC aus freischalten " +
+                    "(Entwickleroptionen → USB- bzw. Netzwerk-Debugging an):\n" + TvOverlay.permissionCommand(context) else null) {
+                    IosRow(Icons.Rounded.Layers, Ios.Blue, "„Über anderen Apps einblenden“ erlauben", titleColor = Ios.Blue, chevron = true,
+                        onClick = { noPage = !TvOverlay.openPermission(context) })
+                }
             }
             // which music apps Vinyla can see - shows at once whether YouTube reports what it plays
             var report by remember { mutableStateOf(MediaHub.sessionsReport()) }
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); report = MediaHub.sessionsReport() } }
-            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            IosGroup("Erkannte Musik-Apps", "▶ = die App, die Vinyla gerade anzeigt") {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Erkannte Musik-Apps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Überlagerung erlaubt: " + (if (overlayOk) "ja" else "nein"), style = MaterialTheme.typography.bodySmall)
-                    report.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    Text("▶ = die App, die Vinyla gerade anzeigt", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Überlagerung erlaubt: " + (if (overlayOk) "ja" else "nein"), fontSize = 15.sp)
+                    report.forEach { Text(it, fontSize = 14.sp, color = Ios.Secondary) }
                     val steps by TvOverlay.log.collectAsStateWithLifecycle()
                     if (steps.isNotEmpty()) {
-                        Text("Was Vinyla zuletzt gemacht hat:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp))
-                        steps.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        Text("Was Vinyla zuletzt gemacht hat:", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        steps.forEach { Text(it, fontSize = 14.sp, color = Ios.Secondary) }
                     }
                 }
             }
-            if (s.tvOverlay && !overlayOk) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Dafür braucht Vinyla die Erlaubnis „Über anderen Apps einblenden“.")
-                        Button(onClick = { noPage = !TvOverlay.openPermission(context) }) { Text("Erlauben") }
-                        if (noPage) Text(
-                            "Dein Fernseher hat dafür keine Einstellungsseite. Einmal vom PC aus freischalten " +
-                                "(Entwickleroptionen → USB- bzw. Netzwerk-Debugging an):\n" + TvOverlay.permissionCommand(context),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
+        } else {
+            IosGroup("Fernseher") { PhoneTvCard() }
         }
 
-        if (!Tv.isTv(context)) {
-            Section("Fernseher")
-            PhoneTvCard()
-        }
-
-        Section("Widgets & mehr")
-        Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …") {
-            OutlinedButton(onClick = { widgetDialog = true }) { Text("Hinzufügen") }
-        }
-        Item(Icons.Rounded.Tune, "Widgets drehen sich", "Sieht lebendiger aus, braucht etwas mehr Akku") {
-            Switch(s.animateWidgets, { v -> Prefs.update { it.copy(animateWidgets = v) } })
-        }
-        Item(Icons.Rounded.Lyrics, "Hintergrund vom Lyrics-Widget", null) {}
-        Row(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Wie die App", "Cover", "Mein Foto").forEachIndexed { i, l ->
-                FilterChip(selected = s.lyricsWidgetBg == i, onClick = {
-                    Prefs.update { it.copy(lyricsWidgetBg = i) }
-                    app.vynl.widget.WidgetUpdater.requestUpdate(context)
-                }, label = { Text(l) })
+        IosGroup("Widgets & mehr") {
+            IosRow(Icons.Rounded.Widgets, Ios.Blue, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …",
+                chevron = true, onClick = { widgetDialog = true })
+            IosToggleRow(Icons.Rounded.Autorenew, Ios.Green, "Widgets drehen sich", "Sieht lebendiger aus, braucht etwas mehr Akku", s.animateWidgets) { v ->
+                Prefs.update { it.copy(animateWidgets = v) }
             }
-        }
-        var notifOk by remember { mutableStateOf(app.vynl.music.NowPlayingNote.allowed(context)) }
-        val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-        ) { ok ->
-            notifOk = ok
-            Prefs.update { it.copy(nowPlayingNotif = ok) }
-            app.vynl.music.NowPlayingNote.update(context, force = true)
-            if (!ok) Toast.makeText(context, "Benachrichtigungen sind für Vinyla aus", Toast.LENGTH_SHORT).show()
-        }
-        Item(Icons.Rounded.NotificationsActive, "In den Benachrichtigungen", "Song und aktuelle Lyrics-Zeile, tippen öffnet die Platte") {
-            Switch(s.nowPlayingNotif && notifOk, { v ->
+            IosRow(Icons.Rounded.Lyrics, Ios.Pink, "Hintergrund vom Lyrics-Widget")
+            IosSegmentRow(listOf("Wie die App", "Cover", "Mein Foto"), s.lyricsWidgetBg, Modifier.padding(start = 44.dp)) { i ->
+                Prefs.update { it.copy(lyricsWidgetBg = i) }
+                app.vynl.widget.WidgetUpdater.requestUpdate(context)
+            }
+            var notifOk by remember { mutableStateOf(app.vynl.music.NowPlayingNote.allowed(context)) }
+            val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            ) { ok ->
+                notifOk = ok
+                Prefs.update { it.copy(nowPlayingNotif = ok) }
+                app.vynl.music.NowPlayingNote.update(context, force = true)
+                if (!ok) Toast.makeText(context, "Benachrichtigungen sind für Vinyla aus", Toast.LENGTH_SHORT).show()
+            }
+            IosToggleRow(Icons.Rounded.NotificationsActive, Ios.Red, "In den Benachrichtigungen", "Song und aktuelle Lyrics-Zeile, tippen öffnet die Platte", s.nowPlayingNotif && notifOk) { v ->
                 if (v && !app.vynl.music.NowPlayingNote.allowed(context) && android.os.Build.VERSION.SDK_INT >= 33) {
                     notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 } else {
@@ -278,35 +273,34 @@ fun SettingsScreen() {
                     notifOk = app.vynl.music.NowPlayingNote.allowed(context)
                     app.vynl.music.NowPlayingNote.update(context, force = true)
                 }
-            })
-        }
-        Item(Icons.Rounded.GridView, "Kachel im Schnellmenü", "Oben runterwischen: Vinyla-Kachel öffnet die Platte") {
-            OutlinedButton(onClick = { addTile(context) }) { Text("Hinzufügen") }
-        }
-        Item(Icons.Rounded.Bedtime, "Bildschirmschoner", "Platte zeigen, während das Gerät lädt") {
-            OutlinedButton(onClick = {
+            }
+            IosRow(Icons.Rounded.GridView, Ios.Gray, "Kachel im Schnellmenü", "Oben runterwischen: Vinyla-Kachel öffnet die Platte",
+                chevron = true, onClick = { addTile(context) })
+            IosRow(Icons.Rounded.Bedtime, Ios.Indigo, "Bildschirmschoner", "Platte zeigen, während das Gerät lädt", chevron = true, onClick = {
                 runCatching { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) }
                     .onFailure { Toast.makeText(context, "Auf diesem Gerät nicht verfügbar", Toast.LENGTH_SHORT).show() }
-            }) { Text("Öffnen") }
-        }
-        if (st.hasPermission && batteryOk) {
-            Item(Icons.Rounded.BatteryChargingFull, "Alles eingerichtet", "Musik-Erkennung und Hintergrund sind erlaubt") {}
+            })
+            if (st.hasPermission && batteryOk) {
+                IosRow(Icons.Rounded.CheckCircle, Ios.Green, "Alles eingerichtet", "Musik-Erkennung und Hintergrund sind erlaubt")
+            }
         }
 
-        Section("So bedienst du Vinyla")
-        Text(
-            "• Einmal tippen: Bedienung ein-/ausblenden\n" +
-                "• Doppelt tippen: Play / Pause\n" +
-                "• Wischen: nächster / vorheriger Song\n" +
-                "• Tonarm ziehen: auflegen = abspielen, wegziehen = Pause\n" +
-                "• Wo du den Tonarm absetzt, springt der Song hin",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        IosGroup("So bedienst du Vinyla") {
+            Text(
+                "• Einmal tippen: Bedienung ein-/ausblenden\n" +
+                    "• Doppelt tippen: Play / Pause\n" +
+                    "• Wischen: nächster / vorheriger Song\n" +
+                    "• Tonarm ziehen: auflegen = abspielen, wegziehen = Pause\n" +
+                    "• Wo du den Tonarm absetzt, springt der Song hin\n" +
+                    "• Lange auf eine Lyrics-Zeile drücken: als Bild teilen",
+                fontSize = 15.sp, lineHeight = 22.sp, color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.padding(16.dp),
+            )
+        }
         Spacer(Modifier.height(20.dp))
-        Text("Vinyla 2.18 · ohne Werbung · Lyrics von LRCLIB", style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline, modifier = Modifier.align(Alignment.CenterHorizontally))
+        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+        Text("Vinyla $version · ohne Werbung · Lyrics von LRCLIB", fontSize = 12.sp,
+            color = Ios.Secondary, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
     }
 
@@ -338,23 +332,48 @@ fun SettingsScreen() {
     }
 }
 
+/**
+ * Header of the settings: the own record as it looks right now - design, speed, tonearm, the song that plays -
+ * on the cover's colours. Every change below shows up here at once.
+ */
 @Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 4.dp))
+private fun SettingsPreview(s: app.vynl.data.Settings, st: app.vynl.music.PlayerState) {
+    val track = st.track
+    val design by app.vynl.data.DesignStore.designs.collectAsStateWithLifecycle()
+    val d = remember(design, s.selectedDesignId) { app.vynl.data.DesignStore.find(s.selectedDesignId) }
+    val cols = app.vynl.ui.glass.rememberCoverColors(track?.art)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 14.dp).height(168.dp).clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(cols.dominant.copy(alpha = 0.9f), Color(0xFF141416))))
+            .padding(14.dp).testTag("settingsPreview"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Turntable(d, track?.art, track?.title ?: "Vinyla", isPlaying = (st.isPlaying || track == null) && PreviewSpin.on, progress = 0.3f, rpm = s.rpm,
+            showTonearm = s.showTonearm, modifier = Modifier.size(140.dp), labelArtist = track?.artist)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("LIVE-VORSCHAU", fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.6f))
+            Text(track?.title ?: "Spiel ein Lied ab", fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(track?.artist ?: d.name, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PreviewTag("${s.rpm.roundToInt()} U/min")
+                PreviewTag(if (s.showLyrics) "Lyrics · ${s.stage.label}" else "Lyrics aus")
+                PreviewTag(s.bgMode.label)
+            }
+        }
+    }
 }
 
+/** The preview record turns; screenshot tests switch that off (an endless animation never lets them settle). */
+object PreviewSpin { @Volatile var on = true }
+
 @Composable
-private fun Item(icon: ImageVector, title: String, sub: String?, trailing: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(32.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        trailing()
-    }
+private fun PreviewTag(text: String) {
+    Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 4.dp))
 }
 
 @SuppressLint("BatteryLife")
@@ -397,7 +416,7 @@ private fun CloudSyncCard() {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().padding(top = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Ios.GroupBg)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (cs.signedIn) Icons.Rounded.CloudDone else Icons.Rounded.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
@@ -451,7 +470,7 @@ internal fun YoutubeLinkCard() {
         busy = true; error = null
         scope.launch { error = block(); busy = false; if (error == null) code = "" }
     }
-    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("youtubeLink"),
+    Card(Modifier.fillMaxWidth().testTag("youtubeLink"), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Mit YouTube verbinden", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -548,7 +567,7 @@ internal fun PhoneTvCard() {
         // ask the TV what it plays, now and then
         while (screens.isNotEmpty()) { app.vynl.data.TvLink.send(org.json.JSONObject().put("type", "hello")); kotlinx.coroutines.delay(3000) }
     }
-    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("phoneTv")) {
+    Card(Modifier.fillMaxWidth().testTag("phoneTv"), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Ios.GroupBg)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.Cast, null, tint = MaterialTheme.colorScheme.primary)

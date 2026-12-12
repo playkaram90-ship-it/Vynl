@@ -64,6 +64,7 @@ class ScreenshotTest {
         // screenshots are drawn in software: no live blur and no shaders there - show the dense glass
         // the app uses where blur is not available (that is also close to how the blurred glass reads)
         app.vynl.ui.glass.GlassCaps.forceSimple = true
+        app.vynl.ui.PreviewSpin.on = false
     }
 
     private fun fakeArt(): Bitmap {
@@ -1948,7 +1949,26 @@ class ScreenshotTest {
         assertTrue(app.vynl.widget.WidgetUpdater.lyricLines(MediaHub.state.value).second == line)
     }
 
-    @Test fun settings() { shoot("screen_settings") { SettingsScreen() } }
+    @Test fun settings() {
+        playing()
+        shoot("screen_settings") { SettingsScreen() }
+        compose.onNodeWithTag("settingsPreview").assertExists()
+        // the whole row switches (capsule switch), the preview follows at once
+        val before = Prefs.settings.value.showTonearm
+        compose.onNodeWithText("Tonarm").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue("tonearm toggled", Prefs.settings.value.showTonearm != before)
+        compose.onNodeWithText("Chill").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        shootRaw("screen_settings_platte")
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun settingsTablet() { playing(); shoot("screen_settings_tablet") { SettingsScreen() } }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun settingsTv() { playing(); shoot("screen_settings_tv") { SettingsScreen() } }
 
     /** TV: the link window from the main screens; the code can be pasted into the field (spaces are dropped). */
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
