@@ -211,7 +211,8 @@ object MediaHub {
             // behind Vinyla's own screen YouTube is frozen (silent) even if it still says "playing"
             track = t, isPlaying = YtLounge.isPlaying && !(TvOverlay.youtubeFrozen(app) && SystemClock.elapsedRealtime() - TvOverlay.appFrontSince > 2_500),
             positionMs = YtLounge.positionMs(), updateTime = YtLounge.updateTime(),
-            packageName = TvOverlay.youtubePackage(app) ?: "com.google.android.youtube.tv", appLabel = "YouTube",
+            packageName = TvOverlay.youtubePackage(app) ?: TvOverlay.YT_TV,
+            appLabel = TvOverlay.appName(TvOverlay.youtubePackage(app) ?: TvOverlay.YT_TV),
             hasPermission = true, canSeek = true,
         )
     }

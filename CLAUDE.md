@@ -42,7 +42,7 @@ Stil (als Look-Code, `Looks.snapshot/encode`) und Befehle – eine Zeile JSON pr
   Schlüssel und Passwort NIE committen, nie in Antworten oder Logs ausgeben.
   Ohne die Dateien NICHT mit dem Debug-Schlüssel veröffentlichen, sondern nach den Dateien fragen.
 - Der SHA-1 muss in Firebase (Projekteinstellungen → Android-App app.vynl) eingetragen sein, sonst geht die Google-Anmeldung nicht.
-- Alt: 2.18.1 und älter mit `CN=Vynl` (SHA-1 `9eb2ab4d…`, Schlüssel verloren); 2.19–2.25.0 (TV) mit Debug-Schlüsseln.
+- Alt: 2.18.1 und älter mit `CN=Vynl` (SHA-1 `9eb2ab4d…`, Schlüssel verloren); 2.19–2.26.0 (TV) mit Debug-Schlüsseln (2.26.0 TV noch mit dem Debug-Schlüssel der Sitzung gebaut, damit es über 2.25 geht).
   Wechsel auf den festen Schlüssel = alte App einmal deinstallieren.
 
 ## Bauen und testen

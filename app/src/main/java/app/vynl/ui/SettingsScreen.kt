@@ -203,6 +203,12 @@ fun SettingsScreen() {
                     Text("Überlagerung erlaubt: " + (if (overlayOk) "ja" else "nein"), style = MaterialTheme.typography.bodySmall)
                     report.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Text("▶ = die App, die Vinyla gerade anzeigt", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val steps by TvOverlay.log.collectAsStateWithLifecycle()
+                    if (steps.isNotEmpty()) {
+                        Text("Was Vinyla zuletzt gemacht hat:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp))
+                        steps.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
                 }
             }
             if (s.tvOverlay && !overlayOk) {
@@ -443,6 +449,19 @@ private fun YoutubeLinkCard() {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 st.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                // which app the music plays in - Vinyla brings exactly that one back to the front
+                val context = LocalContext.current
+                val apps = remember { TvOverlay.installedYoutubeApps(context) }
+                if (apps.size > 1) {
+                    var pick by remember { mutableStateOf(TvOverlay.youtubePackage(context)) }
+                    Text("Meine Musik läuft in:", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        apps.forEach { p ->
+                            FilterChip(selected = pick == p, onClick = { TvOverlay.chooseYoutubeApp(context, p); pick = p },
+                                label = { Text(TvOverlay.appName(p)) }, modifier = Modifier.testTag("ytApp_$p"))
+                        }
+                    }
+                }
                 OutlinedButton(onClick = { app.vynl.music.YtLounge.unlink() }) { Text("Trennen") }
                 return@Column
             }
