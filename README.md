@@ -8,9 +8,10 @@ in der App und als Widget auf dem Startbildschirm.
 
 **PC / Laptop (Windows):** [`pc/Vinyla-PC-2.0.zip`](pc/Vinyla-PC-2.0.zip) – entpacken, `Vinyla.exe` starten.
 
-> 3.0.0 ist mit dem festen Vinyla-Schlüssel signiert. Wer bisher die **Handy-Version 2.31 (Vinyla-Handy)** hatte: einfach drüber installieren.
-> Am **Fernseher** (bisher Vinyla-v2.31.0) und auf Geräten mit 2.18.1 oder 2.19–2.31 ohne „Handy“: alte Vinyla **einmal deinstallieren**, dann 3.0.0 installieren –
-> danach gehen Updates wieder normal drüber. Für ganz alte Handys bleibt [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
+> **Einmalig vor dem Installieren:** 3.0.0 hat einen neuen festen Vinyla-Schlüssel. Darum auf **jedem Gerät** (Handy, Tablet, Fernseher)
+> die alte Vinyla **einmal deinstallieren**, dann 3.0.0 installieren. Danach gehen alle Updates wieder ganz normal drüber.
+> Deine Designs kommen über „Mit Google synchronisieren“ zurück (vorher einmal synchronisieren!), „Meine Stile“ auch per Look-Code.
+> Für ganz alte Handys bleibt [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
 
 ## Neu in 3.0 – „Liquid Glass“
 

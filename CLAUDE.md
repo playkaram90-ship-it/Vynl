@@ -39,14 +39,15 @@ Gespeicherte Stile = „Meine Stile“ (`data/Looks.kt`, `ui/LooksPanel.kt`, ers
 
 ## Signieren
 
-- **Fester Vinyla-Schlüssel (ab 2.25.0):** `vinyla-release.jks` + `keystore.properties` (Alias `vinyla`),
-  SHA-1 `EE:D4:DE:C2:8C:7F:7A:4D:C6:70:E3:91:17:C2:9A:84:C2:E9:53:D2`. Die zwei Dateien hat der Besitzer
-  (Ordner „vinyla-schluessel“). Für eine neue Version: ihn bitten, beide Dateien hochzuladen, nach Repo-Root kopieren
-  (sind per .gitignore ausgeschlossen) – `./gradlew assembleRelease` signiert dann damit. Das Repo ist ÖFFENTLICH:
+- **Fester Vinyla-Schlüssel (ab 3.0.0):** `vinyla-release.jks` + `keystore.properties` (Alias `vinyla`),
+  SHA-1 `4A:44:23:FE:44:7D:73:42:B2:4D:9F:B0:B0:4D:F4:89:93:00:B5:6E`. Neu gemacht für 3.0.0, weil der Schlüssel von 2.25
+  nicht mehr auffindbar war; der Besitzer hat beide Dateien als „vinyla-schluessel.zip“ bekommen. Für eine neue Version:
+  ihn bitten, die Zip (oder beide Dateien) hochzuladen, nach Repo-Root kopieren (sind per .gitignore ausgeschlossen) –
+  `./gradlew assembleRelease` signiert dann damit. Das Repo ist ÖFFENTLICH:
   Schlüssel und Passwort NIE committen, nie in Antworten oder Logs ausgeben.
   Ohne die Dateien NICHT mit dem Debug-Schlüssel veröffentlichen, sondern nach den Dateien fragen.
 - Der SHA-1 muss in Firebase (Projekteinstellungen → Android-App app.vynl) eingetragen sein, sonst geht die Google-Anmeldung nicht.
-- Alt: 2.18.1 und älter mit `CN=Vynl` (SHA-1 `9eb2ab4d…`, Schlüssel verloren); 2.19–2.26.0 (TV) mit Debug-Schlüsseln (2.26.0 TV noch mit dem Debug-Schlüssel der Sitzung gebaut, damit es über 2.25 geht).
+- Alt: 2.25.0–2.31.0 (Handy) mit dem Schlüssel SHA-1 `EE:D4:DE:C2:…` (verloren); 2.18.1 und älter mit `CN=Vynl` (SHA-1 `9eb2ab4d…`, Schlüssel verloren); 2.19–2.26.0 (TV) mit Debug-Schlüsseln (2.26.0 TV noch mit dem Debug-Schlüssel der Sitzung gebaut, damit es über 2.25 geht).
   Wechsel auf den festen Schlüssel = alte App einmal deinstallieren.
 
 ## Bauen und testen
