@@ -6,6 +6,9 @@ in der App und als Widget auf dem Startbildschirm.
 
 **APK herunterladen:** [`apk/Vinyla-v2.25.0.apk`](apk/Vinyla-v2.25.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
 
+**Handy/Tablet:** [`apk/Vinyla-Handy-v2.25.0.apk`](apk/Vinyla-Handy-v2.25.0.apk) – mit dem neuen festen Vinyla-Schlüssel.
+Einmalig: alte Vinyla vom Handy löschen, dann installieren (danach gehen Updates wieder ganz normal drüber).
+
 > Hinweis: 2.19 und neuer sind mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
 > und „Mit Google anmelden“ klappt mit ihr erst, wenn ihr Schlüssel in Firebase eingetragen ist. Für Handy/Tablet bleibt deshalb vorerst [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
 

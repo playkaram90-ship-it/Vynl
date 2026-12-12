@@ -35,10 +35,15 @@ Stil (als Look-Code, `Looks.snapshot/encode`) und Befehle – eine Zeile JSON pr
 
 ## Signieren
 
-- 2.18.1 und älter: Schlüssel `CN=Vynl` (SHA-1 `9eb2ab4d…`, in Firebase eingetragen) – liegt NICHT im Repo.
-- 2.19+ wurde ohne diesen Schlüssel gebaut (Debug-Schlüssel der damaligen Sitzung): Google-Anmeldung geht damit nicht,
-  und sie lässt sich nicht als Update über 2.18.1 installieren. Ein Debug-Schlüssel einer neuen Sitzung ist wieder anders –
-  dann muss die TV-App vor dem Update deinstalliert werden. Nie einen Schlüssel ins Repo committen.
+- **Fester Vinyla-Schlüssel (ab 2.25.0):** `vinyla-release.jks` + `keystore.properties` (Alias `vinyla`),
+  SHA-1 `EE:D4:DE:C2:8C:7F:7A:4D:C6:70:E3:91:17:C2:9A:84:C2:E9:53:D2`. Die zwei Dateien hat der Besitzer
+  (Ordner „vinyla-schluessel“). Für eine neue Version: ihn bitten, beide Dateien hochzuladen, nach Repo-Root kopieren
+  (sind per .gitignore ausgeschlossen) – `./gradlew assembleRelease` signiert dann damit. Das Repo ist ÖFFENTLICH:
+  Schlüssel und Passwort NIE committen, nie in Antworten oder Logs ausgeben.
+  Ohne die Dateien NICHT mit dem Debug-Schlüssel veröffentlichen, sondern nach den Dateien fragen.
+- Der SHA-1 muss in Firebase (Projekteinstellungen → Android-App app.vynl) eingetragen sein, sonst geht die Google-Anmeldung nicht.
+- Alt: 2.18.1 und älter mit `CN=Vynl` (SHA-1 `9eb2ab4d…`, Schlüssel verloren); 2.19–2.25.0 (TV) mit Debug-Schlüsseln.
+  Wechsel auf den festen Schlüssel = alte App einmal deinstallieren.
 
 ## Bauen und testen
 
