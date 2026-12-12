@@ -24,7 +24,7 @@
     <RootNamespace>Vinyla</RootNamespace>
     <ApplicationIcon>vinyla.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Vinyla</Product>
     <Company>Vinyla</Company>

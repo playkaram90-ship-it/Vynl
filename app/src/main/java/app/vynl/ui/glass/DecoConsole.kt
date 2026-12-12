@@ -296,7 +296,8 @@ fun FreeConsole(
                 st, look, glow, onPoke, Modifier.width(300.dp * scale.coerceIn(0.7f, 1.4f)).testTag("freeConsole"), scale, showTimes = false,
                 top = {
                     // grab line: shows that it can be moved
-                    Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
+                    // a generous strip, so grabbing it never lands on the song bar below
+                    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 30.dp, height = 4.dp).background(look.content.copy(alpha = 0.3f), RoundedCornerShape(50)))
                     }
                 },

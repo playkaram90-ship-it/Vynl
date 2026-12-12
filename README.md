@@ -4,14 +4,20 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v3.0.0.apk`](apk/Vinyla-v3.0.0.apk) (Android 8.0+ – **eine APK für Handy, Tablet und Fernseher** mit Google TV / Android TV)
+**APK herunterladen:** [`apk/Vinyla-v3.1.0.apk`](apk/Vinyla-v3.1.0.apk) (Android 8.0+ – **eine APK für Handy, Tablet und Fernseher** mit Google TV / Android TV)
 
-**PC / Laptop (Windows):** [`pc/Vinyla-PC-2.0.zip`](pc/Vinyla-PC-2.0.zip) – entpacken, `Vinyla.exe` starten.
+**PC / Laptop (Windows):** [`pc/Vinyla-PC-2.1.zip`](pc/Vinyla-PC-2.1.zip) – entpacken, `Vinyla.exe` starten.
 
-> **Einmalig vor dem Installieren:** 3.0.0 hat einen neuen festen Vinyla-Schlüssel. Darum auf **jedem Gerät** (Handy, Tablet, Fernseher)
-> die alte Vinyla **einmal deinstallieren**, dann 3.0.0 installieren. Danach gehen alle Updates wieder ganz normal drüber.
+> **Einmalig vor dem Installieren:** Ab 3.0 hat Vinyla einen neuen festen Vinyla-Schlüssel. Darum auf **jedem Gerät** (Handy, Tablet, Fernseher)
+> die alte Vinyla **einmal deinstallieren**, dann die neue Version installieren. Danach gehen alle Updates wieder ganz normal drüber.
 > Deine Designs kommen über „Mit Google synchronisieren“ zurück (vorher einmal synchronisieren!), „Meine Stile“ auch per Look-Code.
 > Für ganz alte Handys bleibt [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
+
+## Neu in 3.1
+
+- **Kleinere Song-Knöpfe** (Zurück / Play / Weiter) – und unter *Gestalten → Knöpfe → Größe* jetzt auch im Modus „Klassisch“ frei einstellbar. Am PC: *Studio → Hilfe → Größe der Leiste*.
+- **Meine Stile besser:** steht jetzt ganz oben, so viele Stile, wie du willst. Neuer Kreis-Pfeil-Knopf: deine jetzigen Änderungen in einen Stil speichern.
+  Dein eigenes Hintergrundfoto wird im Stil mitgemerkt. Ein Tipp auf den Stil = Platte, Farben, Hintergrund, Lyrics, Uhr und Licht sind wieder da.
 
 ## Neu in 3.0 – „Liquid Glass“
 
@@ -323,7 +329,7 @@ Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernse
    Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
    (Je nach Hersteller heißen die Menüs etwas anders.)
 3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
-   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v3.0.0.apk`
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v3.1.0.apk`
    → Go → nach dem Laden **Installieren**.
 4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
    - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:
@@ -340,7 +346,7 @@ Dropbox-Links oder Google-Drive-Links klappen am Fernseher meist nicht, weil dor
 
 ## Vinyla für Windows (PC / Laptop)
 
-Fertig zum Weitergeben: [`pc/Vinyla-PC-2.0.zip`](pc/Vinyla-PC-2.0.zip) – entpacken, `Vinyla.exe` starten, fertig (Anleitung liegt bei).
+Fertig zum Weitergeben: [`pc/Vinyla-PC-2.1.zip`](pc/Vinyla-PC-2.1.zip) – entpacken, `Vinyla.exe` starten, fertig (Anleitung liegt bei).
 
 - **Musik-Verbindung ohne Login:** Vinyla liest die Windows-Mediensteuerung („Wird gerade wiedergegeben“ im Lautstärke-Fenster).
   Damit klappen die Spotify-App, YouTube und YouTube Music in Chrome/Edge/Firefox/Opera/Brave, Apple Music, Deezer, TIDAL, VLC usw.
