@@ -147,7 +147,8 @@ fun SettingsScreen() {
         Section("Bildschirm")
         Item(Icons.Rounded.Wallpaper, "Hintergrund", null) {}
         FlowRow(Modifier.padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BgMode.entries.forEach { m ->
+            // the video tile only once a video was chosen (that happens in the Deko-Modus → Hintergrund)
+            BgMode.entries.filter { it != BgMode.VIDEO || app.vynl.data.VideoBg.has() || s.bgMode == it }.forEach { m ->
                 FilterChip(selected = s.bgMode == m, onClick = { Prefs.update { it.copy(bgMode = m) } }, label = { Text(m.label) })
             }
         }

@@ -12,10 +12,14 @@ export const SCHEMA = {
   clAuto: ['b', false], clDX: ['f', 0], clDY: ['f', 0], viz: ['s', 'OFF'], vizStr: ['f', 0.7], vizColorMode: ['s', 'AUTO'], vizColor: ['i', 0xff22e6ff | 0],
   dust: ['f', 0], autoLook: ['b', false], songInfo: ['s', 'GRADIENT'], glassFx: ['s', 'OFF'], photoBlur: ['f', 0.25], photoDim: ['f', 0.15], autoMatch: ['b', true],
   standAuto: ['b', false],
+  // moving background: how the video follows the music, darker, softer, darker edges
+  videoSync: ['s', 'MUSIC'], videoDim: ['f', 0.25], videoBlur: ['f', 0], vignette: ['f', 0.35],
   // only on the PC
   'pc.awake': ['b', true], 'pc.idleClock': ['i', 0], 'pc.startFull': ['b', false], 'pc.topmost': ['b', false], 'pc.hint': ['b', true],
   // the control bar: AUTO = hides when the mouse rests, PILL = stays faintly, FREE = stays and can be dragged anywhere
   'pc.bar': ['s', 'AUTO'], 'pc.barX': ['f', 0.5], 'pc.barY': ['f', 0.88],
+  // part of the own video that plays (ms, end 0 = to the end)
+  'pc.vStart': ['i', 0], 'pc.vEnd': ['i', 0],
 };
 const DEVICE = new Set(['orient', 'npNotif', 'lyWidgetBg', 'showcaseStart', 'animWidgets', 'hidden', 'looks', 'surpriseBg', 'standAuto']);
 const isDevice = (k) => DEVICE.has(k) || k.startsWith('slot') || k.startsWith('pc.');

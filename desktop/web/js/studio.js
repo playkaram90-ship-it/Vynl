@@ -88,18 +88,44 @@ export function initStudio(app) {
       const grid = h('div', 'grid');
       for (const [mode, name] of Object.entries(BG)) {
         const tile = h('div', 'tile' + (S.bg === mode ? ' on' : ''));
-        if (mode === 'PHOTO' && !app.photo) {
-          const ph = h('div', ''); ph.style.cssText = 'aspect-ratio:1;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.08);margin-bottom:4px;font-size:26px'; ph.textContent = '🖼️';
+        if ((mode === 'PHOTO' && !app.photo) || mode === 'VIDEO') {
+          const ph = h('div', ''); ph.style.cssText = 'aspect-ratio:1;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.08);margin-bottom:4px;font-size:26px';
+          ph.textContent = mode === 'VIDEO' ? (app.hasVideo() ? '▶️' : '🎞️') : '🖼️';
           tile.append(ph);
         } else {
           const photo = mode === 'PHOTO' ? { img: app.photo, blur: S.photoBlur, dim: S.photoDim, zoom: 1, offX: 0, offY: 0 } : null;
           tile.append(renderBackdrop(mode, 150, 150, app.art, photo));
         }
         tile.append(h('span', '', name));
-        tile.onclick = () => { if (mode === 'PHOTO' && !app.photo) pickPhoto(); else app.set('bg', mode); };
+        tile.onclick = () => { if (mode === 'PHOTO' && !app.photo) pickPhoto(); else if (mode === 'VIDEO' && !app.hasVideo()) pickVideo(); else app.set('bg', mode); };
         grid.append(tile);
       }
       s.append(grid);
+      if (S.bg === 'MESH') {
+        hint(s, 'Farbfluss: weiche Farben vom Cover fließen langsam ineinander – bei Pause fast still.');
+        slider('Dunkle Ränder', 'vignette', 0, 1, 0.01);
+      }
+      const v = sec('Eigenes Video / GIF');
+      const vb = h('div', 'btns'); v.append(vb);
+      button(vb, app.hasVideo() ? 'Anderes Video / GIF' : 'Video oder GIF vom PC wählen', pickVideo, 'btn pri');
+      if (app.hasVideo()) button(vb, 'Entfernen', async () => { await app.setVideo(null); if (S.bg === 'VIDEO') app.set('bg', 'MESH'); render(); });
+      if (S.bg === 'VIDEO' && app.hasVideo()) {
+        const dur = app.videoDuration();
+        if (!app.videoIsGif() && dur > 2000) {
+          const t = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+          const end = () => S['pc.vEnd'] > 0 ? S['pc.vEnd'] : dur;
+          const a = sec('Anfang', t(S['pc.vStart'])), ai = h('input'); ai.type = 'range'; ai.min = 0; ai.max = dur; ai.step = 100; ai.value = S['pc.vStart'];
+          ai.oninput = () => { const x = Math.min(+ai.value, end() - 1000); S['pc.vStart'] = Math.max(0, x); St.saveSettings(S); a.querySelector('.val').textContent = t(S['pc.vStart']); app.restartVideo(); };
+          a.append(ai);
+          const b = sec('Ende', t(end())), bi = h('input'); bi.type = 'range'; bi.min = 0; bi.max = dur; bi.step = 100; bi.value = end();
+          bi.oninput = () => { const x = Math.max(+bi.value, S['pc.vStart'] + 1000); S['pc.vEnd'] = x >= dur - 100 ? 0 : x; St.saveSettings(S); b.querySelector('.val').textContent = t(end()); };
+          b.append(bi);
+        }
+        chips('Mit der Musik', { LOOP: 'Läuft immer', MUSIC: 'Mit der Musik', SONG: 'Neu bei jedem Lied' }, 'videoSync');
+        slider('Abdunkeln', 'videoDim', 0, 0.7, 0.01);
+        slider('Unschärfe', 'videoBlur', 0, 1, 0.01);
+        slider('Dunkle Ränder', 'vignette', 0, 1, 0.01);
+      } else if (!app.hasVideo()) hint(v, 'Ein Video (ohne Ton) oder ein GIF läuft endlos hinter der Platte. Es bleibt auf diesem PC.');
       const p = sec('Eigenes Bild');
       const b = h('div', 'btns'); p.append(b);
       button(b, app.photo ? 'Anderes Bild wählen' : 'Bild vom PC wählen', pickPhoto, 'btn pri');
@@ -341,6 +367,12 @@ export function initStudio(app) {
     });
   }
   function pickPhoto() { pickImage(async (data) => { await app.setPhoto(data); app.set('bg', 'PHOTO'); render(); }, 2560); }
+  function pickVideo() {
+    pickFile('video/*,image/gif', async (f) => {
+      if (f.size > 300 * 1024 * 1024) { app.toast('Das Video ist zu groß (höchstens 300 MB)'); return; }
+      await app.setVideo(f); app.set('bg', 'VIDEO'); render();
+    });
+  }
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); }
     catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }

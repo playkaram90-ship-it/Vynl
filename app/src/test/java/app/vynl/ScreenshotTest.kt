@@ -227,6 +227,36 @@ class ScreenshotTest {
         Prefs.update { Settings() }
     }
 
+    /** Bewegter Hintergrund "Farbfluss": soft colour clouds from the cover behind the record (no shader in tests = fallback). */
+    @Test fun meshBackground() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.MESH) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("bg_mesh")
+        Prefs.update { Settings() }
+    }
+
+    /** Hintergrund panel with the live tiles; Farbfluss chosen shows its own slider. */
+    @Test fun backgroundPanelLive() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.MESH) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("bar_Gestalten").performClick()
+        compose.mainClock.advanceTimeBy(700)
+        compose.onNodeWithTag("tab_Hintergrund").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(900)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("bg_panel_live")
+        Prefs.update { Settings() }
+    }
+
     /** Fernseher (1080p): first the plain record, then OK on the remote, then one step right with the arrow key. */
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)

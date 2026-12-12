@@ -2,7 +2,7 @@
 import { send, onMessage, isHost } from './bridge.js';
 import * as C from './color.js';
 import { renderDisc, renderSheen, renderDust, renderSleeve, sceneLayout, drawTonearm, canvas, PRESETS, FEATURED, rng, LABEL_RATIO } from './vinyl.js';
-import { renderBackdrop, tone } from './backdrops.js';
+import { renderBackdrop, tone, meshColors, drawMesh } from './backdrops.js';
 import * as Ly from './lyrics.js';
 import { LyricsView } from './lyricsview.js';
 import { styleClock, timeText, dateText, autoClockStyle } from './clock.js';
@@ -31,12 +31,13 @@ function effective() {
   if (S.autoLook && key) {
     const h = hashStr(key);
     e.design = FEATURED[h % FEATURED.length];
-    const bgs = ['COVER_LIGHT', 'BLUR', 'GRADIENT', 'AURORA', 'SPOTLIGHT', 'VELVET', 'SUNSET', 'COVER_DARK', 'NEON', 'STARS'];
+    const bgs = ['COVER_LIGHT', 'BLUR', 'GRADIENT', 'AURORA', 'SPOTLIGHT', 'VELVET', 'SUNSET', 'COVER_DARK', 'NEON', 'STARS', 'MESH'];
     if (S.bg !== 'PHOTO') e.bg = bgs[(h >>> 5) % bgs.length];
   }
   if (S.clAuto && key) Object.assign(e, autoClockStyle(key));
   E = e;
   dirty();
+  queueMicrotask(applyLive); // after start-up, when the background elements are known
 }
 
 app.set = (k, v) => { app.setMany({ [k]: v }); };
@@ -88,6 +89,70 @@ app.setPhoto = async (dataUrl) => {
   await loadPhoto();
 };
 
+// ---------------------------------------------------------------- moving backgrounds (video / GIF / Farbfluss)
+const bgLive = $('#bglive'), bgVideo = $('#bgvideo'), bgGif = $('#bggif'), bgMesh = $('#bgmesh'), bgShade = $('#bgshade');
+let videoUrl = null, videoIsGif = false, meshT = 0, meshCols = null, meshKey = '', liveWant = null, slowTimer = 0;
+async function loadVideo() {
+  const b = await St.getAsset('bg_video');
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = b instanceof Blob ? URL.createObjectURL(b) : null;
+  videoIsGif = !!videoUrl && b.type === 'image/gif';
+  applyLive();
+}
+app.hasVideo = () => !!videoUrl;
+app.videoIsGif = () => videoIsGif;
+app.videoDuration = () => (isFinite(bgVideo.duration) ? bgVideo.duration * 1000 : 0);
+/** Keeps the picked video / GIF in the app's own storage (stays on this PC). */
+app.setVideo = async (file) => {
+  if (file) await St.putAsset('bg_video', file); else await St.delAsset('bg_video');
+  S['pc.vStart'] = 0; S['pc.vEnd'] = 0; St.saveSettings(S);
+  await loadVideo();
+};
+function applyLive() {
+  const live = E.bg === 'VIDEO' || E.bg === 'MESH';
+  const vid = E.bg === 'VIDEO' && !!videoUrl;
+  bgLive.style.display = live ? '' : 'none';
+  bgVideo.style.display = vid && !videoIsGif ? '' : 'none';
+  bgGif.style.display = vid && videoIsGif ? '' : 'none';
+  bgMesh.style.display = live && !vid ? '' : 'none';
+  if (vid && !videoIsGif && bgVideo.getAttribute('src') !== videoUrl) bgVideo.src = videoUrl;
+  if (vid && videoIsGif && bgGif.getAttribute('src') !== videoUrl) bgGif.src = videoUrl;
+  if (!vid || videoIsGif) { bgVideo.pause(); liveWant = null; }
+  const blur = E.videoBlur > 0.01 ? `blur(${Math.round(E.videoBlur * 28)}px)` : '';
+  bgVideo.style.filter = blur; bgGif.style.filter = blur;
+  // video: darker + dark edges; Farbfluss: only a little vignette
+  const dim = vid ? E.videoDim : 0, vig = (vid ? 1 : 0.7) * E.vignette;
+  bgShade.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,${(0.85 * vig).toFixed(3)}) 100%), rgba(0,0,0,${dim.toFixed(3)})`;
+}
+// the part of the video that was chosen: start there, jump back at the end
+bgVideo.addEventListener('loadedmetadata', () => { bgVideo.currentTime = (S['pc.vStart'] || 0) / 1000; app.studio?.refresh(); });
+bgVideo.addEventListener('timeupdate', () => {
+  const a = (S['pc.vStart'] || 0) / 1000, b = (S['pc.vEnd'] || 0) / 1000;
+  if ((b > a && bgVideo.currentTime >= b) || bgVideo.currentTime < a - 0.3) bgVideo.currentTime = a;
+});
+/** Called every frame: video follows the music, Farbfluss flows. */
+function liveTick(dt, isPlaying) {
+  if (bgLive.style.display === 'none') return;
+  if (bgVideo.style.display !== 'none') {
+    const want = E.videoSync === 'LOOP' || isPlaying;
+    if (want !== liveWant) {
+      liveWant = want; clearTimeout(slowTimer);
+      if (want) { bgVideo.playbackRate = 1; bgVideo.play().catch(() => {}); }
+      else if (!bgVideo.paused) { bgVideo.playbackRate = 0.2; slowTimer = setTimeout(() => { if (!liveWant) bgVideo.pause(); }, 700); }
+    }
+  }
+  if (bgMesh.style.display !== 'none') {
+    meshT += dt * (isPlaying ? 1 : 0.18);
+    const k = app.artKey || '';
+    if (k !== meshKey || !meshCols) { meshKey = k; meshCols = meshColors(lead()); }
+    // a quarter of the size is enough - the browser smooths it when stretching
+    const w = Math.max(2, Math.round(innerWidth / 4)), h = Math.max(2, Math.round(innerHeight / 4));
+    if (bgMesh.width !== w || bgMesh.height !== h) { bgMesh.width = w; bgMesh.height = h; }
+    drawMesh(bgMesh.getContext('2d'), w, h, meshCols, meshT);
+  }
+}
+app.restartVideo = () => { bgVideo.currentTime = (S['pc.vStart'] || 0) / 1000; };
+
 // ---------------------------------------------------------------- media from Windows
 let posBase = 0, posAt = performance.now(), playing = false, trackKey = '', lastMedia = 0;
 const pos = () => {
@@ -136,6 +201,7 @@ function onMedia(m) {
   }
   if (changed) {
     trackKey = key;
+    if (E.videoSync === 'SONG') app.restartVideo();
     if (!t.artKey) setArt(null, null);
     else if (pendingArt.has(t.artKey)) { setArt(t.artKey, pendingArt.get(t.artKey)); pendingArt.clear(); }
     loadLyrics();
@@ -401,6 +467,7 @@ function frame(now) {
   if (needLayout) layout();
   const g = L.geo, th = theme;
   const isPlaying = playing && !!app.track;
+  liveTick(dt, isPlaying);
   // motor: quick at first, then settles - stop: the platter coasts out evenly in about a second (like on Android)
   spin = isPlaying ? spin + (1 - spin) * Math.min(1, dt * 4) : Math.max(0, spin - dt / 1.05);
   angle = (angle + E.rpm * 6 * spin * dt) % 360;
@@ -801,6 +868,7 @@ app.relayout = dirty;
 updateBar();
 effective();
 loadPhoto();
+loadVideo();
 own.forEach(loadAssets);
 send('ready');
 send('awake', { on: !!S['pc.awake'] });

@@ -6,7 +6,29 @@ export const BG = {
   COVER_LIGHT: 'Cover hell', COVER_DARK: 'Dunkel', BLUR: 'Cover unscharf', BLACK: 'Schwarz', WHITE: 'Weiß', GRADIENT: 'Verlauf', AURORA: 'Aurora',
   SPOTLIGHT: 'Spotlight', STARS: 'Sternenhimmel', WOOD: 'Holztisch', CONCRETE: 'Beton', LINEN: 'Leinen', MARBLE: 'Marmor', VELVET: 'Samt',
   NEON: 'Neon', SUNSET: 'Sonnenuntergang', RAIN: 'Regenfenster', WINTER: 'Winterfenster', PHOTO: 'Eigenes Bild',
+  VIDEO: 'Video / GIF', MESH: 'Farbfluss',
 };
+
+/** Four deep colours from the picture for "Farbfluss" - vivid, but dark enough for white text (as on Android). */
+export function meshColors(art) {
+  const pal = palette(art, 5).slice().sort((a, b) => saturation(b) - saturation(a));
+  if (!pal.length) return ['#2a1b3d', '#44318d', '#e98074', '#0b3d63'];
+  const at = (i) => pal[i % pal.length];
+  return [css(darkTint(at(0), 0.34)), css(darkTint(at(1), 0.5)), css(darkTint(at(2), 0.26)), css(darkTint(at(0), 0.58))];
+}
+/** One picture of the flowing colours at time t (seconds). */
+export function drawMesh(x, w, h, cols, t) {
+  x.fillStyle = cols[0]; x.fillRect(0, 0, w, h);
+  const m = Math.max(w, h) * 0.62;
+  const pts = [[0.8 + 0.13 * Math.cos(t * 0.23), 0.22 + 0.16 * Math.sin(t * 0.35)], [0.25 + 0.15 * Math.cos(t * 0.29), 0.8 + 0.12 * Math.sin(t * 0.21)],
+    [0.75 + 0.16 * Math.sin(t * 0.19), 0.76 + 0.13 * Math.cos(t * 0.33)], [0.22 + 0.16 * Math.sin(t * 0.31), 0.25 + 0.13 * Math.cos(t * 0.27)]];
+  pts.forEach(([px, py], i) => {
+    const cx = px * w, cy = py * h, g = x.createRadialGradient(cx, cy, 0, cx, cy, m);
+    const c = cols[(i + 1) % 4];
+    g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalAlpha = 0.85; x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalAlpha = 1;
+  });
+}
 
 /** Main tone of a background: decides light or dark text on top. */
 export function tone(mode, art, photo) {
@@ -30,6 +52,7 @@ export function tone(mode, art, photo) {
     case 'SUNSET': return fromHex('#5A2A4A');
     case 'RAIN': return fromHex('#1A2230');
     case 'WINTER': return fromHex('#5D7088');
+    case 'VIDEO': case 'MESH': return art ? darkTint(dom, 0.24) : fromHex('#17141E');
   }
   return fromHex('#222222');
 }
@@ -67,9 +90,10 @@ export function renderBackdrop(mode, w, h, art, photo) {
   const lin = (x0, y0, x1, y1, stops) => { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([p, cc]) => g.addColorStop(p, cc)); return g; };
   const rad = (cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([p, cc]) => g.addColorStop(p, cc)); return g; };
   switch (mode) {
-    case 'COVER_LIGHT': case 'COVER_DARK': case 'BLACK': case 'WHITE':
+    case 'COVER_LIGHT': case 'COVER_DARK': case 'BLACK': case 'WHITE': case 'VIDEO':
       fill(css(tone(mode, art)));
       break;
+    case 'MESH': drawMesh(x, w, h, meshColors(art), 0); break;
     case 'BLUR':
       fill(css(tone(mode, art)));
       if (art) {

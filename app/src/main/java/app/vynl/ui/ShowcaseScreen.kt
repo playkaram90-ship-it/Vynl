@@ -11,6 +11,8 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Gif
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Refresh
 import android.graphics.Bitmap
 import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -192,6 +195,7 @@ fun backdropColor(mode: BgMode, art: Bitmap?): Int {
         BgMode.BLACK -> 0xFF000000.toInt()
         BgMode.WHITE -> 0xFFF4F3F1.toInt()
         BgMode.PHOTO -> app.vynl.data.PhotoBg.tone()
+        BgMode.VIDEO, BgMode.MESH -> if (art == null) 0xFF17141E.toInt() else ColorUtil.darkTint(dom, 0.24f)
         else -> app.vynl.render.Backdrops.tone(mode, art)
     }
 }
@@ -816,6 +820,19 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         }
         androidx.compose.animation.Crossfade(texture, animationSpec = tween(900), label = "tex") { t ->
             if (t != null) androidx.compose.foundation.Image(t, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
+        // moving backgrounds: own video / GIF, or "Farbfluss" (also where the video is missing, e.g. a look from another device)
+        if (settings.bgMode.live) {
+            val videoVer by app.vynl.data.VideoBg.version.collectAsStateWithLifecycle()
+            val vfile = remember(videoVer, settings.bgMode) { if (settings.bgMode == BgMode.VIDEO) app.vynl.data.VideoBg.file() else null }
+            if (vfile != null) {
+                if (app.vynl.data.VideoBg.isGif) GifBackground(vfile, st.isPlaying, settings.videoSync, settings.videoBlur)
+                else VideoBackground(vfile, app.vynl.data.VideoBg.startMs, app.vynl.data.VideoBg.endMs, st.isPlaying, settings.videoSync, st.track?.key, settings.videoBlur)
+                BackdropShade(settings.videoDim, settings.vignette)
+            } else {
+                MeshBackground(meshColors(leadArt), st.isPlaying || !interactive)
+                BackdropShade(0f, settings.vignette * 0.7f)
+            }
         }
 
 
@@ -1546,9 +1563,9 @@ private fun surprise(art: Bitmap?, seed: Long = System.nanoTime(), perSong: Bool
     val backgrounds = when {
         light && warm -> listOf(BgMode.COVER_LIGHT, BgMode.GRADIENT, BgMode.LINEN, BgMode.SUNSET, BgMode.MARBLE)
         light -> listOf(BgMode.COVER_LIGHT, BgMode.GRADIENT, BgMode.MARBLE, BgMode.WINTER, BgMode.LINEN)
-        vivid > 0.6f -> listOf(BgMode.AURORA, BgMode.NEON, BgMode.SPOTLIGHT, BgMode.BLUR, BgMode.VELVET)
+        vivid > 0.6f -> listOf(BgMode.AURORA, BgMode.NEON, BgMode.SPOTLIGHT, BgMode.BLUR, BgMode.VELVET, BgMode.MESH)
         warm -> listOf(BgMode.COVER_DARK, BgMode.WOOD, BgMode.VELVET, BgMode.SPOTLIGHT, BgMode.BLUR)
-        else -> listOf(BgMode.COVER_DARK, BgMode.STARS, BgMode.RAIN, BgMode.AURORA, BgMode.BLUR, BgMode.CONCRETE)
+        else -> listOf(BgMode.COVER_DARK, BgMode.STARS, BgMode.RAIN, BgMode.AURORA, BgMode.BLUR, BgMode.CONCRETE, BgMode.MESH)
     }.filter { it != cur.bgMode }
     val frames = when {
         warm -> listOf(app.vynl.data.CoverFrame.GOLD, app.vynl.data.CoverFrame.WOOD, app.vynl.data.CoverFrame.COLOR, app.vynl.data.CoverFrame.NONE)
@@ -1678,6 +1695,28 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
             android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    // own video / GIF: copied into the app, replaces the old one
+    var videoImporting by remember { mutableStateOf(false) }
+    val videoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        videoImporting = true
+        importScope.launch {
+            val r = app.vynl.data.VideoBg.import(context, uri)
+            videoImporting = false
+            when (r) {
+                is app.vynl.data.VideoBg.Result.Ok -> { Prefs.update { it.copy(bgMode = BgMode.VIDEO) }; android.widget.Toast.makeText(context, "Läuft jetzt als Hintergrund", android.widget.Toast.LENGTH_SHORT).show() }
+                is app.vynl.data.VideoBg.Result.Failed -> android.widget.Toast.makeText(context, r.why, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    fun pickVideo(gif: Boolean) = videoPicker.launch(androidx.activity.result.PickVisualMediaRequest(
+        if (gif) androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.SingleMimeType("image/gif")
+        else androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly,
+    ))
+    val videoVer by app.vynl.data.VideoBg.version.collectAsStateWithLifecycle()
+    val isTvHere = remember { Tv.isTv(context) }
     fun pick() {
         if (app.vynl.data.PhotoBg.count() >= app.vynl.data.PhotoBg.MAX) {
             android.widget.Toast.makeText(context, "Schon ${app.vynl.data.PhotoBg.MAX} Bilder – lösch erst eins mit ✕", android.widget.Toast.LENGTH_SHORT).show()
@@ -1685,11 +1724,13 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
         }
         picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
-    val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion) {
+    val previews = androidx.compose.runtime.produceState<Map<BgMode, ImageBitmap>>(emptyMap(), art, photoVersion, videoVer) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             BgMode.entries.mapNotNull { m ->
                 val b = if (m == BgMode.BLUR && art != null) blurred(art)
                     else if (m == BgMode.PHOTO) app.vynl.data.PhotoBg.render(192, 120, 0f, 0f)
+                    else if (m == BgMode.VIDEO) app.vynl.data.VideoBg.still(192)
+                    else if (m == BgMode.MESH) meshStill(art, 192, 120)
                     else app.vynl.render.Backdrops.render(m, 192, 120, art)
                 b?.let { m to it.asImageBitmap() }
             }.toMap()
@@ -1749,7 +1790,13 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                 onInteract(); Prefs.update { it.copy(glassFx = app.vynl.data.GlassFx.entries[i]) }
             }
         }
-        BgMode.entries.chunked(4).forEach { row ->
+        if (selected == BgMode.VIDEO) VideoSection(s, g, videoImporting, onPick = { gif -> onInteract(); pickVideo(gif) }, onInteract = onInteract)
+        if (selected == BgMode.MESH) {
+            Text("Farbfluss: weiche Farben vom Cover fließen langsam ineinander – bei Pause fast still.", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+            SliderRow("Dunkle Ränder", "${(s.vignette * 100).roundToInt()} %", g) { m -> GlassSlider(s.vignette, { v -> onInteract(); Prefs.update { it.copy(vignette = v) } }, 0f..1f, g, m) }
+        }
+        // TV: no gallery to pick a video from (and videos are not sent over) - only Farbfluss
+        BgMode.entries.filter { !(isTvHere && it == BgMode.VIDEO) }.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { m ->
                     val sel = m == selected
@@ -1758,7 +1805,9 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                             .background(if (sel) g.selected else Color.Transparent)
                             .tap {
                                 onInteract()
-                                if (m == BgMode.PHOTO && !app.vynl.data.PhotoBg.has()) pick() else Prefs.update { it.copy(bgMode = m) }
+                                if (m == BgMode.PHOTO && !app.vynl.data.PhotoBg.has()) pick()
+                                else if (m == BgMode.VIDEO && !app.vynl.data.VideoBg.has()) pickVideo(false)
+                                else Prefs.update { it.copy(bgMode = m) }
                             }.padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -1771,6 +1820,8 @@ private fun BackgroundPanel(selected: BgMode, art: Bitmap?, g: GlassColors, onAd
                             if (m == BgMode.PHOTO && previews[m] == null) {
                                 Icon(Icons.Rounded.AddPhotoAlternate, "Foto hinzufügen", Modifier.align(Alignment.Center).size(24.dp), tint = g.content)
                             }
+                            if (m == BgMode.VIDEO) Icon(if (previews[m] == null) Icons.Rounded.VideoLibrary else Icons.Rounded.PlayCircle, "Video",
+                                Modifier.align(Alignment.Center).size(22.dp), tint = if (previews[m] == null) g.content else Color.White)
                         }
                         Text(m.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 3.dp))
@@ -2079,4 +2130,73 @@ private fun DreamOverlay(d: app.vynl.music.SleepTimer.Dream, p: Float, interacti
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
         }
     }
+}
+
+
+/** Four deep colours from the picture for "Farbfluss" - vivid, but dark enough for white text. */
+private fun meshColors(art: Bitmap?): List<Color> {
+    val pal = ColorUtil.palette(art, 5).sortedByDescending { ColorUtil.saturation(it) }
+    if (pal.isEmpty()) return emptyList()
+    fun at(i: Int) = pal[i % pal.size]
+    return listOf(
+        Color(ColorUtil.darkTint(at(0), 0.34f)), Color(ColorUtil.darkTint(at(1), 0.5f)),
+        Color(ColorUtil.darkTint(at(2), 0.26f)), Color(ColorUtil.darkTint(at(0), 0.58f)),
+    )
+}
+
+/** A still picture of "Farbfluss" for the tile in the background panel. */
+private fun meshStill(art: Bitmap?, w: Int, h: Int): Bitmap {
+    val cols = meshColors(art).ifEmpty { listOf(Color(0xFF2A1B3D), Color(0xFF44318D), Color(0xFFE98074), Color(0xFF0B3D63)) }
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(b)
+    c.drawColor(cols[0].toArgb())
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    listOf(0.8f to 0.22f, 0.25f to 0.8f, 0.75f to 0.76f).forEachIndexed { i, (x, y) ->
+        val r = maxOf(w, h) * 0.62f
+        p.shader = android.graphics.RadialGradient(x * w, y * h, r, cols[(i + 1) % cols.size].copy(alpha = 0.85f).toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
+        c.drawCircle(x * w, y * h, r, p)
+    }
+    return b
+}
+
+/** Background panel part for the own video / GIF: choose, trim, how it moves, darker / softer. */
+@Composable
+private fun VideoSection(s: app.vynl.data.Settings, g: GlassColors, importing: Boolean, onPick: (Boolean) -> Unit, onInteract: () -> Unit) {
+    val ver by app.vynl.data.VideoBg.version.collectAsStateWithLifecycle()
+    val has = remember(ver) { app.vynl.data.VideoBg.has() }
+    val gif = remember(ver) { app.vynl.data.VideoBg.isGif }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconChip(Icons.Rounded.VideoLibrary, if (has && !gif) "Anderes Video" else "Video wählen", false, g, Modifier.weight(1f)) { onPick(false) }
+        IconChip(Icons.Rounded.Gif, if (gif) "Anderes GIF" else "GIF wählen", false, g, Modifier.weight(1f)) { onPick(true) }
+    }
+    if (importing) Text("Wird kopiert …", color = g.subtle, style = MaterialTheme.typography.bodySmall)
+    if (!has) {
+        Text("Bis das Video da ist, fließen die Cover-Farben (Farbfluss). Videos bleiben auf diesem Gerät – sie werden nicht in die Cloud oder zum Fernseher geschickt.",
+            color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val dur = remember(ver) { app.vynl.data.VideoBg.durationMs }
+    if (!gif && dur > 2000) {
+        val start = remember(ver) { app.vynl.data.VideoBg.startMs }
+        val end = remember(ver) { app.vynl.data.VideoBg.endMs.let { if (it <= 0L) dur else it } }
+        fun t(ms: Long) = "${ms / 60000}:${((ms / 1000) % 60).toString().padStart(2, '0')}"
+        Text("Ausschnitt", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        SliderRow("Anfang", t(start), g) { m -> GlassSlider(start.toFloat() / dur, { v -> onInteract(); app.vynl.data.VideoBg.setTrim((v * dur).toLong(), end) }, 0f..1f, g, m) }
+        SliderRow("Ende", t(end), g) { m -> GlassSlider(end.toFloat() / dur, { v -> onInteract(); app.vynl.data.VideoBg.setTrim(start, (v * dur).toLong()) }, 0f..1f, g, m) }
+    }
+    Segmented(app.vynl.data.VideoSync.entries.map { it.label }, s.videoSync.ordinal, g) { i -> onInteract(); Prefs.update { it.copy(videoSync = app.vynl.data.VideoSync.entries[i]) } }
+    Text(
+        when (s.videoSync) {
+            app.vynl.data.VideoSync.LOOP -> "Das Video läuft immer weiter, auch wenn die Musik pausiert."
+            app.vynl.data.VideoSync.MUSIC -> "Pause in der Musik: das Video wird langsam und bleibt stehen. Weiter: es läuft wieder."
+            app.vynl.data.VideoSync.SONG -> "Bei jedem neuen Lied fängt das Video von vorne an."
+        },
+        color = g.subtle, style = MaterialTheme.typography.bodySmall,
+    )
+    SliderRow("Abdunkeln", "${(s.videoDim * 100).roundToInt()} %", g) { m -> GlassSlider(s.videoDim, { v -> onInteract(); Prefs.update { it.copy(videoDim = v) } }, 0f..0.7f, g, m) }
+    if (android.os.Build.VERSION.SDK_INT >= 31) SliderRow("Unschärfe", "${(s.videoBlur * 100).roundToInt()} %", g) { m ->
+        GlassSlider(s.videoBlur, { v -> onInteract(); Prefs.update { it.copy(videoBlur = if (v < 0.03f) 0f else v) } }, 0f..1f, g, m)
+    }
+    SliderRow("Dunkle Ränder", "${(s.vignette * 100).roundToInt()} %", g) { m -> GlassSlider(s.vignette, { v -> onInteract(); Prefs.update { it.copy(vignette = v) } }, 0f..1f, g, m) }
+    LayoutChip("Video entfernen", false, g, Modifier.fillMaxWidth()) { onInteract(); app.vynl.data.VideoBg.remove(); Prefs.update { it.copy(bgMode = BgMode.MESH) } }
 }
