@@ -65,6 +65,7 @@ namespace Vinyla
         private const string Host = "vinyla.local";
         private readonly WebView2 _web = new WebView2();
         private MediaBridge _media;
+        private DeviceLink _link;
         private bool _fullscreen;
         private FormWindowState _restoreState;
         private Rectangle _restoreBounds;
@@ -82,7 +83,7 @@ namespace Vinyla
             _web.Dock = DockStyle.Fill;
             Controls.Add(_web);
             Load += async (_, __) => await InitAsync();
-            FormClosing += (_, __) => { SaveWindow(); Awake(false); _media?.Dispose(); };
+            FormClosing += (_, __) => { SaveWindow(); Awake(false); _link?.Dispose(); _media?.Dispose(); };
             KeyPreview = true;
         }
 
@@ -190,8 +191,11 @@ namespace Vinyla
                     {
                         _media = new MediaBridge(Post);
                         await _media.StartAsync();
+                        // every Vinyla in the Wi-Fi: phone, tablet, TV - they control the PC, the PC controls them
+                        _link = new DeviceLink(Post, _media);
+                        await _link.StartAsync();
                     }
-                    else _media.Resend();
+                    else { _media.Resend(); _link?.SendDevices(); }
                     break;
                 case "fullscreen": SetFullscreen(m.TryGetProperty("on", out var on) ? on.GetBoolean() : !_fullscreen); break;
                 case "topmost": TopMost = m.TryGetProperty("on", out var t) && t.GetBoolean(); break;
@@ -199,7 +203,10 @@ namespace Vinyla
                 case "open": if (m.TryGetProperty("url", out var u)) Program.Open(u.GetString()); break;
                 case "saveText": SaveText(m); break;
                 case "quit": Close(); break;
-                default: if (_media != null) await _media.Command(m); break;
+                default:
+                    if (_link != null && await _link.FromPage(cmd, m)) break;
+                    if (_media != null) await _media.Command(m);
+                    break;
             }
         }
 

@@ -8,6 +8,7 @@ import { LyricsView, fontSpec } from './lyricsview.js';
 import { styleClock, timeText, dateText, autoClockStyle } from './clock.js';
 import * as St from './store.js';
 import { initStudio } from './studio.js';
+import { initDevices, DEVICES_ICON } from './devices.js';
 import { openLyricsShare } from './share.js';
 
 const $ = (s) => document.querySelector(s);
@@ -50,6 +51,7 @@ app.setMany = (o) => {
   if ('pc.bar' in o || 'pc.barX' in o) applyBarMode();
   effective();
   app.studio?.refresh();
+  app.onSettings?.(); // "Stil live mitschicken" to another device
 };
 app.design = () => St.findDesign(own, E.design);
 app.saveDesign = (d) => {
@@ -633,6 +635,7 @@ const ICON = {
   lyrics: 'M4 6h16v2H4zm0 5h10v2H4zm0 5h13v2H4z', moon: 'M12.3 2.1A10 10 0 1 0 21.9 11.7 7.5 7.5 0 0 1 12.3 2.1z',
   studio: 'M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',
   full: 'M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z', exit: 'M8 5h2v5H5V8h3zm6 0h2v3h3v2h-5zM5 14h5v5H8v-3H5zm9 0h5v2h-3v3h-2z',
+  devices: DEVICES_ICON,
   shuffle: 'M14.8 4H20v5.2l-1.9-1.9-12.7 12.7-1.4-1.4L16.7 5.9zm-10.2.2 5.2 5.2-1.4 1.4-5.2-5.2zm9.6 9 1.4-1.4 2.6 2.6L20 14.8V20h-5.2l1.6-1.6z',
 };
 const svg = (n) => `<svg viewBox="0 0 24 24"><path d="${ICON[n]}"/></svg>`;
@@ -645,6 +648,7 @@ bar.innerHTML = `
   <button class="ib tip" data-k="lyrics" data-tip="Lyrics (L)">${svg('lyrics')}</button>
   <button class="ib tip" data-k="surprise" data-tip="Überrasch mich (U)">${svg('shuffle')}</button>
   <button class="ib tip" data-k="studio" data-tip="Studio (S)">${svg('studio')}</button>
+  <button class="ib tip" data-k="devices" data-tip="Geräte im WLAN (G)">${svg('devices')}</button>
   <button class="ib tip" data-k="night" data-tip="Nachtuhr (N)">${svg('moon')}</button>
   <button class="ib tip" data-k="full" data-tip="Vollbild (F)">${svg('full')}</button>`;
 const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -695,6 +699,7 @@ function action(k) {
     case 'toggle': send('toggle'); playing = !playing; posBase = pos(); posAt = performance.now(); updateBar(); break;
     case 'lyrics': app.set('lyrics', !S.lyrics); app.toast(S.lyrics ? 'Lyrics an' : 'Lyrics aus', 1200); break;
     case 'studio': app.studio.toggle(); break;
+    case 'devices': app.devices.toggle(); break;
     case 'night': showNight(); break;
     case 'full': send('fullscreen'); break;
     case 'surprise': app.surprise(false); break;
@@ -830,6 +835,7 @@ addEventListener('keydown', (e) => {
   if (nightOn) { hideNight(); e.preventDefault(); return; }
   const shareDlg = document.querySelector('.dlg.share');
   if (shareDlg) { if (e.key === 'Escape') { shareDlg.remove(); e.preventDefault(); } return; }
+  if (app.devices?.isOpen()) return; // the devices window: Tab / Enter work there, Esc closes it
   const t = app.track;
   switch (e.key) {
     case ' ': action('toggle'); break;
@@ -840,6 +846,7 @@ addEventListener('keydown', (e) => {
     case 'l': case 'L': action('lyrics'); break;
     case 'n': case 'N': showNight(); break;
     case 's': case 'S': app.studio.toggle(); break;
+    case 'g': case 'G': app.devices.toggle(); break;
     case 'u': case 'U': app.surprise(false); break;
     case 't': case 'T': app.shareLyrics(); break;
     case 'Escape':
@@ -902,6 +909,7 @@ app.surprise = (keepBg) => {
 
 // ---------------------------------------------------------------- start
 app.studio = initStudio(app);
+app.devices = initDevices(app);
 app.relayout = dirty;
 updateBar();
 effective();

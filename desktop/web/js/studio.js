@@ -411,6 +411,13 @@ export function initStudio(app) {
     app.toast(`Look „${look.name}" übernommen ✓`);
     render();
   }
+  // a look code from another device in the Wi-Fi (DeviceLink / devices.js): put it on, without saving it as a look
+  app.applyLookCode = async (text) => {
+    const look = await St.decodeLook(text);
+    if (!look) return false;
+    applyLook(look);
+    return true;
+  };
   function applyLook(look) {
     if (look.design) {
       const d = mkDesign({ ...look.design, builtIn: false });

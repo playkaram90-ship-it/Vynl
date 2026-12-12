@@ -35,6 +35,12 @@ const SONGS = [
   { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', durationMs: 200000, h: [350, 20] },
   { title: 'Tamally Maak', artist: 'Amr Diab', album: '', durationMs: 290000, h: [200, 240] },
 ];
+const DEMO_DEVICES = [
+  { name: 'Vinyla – Saras Handy', label: 'Saras Handy', kind: 'phone', id: 'p1' },
+  { name: 'Vinyla – Galaxy Tab S9', label: 'Galaxy Tab S9', kind: 'tablet', id: 't1' },
+  { name: 'Vinyla – Wohnzimmer', label: 'Wohnzimmer', kind: 'tv', id: 'v1' },
+];
+if (params.has('greet')) setTimeout(() => emit({ type: 'link.greet', name: 'Saras Handy', kind: 'phone' }), +params.get('greet') || 1500);
 const mock = {
   i: +(params.get('song') || 0) % SONGS.length,
   pos: +(params.get('pos') || 52000),
@@ -52,6 +58,13 @@ const mock = {
         canSeek: true, canNext: true, canPrev: true, artKey: key, hasTimeline: true } });
     if (this.sentArt !== key) { this.sentArt = key; emit({ type: 'art', key, data: demoArt(...s.h) }); }
   },
+  chosen: params.get('device') || null,
+  linkPlaying: true,
+  linkState() {
+    if (!this.chosen) return;
+    emit({ type: 'link.state', state: { ok: true, playing: this.linkPlaying, title: 'Blinding Lights', artist: 'The Weeknd', app: 'Spotify', pos: 83000, dur: 200000, artKey: 'x', kind: 'phone', name: this.chosen },
+      art: demoArt(350, 20) });
+  },
   next() { this.i = (this.i + 1) % SONGS.length; this.pos = 0; this.at = performance.now(); this.push(); },
   command(m) {
     const fix = () => { this.pos = this.now(); this.at = performance.now(); };
@@ -66,6 +79,10 @@ const mock = {
       case 'fullscreen': if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); break;
       case 'saveText': { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m.text])); a.download = m.name; a.click(); break; }
       case 'open': window.open(m.url, '_blank'); break;
+      // "Geräte": a few made-up devices, so the window can be tried in the browser
+      case 'link.open': emit({ type: 'link.devices', me: { name: 'DEMO-PC', kind: 'pc' }, chosen: this.chosen, follow: false, list: DEMO_DEVICES }); if (this.chosen) this.linkState(); break;
+      case 'link.choose': this.chosen = m.name; emit({ type: 'link.devices', me: { name: 'DEMO-PC', kind: 'pc' }, chosen: m.name, follow: false, list: DEMO_DEVICES }); this.linkState(); break;
+      case 'link.send': emit({ type: 'link.sent', ok: true, what: m.msg?.type }); if (m.msg?.type === 'cmd' && m.msg.c === 'playPause') this.linkPlaying = !this.linkPlaying; this.linkState(); break;
     }
     if (m.cmd !== 'ready') setTimeout(() => this.push(), 50);
   },

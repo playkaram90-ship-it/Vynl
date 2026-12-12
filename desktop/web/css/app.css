@@ -282,3 +282,63 @@ textarea { resize: vertical; min-height: 70px; }
 #night .song .tt { font: 600 clamp(14px, 1.7vw, 20px) var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #night .song .aa { font-size: clamp(12px, 1.3vw, 16px); opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #night .close { position: absolute; bottom: 22px; font-size: 12.5px; opacity: 0.35; }
+
+/* ---------- Geräte (every Vinyla in the Wi-Fi) ---------- */
+.dlg.devices .card.dv { width: min(980px, calc(100vw - 30px)); max-height: calc(100vh - 50px); overflow-y: auto; background: #000; border-radius: 30px; padding: 18px 20px 22px; gap: 0; }
+.dv-head { display: flex; align-items: center; gap: 14px; padding: 2px 4px 4px; }
+.dv-head h3 { font: 700 28px system-ui, 'Segoe UI', sans-serif; margin: 0; }
+.dv-head small { color: #8e8e93; font-size: 13px; }
+.dv-head .x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #2c2c2e; color: #fff; font-size: 15px; cursor: pointer; }
+.dv-head .hic { position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: linear-gradient(#3a8dff, #5e5ce6); }
+.dv-head .hic.radar::before, .dv-head .hic.radar::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid #0a84ff; animation: dv-radar 1.8s linear infinite; }
+.dv-head .hic.radar::after { animation-delay: .9s; }
+@keyframes dv-radar { from { transform: scale(.6); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
+.dv-cols { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .dv-cols { grid-template-columns: 1fr; } }
+.dv-group { margin-top: 18px; }
+.dv-group .gh { color: #8e8e93; font-size: 12.5px; letter-spacing: .4px; text-transform: uppercase; padding: 0 18px 7px; }
+.dv-group .gf { color: #8e8e93; font-size: 12.5px; line-height: 1.35; padding: 7px 18px 0; }
+.dv-group .gc { background: #1c1c1e; border-radius: 22px; overflow: hidden; }
+.dv-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 9px 16px; background: transparent; border: 0; color: #fff; text-align: left; font: inherit; cursor: pointer; position: relative; }
+.dv-row + .dv-row::before { content: ''; position: absolute; top: 0; left: 60px; right: 0; height: .5px; background: #38383a; }
+.dv-row:hover { background: #2c2c2e; }
+.dv-row:focus-visible { outline: none; background: #3a3a3c; box-shadow: inset 0 0 0 2px #fff; }
+.dv-row .badge { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
+.dv-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dv-row .tx b { font-weight: 400; font-size: 16px; }
+.dv-row .tx small { color: #8e8e93; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-row .ok { color: #34c759; display: grid; }
+.dv-row .val { color: #8e8e93; font-size: 14px; }
+.dv-row.glow { animation: dv-glow 1.4s ease-out; }
+@keyframes dv-glow { from { background: linear-gradient(90deg, color-mix(in srgb, var(--gc) 55%, transparent), transparent 60%, color-mix(in srgb, var(--gc) 35%, transparent)); } to { background: transparent; } }
+.dv-row .sw { width: 51px; height: 31px; border-radius: 99px; background: #39393d; position: relative; flex: none; transition: background .25s; }
+.dv-row .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
+.dv-row .sw.on { background: #34c759; }
+.dv-row .sw.on::after { transform: translateX(20px); }
+.dv-search { display: flex; gap: 14px; align-items: center; padding: 16px; color: #8e8e93; font-size: 14px; line-height: 1.4; }
+.dv-search .spin { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid #0a84ff; border-right-color: transparent; animation: dv-spin .8s linear infinite; }
+@keyframes dv-spin { to { transform: rotate(360deg); } }
+.dv-remote { padding: 16px; user-select: none; }
+.dv-remote .rtop { display: flex; gap: 14px; align-items: center; cursor: grab; touch-action: pan-y; }
+.dv-remote .cover { width: 84px; height: 84px; border-radius: 16px; overflow: hidden; flex: none; display: grid; place-items: center; color: rgba(255,255,255,.85); }
+.dv-remote .cover img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.dv-remote .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dv-remote .meta b { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-remote .meta span { color: #8e8e93; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-remote .meta small { color: rgba(142,142,147,.7); font-size: 11px; margin-top: 4px; }
+.dv-remote .prog { margin-top: 14px; height: 4px; border-radius: 9px; background: rgba(255,255,255,.14); cursor: pointer; }
+.dv-remote .prog .fill { height: 100%; border-radius: 9px; background: #fff; }
+.dv-remote .times { display: flex; justify-content: space-between; color: #8e8e93; font-size: 11px; margin-top: 4px; }
+.dv-remote .keys { display: flex; justify-content: space-evenly; align-items: center; margin-top: 6px; }
+.dv-remote .rk { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; transition: transform .2s; }
+.dv-remote .rk:hover { transform: scale(1.06); }
+.dv-remote .rk:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.dv-remote .rk.big { width: 60px; height: 60px; background: #fff; color: #000; }
+.dv-remote .rk.big:focus-visible { outline-color: #0a84ff; }
+.link-glow { position: fixed; inset: 0; pointer-events: none; z-index: 60; animation: dv-edge 3.1s ease forwards;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gc) 70%, transparent), inset 0 0 80px 20px color-mix(in srgb, var(--gc) 55%, transparent); }
+.link-glow .pill { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 9px 16px; border-radius: 99px;
+  background: rgba(28,28,30,.92); border: .5px solid color-mix(in srgb, var(--gc) 60%, transparent); color: #fff; font-size: 14px; font-weight: 500; animation: dv-pill 3.1s ease forwards; }
+.link-glow .pill span:first-child { display: grid; }
+@keyframes dv-edge { 0% { opacity: 0; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dv-pill { 0% { transform: translate(-50%, -40px); } 12% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, 0); } }

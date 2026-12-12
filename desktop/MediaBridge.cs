@@ -35,6 +35,29 @@ namespace Vinyla
 
         public MediaBridge(Action<string> send) { _send = send; }
 
+        /// <summary>What plays on the PC right now - for the other Vinyla devices in the Wi-Fi.</summary>
+        public sealed class Now
+        {
+            public bool Playing; public string Title, Artist, App, Key, Art; public long Duration, Pos; public long At = Environment.TickCount64;
+            public long Position()
+            {
+                var p = Playing ? Pos + (Environment.TickCount64 - At) : Pos;
+                return Duration > 0 ? Math.Max(0, Math.Min(p, Duration)) : Math.Max(0, p);
+            }
+        }
+        public Now Last { get; private set; } = new Now();
+
+        /// <summary>True while the page shows another device's song ("Musik überall"): own songs are not sent then.</summary>
+        public volatile bool Muted;
+        private void Out(string json) { if (!Muted) _send(json); }
+
+        /// <summary>A command from another device (no page involved).</summary>
+        public async Task Run(string cmd, long ms = 0)
+        {
+            var m = JsonDocument.Parse(JsonSerializer.Serialize(new { cmd, ms })).RootElement;
+            await Command(m);
+        }
+
         public async Task StartAsync()
         {
             try
@@ -152,7 +175,8 @@ namespace Vinyla
                 }
                 if (s0 == null)
                 {
-                    _send(JsonSerializer.Serialize(new { type = "media", sessions = list, pinned = _pinned, track = (object)null }));
+                    Last = new Now();
+                    Out(JsonSerializer.Serialize(new { type = "media", sessions = list, pinned = _pinned, track = (object)null }));
                     return;
                 }
                 GlobalSystemMediaTransportControlsSessionMediaProperties props = null;
@@ -187,7 +211,13 @@ namespace Vinyla
                 }
                 catch { }
                 _lastSentSession = s0.SourceAppUserModelId;
-                _send(JsonSerializer.Serialize(new
+                var songKey = (artist + "|" + title).ToLowerInvariant();
+                Last = new Now
+                {
+                    Playing = playing, Title = title, Artist = artist, App = FriendlyName(s0.SourceAppUserModelId), Duration = dur, Pos = pos,
+                    Key = songKey, Art = Last.Key == songKey ? Last.Art : null,
+                };
+                Out(JsonSerializer.Serialize(new
                 {
                     type = "media",
                     sessions = list,
@@ -217,7 +247,8 @@ namespace Vinyla
                     if (data != null || newSong)
                     {
                         _artFound = data != null;
-                        _send(JsonSerializer.Serialize(new { type = "art", key, data }));
+                        Out(JsonSerializer.Serialize(new { type = "art", key, data }));
+                        if (data != null) Last.Art = data;
                     }
                 }
             }
