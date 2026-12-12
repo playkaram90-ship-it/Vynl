@@ -27,11 +27,15 @@ Die YouTube-TV-App meldet keine MediaSession. Vinyla liest sie stattdessen über
 (`music/YtLounge.kt`, wie „Mit TV-Code verknüpfen“ / pyytlounge). `MediaHub` nimmt den YouTube-Stand, solange er spielt, und leitet
 Pause/Weiter/Spulen dorthin. youtube.com ist in der Cloud-Sitzung gesperrt – nur der Parser ist getestet (`YtLoungeTest`).
 
-## Handy ↔ Fernseher
+## Geräte verbinden (Handy ↔ Tablet ↔ Fernseher ↔ PC)
 
-`data/TvLink.kt`: Der Fernseher öffnet einen kleinen Dienst im WLAN (NSD `_vinyla._tcp`), das Handy findet ihn und schickt
-Stil (als Look-Code, `Looks.snapshot/encode`) und Befehle – eine Zeile JSON pro Verbindung. Gespeicherte Stile = „Meine Stile“
-(`data/Looks.kt`, `ui/LooksPanel.kt`, erster Reiter unter Gestalten).
+`data/TvLink.kt`: Jedes Vinyla öffnet einen kleinen Dienst im WLAN (NSD `_vinyla._tcp`, TXT `kind`=phone/tablet/tv/pc und `id`),
+alle finden sich gegenseitig und schicken Stil (als Look-Code, `Looks.snapshot/encode`) und Befehle – eine Zeile JSON pro
+Verbindung, Antwort = was dort läuft (Titel, Position, Cover nur wenn neu). Alte Versionen (nur TV als Dienst) verstehen dieselbe Sprache.
+„Musik überall“: `TvLink.followedState()` ist in `MediaHub.publish()` eine dritte Quelle (wie YouTube-Lounge), Tasten gehen dann ans andere Gerät.
+Oberfläche: `ui/DevicesPanel.kt` (Liste, Fernbedienung, Verbindungs-Leuchten `ConnectGlow`). PC: `desktop/DeviceLink.cs`
+(DNS-SD per WinRT, gleiche JSON-Sprache) und `desktop/web/js/devices.js` (Taste G).
+Gespeicherte Stile = „Meine Stile“ (`data/Looks.kt`, `ui/LooksPanel.kt`, erster Reiter unter Gestalten).
 
 ## Signieren
 

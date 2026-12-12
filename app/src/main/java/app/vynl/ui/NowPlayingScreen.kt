@@ -295,13 +295,13 @@ private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onSh
                 Text(" Deko-Modus")
             }
         } else {
-            // phone: to the TV (find it, remote, style live)
+            // phone: "Geräte" - every Vinyla in the Wi-Fi (remote, style live, Musik überall)
             var castOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             val live by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
             if (castOpen) PhoneTvDialog { castOpen = false }
             Row(Modifier.liquidGlass(look, RoundedCornerShape(50)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(Icons.Rounded.LibraryMusic, "Plattenkiste", { playOpen = true }, size = 42.dp, iconSize = 22.dp, look = look)
-                GlassIconButton(Icons.Rounded.Cast, "Auf den Fernseher", { castOpen = true }, size = 42.dp, iconSize = 22.dp, look = look, active = live)
+                GlassIconButton(Icons.Rounded.Cast, "Geräte", { castOpen = true }, size = 42.dp, iconSize = 22.dp, look = look, active = live)
                 GlassIconButton(Icons.Rounded.Share, "Teilen", onShare, size = 42.dp, iconSize = 22.dp, look = look)
             }
         }
