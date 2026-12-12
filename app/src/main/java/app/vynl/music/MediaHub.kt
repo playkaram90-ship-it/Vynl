@@ -142,6 +142,27 @@ object MediaHub {
         }
     }
 
+    /** One line per music app the system shows to Vinyla right now - for the "Erkannte Musik-Apps" check on the TV. */
+    fun sessionsReport(): List<String> {
+        if (!::app.isInitialized || !hasNotificationAccess()) return listOf("Kein Benachrichtigungszugriff – Vinyla sieht keine Musik-Apps.")
+        val msm = app.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
+        val list = try { msm.getActiveSessions(ComponentName(app, MediaListenerService::class.java)) } catch (_: SecurityException) { return listOf("Zugriff verweigert") }
+        if (list.isEmpty()) return listOf("Keine Musik-App meldet sich gerade.")
+        return list.map { c ->
+            val st = when (c.playbackState?.state) {
+                PlaybackState.STATE_PLAYING -> "spielt"
+                PlaybackState.STATE_BUFFERING -> "lädt"
+                PlaybackState.STATE_PAUSED -> "Pause"
+                PlaybackState.STATE_STOPPED -> "gestoppt"
+                null -> "kein Status"
+                else -> "Status ${c.playbackState?.state}"
+            }
+            val title = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: c.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "–"
+            val mark = if (c.sessionToken == controller?.sessionToken) "▶ " else "   "
+            "$mark${appLabel(c.packageName)} (${c.packageName}): $st · $title"
+        }
+    }
+
     private fun MediaController.isPlayingNow(): Boolean {
         val s = playbackState?.state
         return s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING

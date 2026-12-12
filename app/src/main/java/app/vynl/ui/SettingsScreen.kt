@@ -186,6 +186,17 @@ fun SettingsScreen() {
                     "Fernbedienung dann: OK = Pause, ←/→ = Lied, ↓/↑ = Lyrics, Zurück = Vinyla weg.") {
                 Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
             }
+            // which music apps Vinyla can see - shows at once whether YouTube reports what it plays
+            var report by remember { mutableStateOf(MediaHub.sessionsReport()) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); report = MediaHub.sessionsReport() } }
+            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Erkannte Musik-Apps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Überlagerung erlaubt: " + (if (overlayOk) "ja" else "nein"), style = MaterialTheme.typography.bodySmall)
+                    report.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    Text("▶ = die App, die Vinyla gerade anzeigt", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (s.tvOverlay && !overlayOk) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
