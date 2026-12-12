@@ -42,6 +42,7 @@ import org.junit.Rule
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import org.junit.Test
+import androidx.compose.ui.test.assertTextEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -1554,4 +1555,16 @@ class ScreenshotTest {
     }
 
     @Test fun settings() { shoot("screen_settings") { SettingsScreen() } }
+
+    /** TV settings: the "Mit YouTube verbinden" card, typed with the on-screen digits, then scrolled into view and shot. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvYoutubeLink() {
+        compose.setContent { VynlTheme { SettingsScreen() } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("youtubeLink").performScrollTo()
+        "123456789012".forEach { compose.onNodeWithTag("digit_$it").performScrollTo().performClick() }
+        compose.onNodeWithTag("ytCode").assertTextEquals("TV-Code: 123 456 789 012")
+        compose.onNodeWithTag("youtubeLink").performScrollTo()
+        shootRaw("tv_youtube_link")
+    }
 }

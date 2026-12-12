@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
         MediaHub.refresh()
         // TV: if YouTube stopped because Vinyla came to the front, put YouTube back and lie on top of it
         TvOverlay.hide()
+        TvOverlay.appInFront = true
         resumedAt = android.os.SystemClock.elapsedRealtime()
         if (Tv.isTv(this)) {
             window.decorView.removeCallbacks(tvCheck)
@@ -174,6 +175,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        TvOverlay.appInFront = false
         StatsStore.persist()
     }
 }

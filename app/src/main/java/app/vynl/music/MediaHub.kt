@@ -21,6 +21,7 @@ import app.vynl.data.StatsStore
 import app.vynl.widget.WidgetUpdater
 import app.vynl.widget.VynlTile
 import app.vynl.lyrics.LyricsRepo
+import app.vynl.ui.TvOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -88,6 +89,9 @@ object MediaHub {
 
     fun init(context: Context) {
         app = context.applicationContext
+        // second source: the YouTube app on a TV, via its remote-control link
+        YtLounge.onChange = { main.post { publish() } }
+        if (android.os.Build.FINGERPRINT != "robolectric") YtLounge.init(app)
         refresh()
         if (android.os.Build.FINGERPRINT == "robolectric") return // no background ticker in tests
         scope.launch {
@@ -125,6 +129,7 @@ object MediaHub {
             if (_state.value.hasPermission || controller != null) {
                 setController(null)
             }
+            if (YtLounge.track() != null) { publish(); return }
             _state.value = PlayerState(hasPermission = false)
             return
         }
@@ -193,7 +198,35 @@ object MediaHub {
         publish()
     }
 
+    /** True while the song shown comes from the YouTube app on the TV (not from an Android media session). */
+    @Volatile var fromYoutubeLink = false
+        private set
+    private var sessionPlayedAt = 0L
+    private var linkPlayedAt = 0L
+
+    private fun youtubeState(): PlayerState? {
+        val t = YtLounge.track() ?: return null
+        return PlayerState(
+            track = t, isPlaying = YtLounge.isPlaying, positionMs = YtLounge.positionMs(), updateTime = YtLounge.updateTime(),
+            packageName = TvOverlay.youtubePackage(app) ?: "com.google.android.youtube.tv", appLabel = "YouTube",
+            hasPermission = true, canSeek = true,
+        )
+    }
+
     private fun publish() {
+        val now = SystemClock.elapsedRealtime()
+        if (controller?.isPlayingNow() == true) sessionPlayedAt = now
+        val yt = youtubeState()
+        if (yt != null && yt.isPlaying) linkPlayedAt = now
+        if (yt != null && (yt.isPlaying || (controller?.isPlayingNow() != true && linkPlayedAt >= sessionPlayedAt))) {
+            if (yt.isPlaying || (_state.value.isPlaying && fromYoutubeLink)) { lastPlayingAt = now; lastPlayingPackage = yt.packageName }
+            fromYoutubeLink = true
+            _state.value = yt
+            onChanged()
+            TvOverlay.onYoutubeChanged(app)
+            return
+        }
+        fromYoutubeLink = false
         val c = controller
         if (c == null) {
             _state.value = PlayerState(hasPermission = hasNotificationAccess())
@@ -367,16 +400,17 @@ object MediaHub {
 
     // ---- Controls ----
     fun playPause() {
+        if (fromYoutubeLink) { if (YtLounge.isPlaying) YtLounge.pause() else YtLounge.play(); return }
         val c = controller ?: run { refresh(); controller } ?: return
         if (c.isPlayingNow()) c.transportControls.pause() else c.transportControls.play()
     }
 
-    fun play() { (controller ?: run { refresh(); controller })?.transportControls?.play() }
-    fun pause() { controller?.transportControls?.pause() }
+    fun play() { if (fromYoutubeLink) { YtLounge.play(); return }; (controller ?: run { refresh(); controller })?.transportControls?.play() }
+    fun pause() { if (fromYoutubeLink) { YtLounge.pause(); return }; controller?.transportControls?.pause() }
 
-    fun next() { (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
-    fun previous() { (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
-    fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
+    fun next() { if (fromYoutubeLink) { YtLounge.next(); return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
+    fun previous() { if (fromYoutubeLink) { YtLounge.previous(); return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
+    fun seekTo(ms: Long) { if (fromYoutubeLink) { YtLounge.seekTo(ms); return }; controller?.transportControls?.seekTo(ms) }
 
     const val YT_MUSIC = "com.google.android.apps.youtube.music"
     const val SPOTIFY = "com.spotify.music"

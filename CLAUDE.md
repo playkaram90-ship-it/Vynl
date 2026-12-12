@@ -21,6 +21,12 @@ Wenn eine Änderung für eine Version keinen Sinn ergibt (z. B. Fingergesten am 
   README anpassen.
 - Fernseher-Installation läuft über die App „Downloader“ mit dem GitHub-Raw-Link der APK.
 
+## YouTube am Fernseher
+
+Die YouTube-TV-App meldet keine MediaSession. Vinyla liest sie stattdessen über die YouTube-„Lounge“-Fernbedienungs-Schnittstelle
+(`music/YtLounge.kt`, wie „Mit TV-Code verknüpfen“ / pyytlounge). `MediaHub` nimmt den YouTube-Stand, solange er spielt, und leitet
+Pause/Weiter/Spulen dorthin. youtube.com ist in der Cloud-Sitzung gesperrt – nur der Parser ist getestet (`YtLoungeTest`).
+
 ## Signieren
 
 - 2.18.1 und älter: Schlüssel `CN=Vynl` (SHA-1 `9eb2ab4d…`, in Firebase eingetragen) – liegt NICHT im Repo.

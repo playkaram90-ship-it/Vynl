@@ -28,6 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Lyrics
@@ -181,6 +184,7 @@ fun SettingsScreen() {
                 life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) }
             }
             var noPage by remember { mutableStateOf(false) }
+            YoutubeLinkCard()
             Item(Icons.Rounded.MusicNote, "Über YouTube legen",
                 "YouTube stoppt, wenn eine andere App vorne ist. Mit diesem Schalter holt Vinyla YouTube zurück, lässt es weiterspielen und legt sich darüber. " +
                     "Fernbedienung dann: OK = Pause, ←/→ = Lied, ↓/↑ = Lyrics, Zurück = Vinyla weg.") {
@@ -402,6 +406,73 @@ private fun CloudSyncCard() {
                 ) { Text(if (cs.available) "Mit Google anmelden" else "Auf diesem Gerät nicht verfügbar") }
             }
             cs.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/**
+ * Link Vinyla with the YouTube app on this TV (the same way a phone does "Mit TV-Code verknüpfen").
+ * Then Vinyla knows the song even though YouTube tells the system nothing, and can pause / skip / seek.
+ * Number entry with on-screen buttons (and the remote's number keys) - text fields are awkward with a remote.
+ */
+@Composable
+private fun YoutubeLinkCard() {
+    val st by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun run(block: suspend () -> String?) {
+        if (busy) return
+        busy = true; error = null
+        scope.launch { error = block(); busy = false; if (error == null) code = "" }
+    }
+    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("youtubeLink"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Mit YouTube verbinden", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (st.linked) {
+                Text(
+                    (if (st.connected) "✓ Verbunden mit „${st.screen ?: "YouTube"}“" else "Verbunden mit „${st.screen ?: "YouTube"}“ – warte auf YouTube …") +
+                        "\nSpiel jetzt Musik in YouTube – Vinyla zeigt das Lied, und YouTube lässt sich mit der Fernbedienung in Vinyla steuern.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                st.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                OutlinedButton(onClick = { app.vynl.music.YtLounge.unlink() }) { Text("Trennen") }
+                return@Column
+            }
+            Text(
+                "Damit Vinyla sieht, was YouTube spielt:\n" +
+                    "1. Erst „Automatisch verbinden“ probieren.\n" +
+                    "2. Klappt das nicht: YouTube öffnen → Einstellungen (Zahnrad) → „Mit TV-Code verknüpfen“. " +
+                    "Den blauen Code merken, zurück zu Vinyla und hier eintippen.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = { run { app.vynl.music.YtLounge.linkAutomatically() } }, enabled = !busy, modifier = Modifier.focusRing()) {
+                Text(if (busy) "Verbinde …" else "Automatisch verbinden")
+            }
+            // the code, grouped like YouTube shows it: 123 456 789 012
+            Text(
+                if (code.isEmpty()) "TV-Code: ___ ___ ___ ___" else "TV-Code: " + code.chunked(3).joinToString(" "),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("ytCode"),
+            )
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.onKeyEvent { e ->
+                    // number keys on the remote type directly
+                    val d = e.nativeKeyEvent.keyCode - android.view.KeyEvent.KEYCODE_0
+                    if (e.type == KeyEventType.KeyDown && d in 0..9) { if (code.length < 12) code += d; true } else false
+                }) {
+                ("1234567890").forEach { c ->
+                    OutlinedButton(onClick = { if (code.length < 12) code += c }, modifier = Modifier.width(56.dp).focusRing().testTag("digit_$c"),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(c.toString()) }
+                }
+                OutlinedButton(onClick = { code = code.dropLast(1) }, modifier = Modifier.focusRing()) { Text("⌫") }
+                Button(onClick = { run { app.vynl.music.YtLounge.linkWithCode(code) } }, enabled = !busy && code.length >= 8,
+                    modifier = Modifier.focusRing()) { Text("Verbinden") }
+            }
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
     }
 }

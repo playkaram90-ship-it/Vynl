@@ -23,6 +23,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.vynl.data.Prefs
 import app.vynl.music.MediaHub
+import app.vynl.music.YtLounge
 import kotlinx.coroutines.launch
 
 /**
@@ -56,6 +57,36 @@ object TvOverlay {
     private val youtubeApps = listOf("com.google.android.youtube.tvmusic", "com.google.android.youtube.tv", "com.google.android.youtube")
 
     fun youtubeInstalled(context: Context) = youtubeApps.any { launchFor(context, it) != null }
+
+    fun youtubePackage(context: Context): String? = youtubeApps.firstOrNull { launchFor(context, it) != null }
+
+    /** Vinyla's own screen is in front (then no window on top is needed). */
+    @Volatile var appInFront = false
+
+    /**
+     * "YouTube mode": started with "YouTube mit Vinyla starten" or by opening Vinyla while YouTube played.
+     * While it lasts, every new song brings Vinyla back on top (also after Back). Ends after 10 quiet minutes.
+     * Without it, plain YouTube videos are never covered.
+     */
+    @Volatile private var youtubeModeUntil = 0L
+    @Volatile private var dismissedFor: String? = null
+
+    private fun keepYoutubeMode() { youtubeModeUntil = SystemClock.elapsedRealtime() + 10 * 60_000 }
+
+    /** Called on every change from the YouTube link: lie on top again when a new song starts. */
+    fun onYoutubeChanged(context: Context) {
+        if (SystemClock.elapsedRealtime() > youtubeModeUntil) return
+        if (YtLounge.isPlaying) keepYoutubeMode()
+        val id = YtLounge.videoId
+        if (isShowing || appInFront || !YtLounge.isPlaying || id == null || id == dismissedFor) return
+        if (!Prefs.settings.value.tvOverlay || !canShow(context)) return
+        main.post {
+            if (isShowing || appInFront) return@post
+            show(context)
+            // some TVs pause YouTube when a window lies on top - then simply press play again over the link
+            for (d in listOf(1_500L, 4_000L)) main.postDelayed({ if (isShowing && !YtLounge.isPlaying && YtLounge.videoId == id && SystemClock.elapsedRealtime() - lastKeyAt > 5_000) YtLounge.play() }, d)
+        }
+    }
 
     private fun launchFor(context: Context, pkg: String) =
         context.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: context.packageManager.getLaunchIntentForPackage(pkg)
@@ -167,6 +198,8 @@ object TvOverlay {
         ).apply { title = "Vinyla" }
         try { wm.addView(frame, params) } catch (_: Exception) { owner = null; return }
         root = frame
+        dismissedFor = null
+        keepYoutubeMode()
         o.start()
         frame.requestFocus()
         MediaHub.refresh()
@@ -181,10 +214,13 @@ object TvOverlay {
         try { (r.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(r) } catch (_: Exception) {}
     }
 
+    @Volatile private var lastKeyAt = 0L
+
     private fun onKey(code: Int): Boolean {
+        lastKeyAt = SystemClock.elapsedRealtime()
         val s = Prefs.settings.value
         when (code) {
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> hide()
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { dismissedFor = YtLounge.videoId; hide() }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> MediaHub.playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> MediaHub.play()
