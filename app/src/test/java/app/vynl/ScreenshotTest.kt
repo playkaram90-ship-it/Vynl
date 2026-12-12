@@ -19,8 +19,12 @@ import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import app.vynl.data.Presets
@@ -55,6 +59,12 @@ import java.io.File
 class ScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+
+    init {
+        // screenshots are drawn in software: no live blur and no shaders there - show the dense glass
+        // the app uses where blur is not available (that is also close to how the blurred glass reads)
+        app.vynl.ui.glass.GlassCaps.forceSimple = true
+    }
 
     private fun fakeArt(): Bitmap {
         val b = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
@@ -133,6 +143,88 @@ class ScreenshotTest {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b)); save(b, "showcase_controls")
         }
+    }
+
+    /** Deko-Modus "Mini-Pille": small pill at the bottom, the scene stays clear; tapping it shows all buttons. */
+    @Test fun decoPill() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, decoConsole = app.vynl.data.DecoConsole.PILL) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("deco_pill")
+        compose.onNodeWithTag("microPill").assertExists()
+        // quiet after 4 s
+        compose.mainClock.advanceTimeBy(5000)
+        shootNow("deco_pill_faded")
+        compose.onAllNodesWithTag("btn_Alle Knöpfe").onFirst().performClick()
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithTag("bar_Gestalten").assertExists()
+        compose.onNodeWithTag("decoTransport").assertExists()
+        shootNow("deco_pill_open")
+        Prefs.update { Settings() }
+    }
+
+    /** Deko-Modus "Frei": the console floats and can be dragged; it snaps and remembers the place. */
+    @Test fun decoFree() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, decoConsole = app.vynl.data.DecoConsole.FREE) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("deco_free")
+        val y0 = Prefs.settings.value.consoleY
+        // drag it by the grab line at the top up into the upper part of the screen
+        compose.onNodeWithTag("freeConsole").performTouchInput {
+            down(Offset(centerX, 12f)); moveBy(Offset(0f, -40f)); repeat(10) { moveBy(Offset(-20f, -60f)) }; up()
+        }
+        compose.mainClock.advanceTimeBy(1200)
+        shootNow("deco_free_moved")
+        assertTrue("console moved up", Prefs.settings.value.consoleY < y0 - 0.1f)
+        Prefs.update { Settings() }
+    }
+
+    /** Deko-Modus "Unsichtbar": a tap shows nothing, holding shows the buttons. */
+    @Test fun decoHidden() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, decoConsole = app.vynl.data.DecoConsole.HIDDEN) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(1500)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("deco_hidden_hint")
+        compose.mainClock.advanceTimeBy(5000)
+        compose.onRoot().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onAllNodesWithTag("bar_Gestalten").assertCountEquals(0)
+        compose.onRoot().performTouchInput { longClick(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithTag("bar_Gestalten").assertExists()
+        Prefs.update { Settings() }
+    }
+
+    /** Studio tab "Knöpfe": choose how the buttons show up. */
+    @Test fun consolePanel() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("bar_Gestalten").performClick()
+        compose.mainClock.advanceTimeBy(700)
+        // the tab may sit outside the visible part of the tab bar: press it through its click action
+        compose.onNodeWithTag("tab_Knöpfe").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(700)
+        compose.onNodeWithTag("console_PILL").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue(Prefs.settings.value.decoConsole == app.vynl.data.DecoConsole.PILL)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("console_panel")
+        Prefs.update { Settings() }
     }
 
     /** Fernseher (1080p): first the plain record, then OK on the remote, then one step right with the arrow key. */

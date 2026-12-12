@@ -2,6 +2,7 @@ package app.vynl.ui
 
 import app.vynl.ui.glass.ProvideGlass
 import app.vynl.ui.glass.glassSource
+import app.vynl.ui.glass.liquidGlass
 import app.vynl.ui.glass.rememberGlassBackdrop
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.testTag
@@ -95,6 +96,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
@@ -204,7 +206,12 @@ private fun blurred(art: Bitmap): Bitmap {
 @Composable
 fun rememberSpin(isPlaying: Boolean, rpm: Float): State<Float> {
     val angle = remember { mutableFloatStateOf(0f) }
-    val spin = animateFloatAsState(if (isPlaying) 1f else 0f, tween(if (isPlaying) 900 else 1600), label = "spin")
+    // motor: quick at first, then settles at speed - stop: the platter coasts out evenly in about a second
+    val spin = animateFloatAsState(
+        if (isPlaying) 1f else 0f,
+        if (isPlaying) tween(750, easing = androidx.compose.animation.core.LinearOutSlowInEasing) else tween(1050, easing = androidx.compose.animation.core.LinearEasing),
+        label = "spin",
+    )
     val spinState = rememberUpdatedState(spin)
     val rpmState = rememberUpdatedState(rpm)
     LaunchedEffect(isPlaying) {
@@ -222,7 +229,8 @@ fun rememberSpin(isPlaying: Boolean, rpm: Float): State<Float> {
 }
 
 /** Where the tonearm is on screen, to grab it with a finger. */
-private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertical: Boolean, val angle: Float) {
+private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertical: Boolean, private val angleState: State<Float>) {
+    val angle: Float get() = angleState.value
     private val px get() = cx + r * 1.08f
     private val py get() = cy - r * 0.9f
     private val len get() = r * 1.55f
@@ -250,7 +258,7 @@ private class ArmGeometry(val cx: Float, val cy: Float, val r: Float, val vertic
 
 private const val ON_RECORD = 15f
 
-private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE, PHOTO, LOOKS }
+private enum class Panel { NONE, SPEED, DESIGN, EDIT, LYRICS, LAYOUT, BACKGROUND, CLOCK, EFFECTS, ARRANGE, PHOTO, LOOKS, CONSOLE }
 
 /** Where record and cover are, to know what two fingers are resizing. */
 private class SceneHit(val cx: Float, val cy: Float, val r: Float, val left: Float, val top: Float, val right: Float, val bottom: Float, val discOnTop: Boolean)
@@ -392,7 +400,9 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     LaunchedEffect(armHold) { if (armHold != null) { delay(1600); armHold = null } }
     val armAuto = if (slide.value > 0.95f) armAngle(st.isPlaying, progress) else -3f
     val armTarget = armDrag ?: armHold ?: armAuto
-    val arm by animateFloatAsState(armTarget, if (armDrag != null) snap() else tween(1100), label = "arm")
+    // a real arm swings in and settles with a little bounce; read only while drawing (no rebuild per frame)
+    val armAnim = animateFloatAsState(armTarget, if (armDrag != null) snap() else spring(dampingRatio = 0.6f, stiffness = 45f), label = "arm")
+    val arm by armAnim
 
     // gentle drift so nothing burns into OLED screens
     var drift by remember { mutableStateOf(Offset.Zero) }
@@ -421,11 +431,15 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist, { searchOpen = false }, duration)
     // comes by itself on the charger when nobody touches the screen for 1½ minutes (in the screensaver after 20 s)
     val (charging, _) = rememberCharging()
-    LaunchedEffect(settings.standAuto, charging, controls, poke, panel, interactive) {
-        if (settings.standAuto && !Tv.isTv(context) && (charging || !interactive) && !controls && panel == Panel.NONE) { delay(if (interactive) 90_000 else 20_000); NightClock.show() }
+    val landscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(settings.standAuto, charging, controls, poke, panel, interactive, landscapeNow) {
+        // lying sideways on the charger (on the night stand): a bit sooner
+        if (settings.standAuto && !Tv.isTv(context) && (charging || !interactive) && !controls && panel == Panel.NONE) {
+            delay(if (!interactive) 20_000 else if (landscapeNow) 45_000 else 90_000); NightClock.show()
+        }
     }
     LaunchedEffect(standOn) { if (standOn) { controls = false; panel = Panel.NONE } }
-    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> if (Tv.isTv(context)) 3500 else 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> if (Tv.isTv(context)) 3500 else 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS, Panel.CONSOLE -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     // while arranging with the fingers everything follows directly, otherwise it glides
@@ -447,6 +461,15 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     // buttons hidden: OK shows them, left/right = song back/ahead, down/up = more/less lyrics, menu key = menu
     // buttons shown: the arrows move between them (white ring), Back closes the panel / the buttons
     val isTv = remember { Tv.isTv(context) }
+    // how the buttons show up (TV: only the modes that work with a remote)
+    val consoleMode = settings.decoConsole.let { if (isTv && !it.tv) app.vynl.data.DecoConsole.CLASSIC else it }
+    val consoleModeState = rememberUpdatedState(consoleMode)
+    val coverCols = app.vynl.ui.glass.rememberCoverColors(art)
+    // feedback for a double tap: big play / pause sign in the middle
+    var flash by remember { mutableStateOf(0 to false) }
+    // a light streak on the record that follows the phone's tilt (not on TVs, not in the screensaver)
+    val tilt = rememberTilt(interactive && settings.tiltSheen && !isTv)
+    val tiltOn = interactive && settings.tiltSheen && !isTv
     val rootFocus = remember { FocusRequester() }
     val controlsFocus = remember { FocusRequester() }
     if (interactive && isTv) {
@@ -609,7 +632,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         val disc = rememberDiscFade(discPx, design, art, track?.title, track?.artist)
         val sheen = remember(discPx, settings.sheen) { VinylRenderer.renderSheen(discPx, settings.sheen).asImageBitmap() }
         val nativePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
-        val geo = ArmGeometry(base.cx + ox, base.cy + oy, base.r, base.vertical, arm)
+        val geo = ArmGeometry(base.cx + ox, base.cy + oy, base.r, base.vertical, armAnim)
         val geoState = rememberUpdatedState(geo)
         val hitState = rememberUpdatedState(SceneHit(base.cx + ox, base.cy + oy, base.r, base.sleeve.left + ox, base.sleeve.top + oy,
             base.sleeve.right + ox, base.sleeve.bottom + oy, settings.discOnTop))
@@ -624,6 +647,12 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                 var lastTap = Long.MIN_VALUE / 2
                 detectTapGestures(
                     onLongPress = {
+                        // "Unsichtbar": holding is the way to the buttons
+                        if (consoleModeState.value == app.vynl.data.DecoConsole.HIDDEN && !controlsState.value) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controls = true
+                            return@detectTapGestures
+                        }
                         // hold anywhere: arrange the scene with the fingers
                         if (panelState.value != Panel.ARRANGE) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -643,9 +672,15 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                         }
                         val t = android.os.SystemClock.uptimeMillis()
                         val onClock = clockRect?.inflate(24.dp.toPx())?.contains(it) == true
+                        val hiddenMode = consoleModeState.value == app.vynl.data.DecoConsole.HIDDEN && !controlsState.value
                         if (t - lastTap < 320 && onClock) { lastTap = Long.MIN_VALUE / 2; controls = false; NightClock.show() } // double tap on the clock: Nachtuhr
-                        else if (t - lastTap < 320) { lastTap = Long.MIN_VALUE / 2; controls = !controls; MediaHub.playPause() }
-                        else { lastTap = t; controls = !controls }
+                        else if (t - lastTap < 320) {
+                            lastTap = Long.MIN_VALUE / 2
+                            if (!hiddenMode) controls = !controls
+                            flash = (flash.first + 1) to !stState.value.isPlaying
+                            MediaHub.playPause()
+                        }
+                        else { lastTap = t; if (!hiddenMode) controls = !controls }
                         if (!controls) panel = Panel.NONE
                     },
                 )
@@ -854,6 +889,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                 }
                 drawCircle(Color.Black.copy(alpha = 0.18f), r, Offset(cx + r * 0.02f, cy + r * 0.04f))
                 drawDisc(disc, sheen, cx, cy, r, discPx, angle, dustBmp)
+                if (tiltOn) drawTiltSheen(cx, cy, r, tilt.value)
             }
             val sleeve = {
                 drawIntoCanvas { c ->
@@ -1111,6 +1147,49 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         } // end of the scene (glass source)
 
         if (interactive) ProvideGlass(backdrop) {
+            // the glass takes the colour of the scene behind it (that is what real glass would show)
+            val glassLook = app.vynl.ui.glass.GlassLook(dark = onBg == Color.White, tint = bg)
+            val safe = Modifier.fillMaxSize()
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.mandatorySystemGestures
+                    .only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom))
+                .padding(16.dp)
+            // "Frei": the console floats where it was put (hidden while a panel other than "Knöpfe" is open)
+            if (consoleMode == app.vynl.data.DecoConsole.FREE && !standOn && (panel == Panel.NONE || panel == Panel.CONSOLE)) {
+                app.vynl.ui.glass.FreeConsole(
+                    st, glassLook, coverCols.bright, settings.consoleX, settings.consoleY, settings.consoleScale, settings.consoleAlpha,
+                    onPoke = { poke++ },
+                    onMoved = { x, y -> Prefs.update { it.copy(consoleX = x, consoleY = y) } },
+                    modifier = safe,
+                )
+            }
+            // "Mini-Pille": small and quiet at the bottom while the buttons are hidden
+            AnimatedVisibility(
+                consoleMode == app.vynl.data.DecoConsole.PILL && !controls && !standOn && panel == Panel.NONE,
+                safe, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 },
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    app.vynl.ui.glass.MicroPill(
+                        st, glassLook, coverCols.bright, settings.consoleAlpha, settings.consoleScale,
+                        onOpen = { poke++; controls = true },
+                        modifier = Modifier.blockParentGestures(),
+                    )
+                }
+            }
+            // "Unsichtbar": a short reminder of the gestures each time the Deko-Modus opens
+            var gestureHint by remember { mutableStateOf(false) }
+            LaunchedEffect(consoleMode) {
+                if (consoleMode == app.vynl.data.DecoConsole.HIDDEN) { gestureHint = true; delay(4500); gestureHint = false } else gestureHint = false
+            }
+            AnimatedVisibility(gestureHint && !controls, safe, enter = fadeIn(), exit = fadeOut()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    Text(
+                        "Doppeltipp Mitte: Play/Pause · links/rechts: spulen · lange drücken: Knöpfe",
+                        color = glassLook.content, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                        modifier = Modifier.liquidGlass(glassLook).padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+            }
+            app.vynl.ui.glass.PlayFlash(flash.first, flash.second, glassLook)
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 CompositionLocalProvider(LocalContentColor provides onBg) {
                     Box(
@@ -1174,6 +1253,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                     Panel.CLOCK -> ClockPanel(settings, art, g, startTab) { poke++ }
                                     Panel.EFFECTS -> EffectsPanel(settings, g) { poke++ }
                                     Panel.LOOKS -> LooksPanel(art, g) { poke++ }
+                                    Panel.CONSOLE -> ConsolePanel(settings, g) { poke++ }
                                     Panel.NONE -> {}
                                 }
                             }
@@ -1182,13 +1262,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                             if (panel in studioCats.map { it.panel }) StudioNav(studioCats.filter { !(only && it.panel == Panel.LAYOUT) }, panel, g) { p ->
                                 poke++; if (p != Panel.NONE) lastCat = p; panel = p
                             }
-                            if (narrow && panel == Panel.NONE) Row(Modifier.align(Alignment.End).then(pill).blockParentGestures(), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
-                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.playPause() }) {
-                                    Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
-                                }
-                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
-                            }
+                            // song progress + back / play / next (the free console is already on screen in "Frei")
+                            if (narrow && panel == Panel.NONE && consoleMode != app.vynl.data.DecoConsole.FREE) app.vynl.ui.glass.DecoTransport(
+                                st, glassLook, coverCols.bright, { poke++ }, Modifier.fillMaxWidth().blockParentGestures(),
+                            )
                             // three main buttons: design it, surprise me, arrange with the fingers
                             val studio = panel in studioCats.map { it.panel }
                             if (panel != Panel.ARRANGE && panel != Panel.PHOTO && !(narrow && studio)) {
@@ -1225,14 +1302,11 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 }
                             }
                         }
-                        // bottom right: transport
-                        if (!narrow) Row(Modifier.align(Alignment.BottomEnd).then(pill), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
-                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.playPause() }) {
-                                Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
-                            }
-                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
-                        }
+                        // bottom right: song progress + transport
+                        if (!narrow && consoleMode != app.vynl.data.DecoConsole.FREE) app.vynl.ui.glass.DecoTransport(
+                            st, glassLook, coverCols.bright, { poke++ },
+                            Modifier.align(Alignment.BottomEnd).width(300.dp).blockParentGestures(),
+                        )
                     }
                 }
             }
@@ -1260,6 +1334,7 @@ private val studioCats = listOf(
     StudioCat(Panel.EFFECTS, "Licht", Icons.Rounded.AutoAwesome),
     StudioCat(Panel.LAYOUT, "Layout", Icons.Rounded.Dashboard),
     StudioCat(Panel.SPEED, "Tempo", Icons.Rounded.Speed),
+    StudioCat(Panel.CONSOLE, "Knöpfe", Icons.Rounded.PlayCircle),
 )
 
 /** Tab bar of the studio: all areas side by side, the open one highlighted, X closes. */

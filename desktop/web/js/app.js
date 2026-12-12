@@ -45,6 +45,7 @@ app.setMany = (o) => {
   St.saveSettings(S);
   if ('pc.awake' in o) send('awake', { on: !!S['pc.awake'] });
   if ('pc.topmost' in o) send('topmost', { on: !!S['pc.topmost'] });
+  if ('pc.bar' in o || 'pc.barX' in o) applyBarMode();
   effective();
   app.studio?.refresh();
 };
@@ -391,7 +392,7 @@ function tickClock(force) {
 }
 
 // ---------------------------------------------------------------- the scene, every frame
-let angle = 0, spin = 0, armTheta = -3, lastT = performance.now(), fps = 60;
+let angle = 0, spin = 0, armTheta = -3, armVel = 0, lastT = performance.now(), fps = 60;
 const particles = [];
 function frame(now) {
   requestAnimationFrame(frame);
@@ -400,12 +401,14 @@ function frame(now) {
   if (needLayout) layout();
   const g = L.geo, th = theme;
   const isPlaying = playing && !!app.track;
-  spin += ((isPlaying ? 1 : 0) - spin) * Math.min(1, dt * (isPlaying ? 1.6 : 2.4));
+  // motor: quick at first, then settles - stop: the platter coasts out evenly in about a second (like on Android)
+  spin = isPlaying ? spin + (1 - spin) * Math.min(1, dt * 4) : Math.max(0, spin - dt / 1.05);
   angle = (angle + E.rpm * 6 * spin * dt) % 360;
   const t = app.track, p = pos(), dur = t?.durationMs || 0;
   const prog = dur > 0 ? clamp(p / dur, 0, 1) : 0;
   const armTarget = isPlaying || (t && spin > 0.2) ? 13 + 17 * prog : -3;
-  armTheta += (armTarget - armTheta) * Math.min(1, dt * 2.2);
+  // the arm swings in and settles with a small bounce (damped spring)
+  for (let i = 0, h = dt / 2; i < 2; i++) { armVel += (45 * (armTarget - armTheta) - 8 * armVel) * h; armTheta += armVel * h; }
 
   const x = sx;
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -547,6 +550,43 @@ bar.addEventListener('click', (e) => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   action(b.dataset.k);
 });
+// how the bar behaves (Studio → Hilfe → Leiste): hides / stays faintly / floats where you drag it
+function applyBarMode() {
+  const m = S['pc.bar'] || 'AUTO';
+  document.body.classList.toggle('bar-pill', m === 'PILL');
+  document.body.classList.toggle('bar-free', m === 'FREE');
+  bar.style.left = m === 'FREE' ? (S['pc.barX'] * 100) + '%' : '';
+  bar.style.top = m === 'FREE' ? (S['pc.barY'] * 100) + '%' : '';
+}
+let bdrag = null;
+bar.addEventListener('pointerdown', (e) => {
+  if (S['pc.bar'] !== 'FREE' || e.button !== 0 || e.target.closest('button, .prog, input')) return;
+  const r = bar.getBoundingClientRect();
+  bdrag = { dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2), w: r.width, h: r.height };
+  bar.setPointerCapture(e.pointerId); bar.classList.add('dragging');
+});
+bar.addEventListener('pointermove', (e) => {
+  if (!bdrag) return;
+  const m = 12;
+  bar.style.left = clamp(e.clientX - bdrag.dx, bdrag.w / 2 + m, innerWidth - bdrag.w / 2 - m) + 'px';
+  bar.style.top = clamp(e.clientY - bdrag.dy, bdrag.h / 2 + m, innerHeight - bdrag.h / 2 - m) + 'px';
+});
+const endBarDrag = () => {
+  if (!bdrag) return;
+  const r = bar.getBoundingClientRect(), m = 12;
+  let cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  // snaps to the middle / the edges when it is close
+  const near = (v, list) => list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+  const nx = near(cx, [r.width / 2 + m, innerWidth / 2, innerWidth - r.width / 2 - m]);
+  const ny = near(cy, [r.height / 2 + m, innerHeight / 2, innerHeight - r.height / 2 - m]);
+  if (Math.abs(nx - cx) < innerWidth * 0.12) cx = nx;
+  if (Math.abs(ny - cy) < innerHeight * 0.08) cy = ny;
+  bdrag = null; bar.classList.remove('dragging');
+  app.setMany({ 'pc.barX': cx / innerWidth, 'pc.barY': cy / innerHeight });
+};
+bar.addEventListener('pointerup', endBarDrag);
+bar.addEventListener('pointercancel', endBarDrag);
+applyBarMode();
 function action(k) {
   switch (k) {
     case 'prev': case 'next': send(k); break;

@@ -66,6 +66,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     // live blur behind the "Liquid Glass" surfaces (1.6.x matches Compose 1.8 / Kotlin 2.1)
     implementation("dev.chrisbanes.haze:haze:1.6.10")
+    // own video as background (muted, on a TextureView so the glass can blur it)
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.1")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

@@ -22,6 +22,7 @@ export const STYLES = {
   AUTO_SMOKE: ['Auto Rauchglas', false, false, true], CLASSIC: ['Klassisch', false, false], COLOR: ['Farbig', false, true],
   SPLATTER: ['Splatter', true, true], MARBLE: ['Marmor', true, true], SPLIT: ['Zweifarbig', true, true], GALAXY: ['Galaxie', true, false],
   PICTURE: ['Bild-Vinyl', false, false], FLORAL: ['Blumen', true, false], SMOKE: ['Rauchglas', true, true],
+  CLEAR: ['Klarglas', false, true], FROSTED: ['Milchglas', false, true], METAL: ['Metallic', false, false], CD: ['Retro-CD', false, false],
 };
 export const LABELS = { TEXT: 'Songtitel', COVER: 'Cover', COLOR: 'Farbig', BIG_COVER: 'Cover XL' };
 
@@ -57,9 +58,16 @@ export const PRESETS = [
   P('preset_floral_cream', 'Blumen Creme', 'FLORAL', { base: 0xffe9e1d3, a1: 0xffe58fab, a2: 0xffb8445f, label: 'TEXT', labelColor: 0xff3b2a2e, labelText: 0xfff4e9e2, seed: 10 }),
   P('preset_lily_night', 'Lilien Nachtblau', 'FLORAL', { base: 0xff0d1b2e, a1: 0xff9ccbff, a2: 0xfff4efe6, label: 'TEXT', labelColor: 0xffdce9f7, labelText: 0xff14263d, seed: 9 }),
   P('preset_gold', 'Goldene Schallplatte', 'COLOR', { base: 0xffd4a537, opacity: 1, label: 'COLOR', labelColor: 0xff7a0019, labelText: 0xfff5d67b }),
+  // new materials (same as on Android)
+  P('preset_clear_glass', 'Klarglas', 'CLEAR', { base: 0xffbfdceb, opacity: 0.28, label: 'TEXT', labelColor: 0xfff4f7fa, labelText: 0xff22303a }),
+  P('preset_frosted', 'Milchglas', 'FROSTED', { base: 0xfff1f3f6, opacity: 0.62, label: 'COVER', seed: 12 }),
+  P('preset_gold_metal', 'Echtes Gold', 'METAL', { base: 0xffd4a537, label: 'COLOR', labelColor: 0xff161412, labelText: 0xfff0cf78 }),
+  P('preset_silver', 'Silber', 'METAL', { base: 0xffc9ced6, label: 'TEXT', labelColor: 0xff1b1d21, labelText: 0xffe6e9ee }),
+  P('preset_cd', 'Retro-CD', 'CD', { base: 0xffd9dde3, label: 'COVER' }),
 ];
 for (const d of PRESETS) for (const k of ['base', 'a1', 'a2', 'labelColor', 'labelText']) d[k] |= 0;
 export const FEATURED = ['preset_auto_floral', 'preset_auto_lily', 'preset_floral', 'preset_lily', 'preset_floral_cream', 'preset_lily_night',
+  'preset_clear_glass', 'preset_gold_metal', 'preset_cd', 'preset_frosted',
   'preset_auto_smoke', 'preset_auto', 'preset_rose', 'preset_espresso', 'preset_auto_galaxy', 'preset_auto_splatter', 'preset_ocean', 'preset_neon', 'preset_sunset'];
 
 const ci = (c) => (c && typeof c === 'object' ? c : I(c));
@@ -212,6 +220,49 @@ export function renderDisc(size, designIn, art, title, artist, assets = {}) {
       x.filter = 'none';
       break;
     }
+    case 'CLEAR': {
+      x.fillStyle = col(d.base, Math.min(0.6, Math.max(0.1, d.opacity))); circle(x, cx, cy, r); x.fill();
+      radial([[0, 'rgba(255,255,255,0)'], [0.72, 'rgba(255,255,255,0)'], [0.94, 'rgba(255,255,255,0.19)'], [1, 'rgba(255,255,255,0.4)']]);
+      const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      [[0, 'rgba(255,255,255,0.25)'], [0.35, 'rgba(255,255,255,0)'], [0.7, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0.13)']].forEach(([p0, cc]) => g.addColorStop(p0, cc));
+      x.fillStyle = g; circle(x, cx, cy, r); x.fill();
+      break;
+    }
+    case 'FROSTED': {
+      if (art) { x.globalAlpha = 0.35; x.filter = `blur(${size / 10}px)`; drawCenterCrop(x, art, -size * 0.1, -size * 0.1, size * 1.2, size * 1.2); x.filter = 'none'; x.globalAlpha = 1; }
+      x.fillStyle = col(d.base, Math.min(0.85, Math.max(0.3, d.opacity))); circle(x, cx, cy, r); x.fill();
+      radial([[0, 'rgba(255,255,255,0)'], [0.8, 'rgba(255,255,255,0.06)'], [1, 'rgba(255,255,255,0.33)']]);
+      const n = Math.min(9000, Math.floor(size * size / 260)), dot = Math.max(0.6, r / 420);
+      for (let i = 0; i < n; i++) {
+        const ang = rnd() * Math.PI * 2, rad = r * Math.sqrt(rnd());
+        x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)';
+        x.fillRect(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, dot * 2, dot * 2);
+      }
+      break;
+    }
+    case 'METAL': {
+      const b = ci(d.base), mixc = (t, w) => css({ r: b.r + (t - b.r) * w, g: b.g + (t - b.g) * w, b: b.b + (t - b.b) * w }, 1);
+      const light = mixc(255, 0.55), dark = mixc(0, 0.45), mid = css(b, 1);
+      const g = x.createConicGradient(0, cx, cy);
+      [light, mid, dark, mid, light, mid, dark, mid, light].forEach((cc, i) => g.addColorStop(i / 8, cc));
+      x.fillStyle = g; circle(x, cx, cy, r); x.fill();
+      x.lineWidth = Math.max(0.6, r / 500);
+      for (let rr = r * 0.2; rr < r; rr += r / 160) { x.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'; circle(x, cx, cy, rr); x.stroke(); }
+      break;
+    }
+    case 'CD': {
+      const g = x.createConicGradient(0, cx, cy);
+      ['#e9ecf0', '#b9bec6', '#f4f6f8', '#aeb4bd', '#e9ecf0'].forEach((cc, i) => g.addColorStop(i / 4, cc));
+      x.fillStyle = g; circle(x, cx, cy, r); x.fill();
+      const rb = x.createConicGradient(0, cx, cy);
+      ['rgba(255,255,255,0)', 'rgba(255,79,200,.8)', 'rgba(63,181,255,.8)', 'rgba(92,255,158,.8)', 'rgba(255,232,79,.8)', 'rgba(255,255,255,0)',
+        'rgba(255,79,200,.8)', 'rgba(63,181,255,.8)', 'rgba(92,255,158,.8)', 'rgba(255,232,79,.8)', 'rgba(255,255,255,0)'].forEach((cc, i) => rb.addColorStop(i / 10, cc));
+      x.globalCompositeOperation = 'screen'; x.fillStyle = rb; circle(x, cx, cy, r); x.fill(); x.globalCompositeOperation = 'source-over';
+      x.fillStyle = 'rgba(217,226,234,0.4)'; circle(x, cx, cy, labelR * 1.22); x.fill();
+      x.lineWidth = r * 0.006; x.strokeStyle = 'rgba(255,255,255,0.33)';
+      circle(x, cx, cy, labelR * 1.22); x.stroke(); circle(x, cx, cy, r * 0.985); x.stroke();
+      break;
+    }
     case 'PICTURE':
       if (art) drawCenterCrop(x, art, 0, 0, size, size);
       else { const g = x.createLinearGradient(0, 0, size, size); g.addColorStop(0, col(d.a1)); g.addColorStop(1, col(d.a2)); x.fillStyle = g; circle(x, cx, cy, r); x.fill(); }
@@ -226,13 +277,13 @@ export function renderDisc(size, designIn, art, title, artist, assets = {}) {
   const grooveStart = labelR * 1.1, grooveEnd = r * 0.955, step = r / 75;
   const gr = rng(d.seed + 99);
   x.lineWidth = Math.max(1, r / 320);
-  for (let rr = grooveStart; rr < grooveEnd; rr += step) {
+  for (let rr = d.style === 'CD' ? grooveEnd : grooveStart; rr < grooveEnd; rr += step) { // a CD has no grooves
     const a = (10 + gr.int(0, 22)) / 255;
     x.strokeStyle = lightGrooves ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a + 6 / 255})`;
     circle(x, cx, cy, rr); x.stroke();
   }
   x.lineWidth = r / 90; x.strokeStyle = lightGrooves ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.13)';
-  const gaps = 3 + gr.int(0, 3);
+  const gaps = d.style === 'CD' ? 0 : 3 + gr.int(0, 3);
   for (let i = 0; i < gaps; i++) { circle(x, cx, cy, grooveStart + (grooveEnd - grooveStart) * (i + 1) / (gaps + 1)); x.stroke(); }
   x.lineWidth = r * 0.012; x.strokeStyle = lightGrooves ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.13)';
   circle(x, cx, cy, labelR * 1.04); x.stroke();

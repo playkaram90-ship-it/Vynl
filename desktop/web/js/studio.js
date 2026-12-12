@@ -254,6 +254,9 @@ export function initStudio(app) {
       toggle('Bildschirm bleibt an', 'pc.awake', 'Kein Standby, solange Vinyla offen ist', w);
       toggle('Immer im Vordergrund', 'pc.topmost', 'Fenster liegt über anderen Programmen', w);
       toggle('Mit Vollbild starten', 'pc.startFull', '', w);
+      const lb = chips('Leiste unten', { AUTO: 'Blendet sich aus', PILL: 'Bleibt leise da', FREE: 'Frei verschiebbar' }, 'pc.bar');
+      hint(lb, S['pc.bar'] === 'FREE' ? 'Leiste an einer freien Stelle (nicht auf einem Knopf) packen und hinziehen – in der Nähe vom Rand oder der Mitte rastet sie ein.'
+        : S['pc.bar'] === 'PILL' ? 'Wenn die Maus ruht, wird die Leiste fast durchsichtig statt zu verschwinden.' : 'Wenn die Maus ruht, verschwindet die Leiste – Maus bewegen holt sie zurück.');
       const k = sec('Tasten');
       const keys = h('div', 'help');
       keys.innerHTML = '<b>Leertaste</b> Play/Pause · <b>← →</b> 10 s spulen · <b>F</b> Vollbild · <b>L</b> Lyrics · <b>S</b> Studio · <b>U</b> Überrasch mich · <b>N</b> Nachtuhr · <b>Esc</b> zurück<br>Doppelklick: auf die Uhr = Nachtuhr, sonst Vollbild';

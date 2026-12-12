@@ -14,6 +14,8 @@ export const SCHEMA = {
   standAuto: ['b', false],
   // only on the PC
   'pc.awake': ['b', true], 'pc.idleClock': ['i', 0], 'pc.startFull': ['b', false], 'pc.topmost': ['b', false], 'pc.hint': ['b', true],
+  // the control bar: AUTO = hides when the mouse rests, PILL = stays faintly, FREE = stays and can be dragged anywhere
+  'pc.bar': ['s', 'AUTO'], 'pc.barX': ['f', 0.5], 'pc.barY': ['f', 0.88],
 };
 const DEVICE = new Set(['orient', 'npNotif', 'lyWidgetBg', 'showcaseStart', 'animWidgets', 'hidden', 'looks', 'surpriseBg', 'standAuto']);
 const isDevice = (k) => DEVICE.has(k) || k.startsWith('slot') || k.startsWith('pc.');

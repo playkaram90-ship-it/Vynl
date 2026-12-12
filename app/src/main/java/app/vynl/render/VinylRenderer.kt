@@ -193,6 +193,69 @@ object VinylRenderer {
                 p.maskFilter = null
                 p.style = Paint.Style.FILL
             }
+            VinylStyle.CLEAR -> {
+                // see-through glass: only a light tint, bright rim and soft reflections
+                p.reset(); p.isAntiAlias = true
+                p.color = withAlpha(design.baseColor, design.opacity.coerceIn(0.1f, 0.6f))
+                c.drawCircle(cx, cy, r, p)
+                p.shader = RadialGradient(cx, cy, r, intArrayOf(0x00FFFFFF, 0x00FFFFFF, 0x30FFFFFF, 0x66FFFFFF), floatArrayOf(0f, 0.72f, 0.94f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(cx, cy, r, p)
+                p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, intArrayOf(0x40FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x22FFFFFF), floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(cx, cy, r, p)
+                p.shader = null
+            }
+            VinylStyle.FROSTED -> {
+                // frosted glass: milky, a fine frost grain, a little cover colour glowing through
+                if (art != null) {
+                    val tiny = Bitmap.createScaledBitmap(art, 6, 6, true)
+                    val soft = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(tiny, 24, 24, true), size, size, true)
+                    p.reset(); p.isAntiAlias = true; p.isFilterBitmap = true; p.alpha = 90
+                    c.drawBitmap(soft, 0f, 0f, p)
+                }
+                p.reset(); p.isAntiAlias = true
+                p.color = withAlpha(design.baseColor, design.opacity.coerceIn(0.3f, 0.85f))
+                c.drawCircle(cx, cy, r, p)
+                p.shader = RadialGradient(cx, cy, r, intArrayOf(0x00FFFFFF, 0x10FFFFFF, 0x55FFFFFF), floatArrayOf(0f, 0.8f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(cx, cy, r, p)
+                p.shader = null
+                repeat((size * size / 260).coerceAtMost(9000)) {
+                    val ang = rnd.nextFloat() * 6.2832f
+                    val rad = r * sqrt(rnd.nextFloat())
+                    p.color = if (rnd.nextBoolean()) 0x26FFFFFF else 0x14000000
+                    c.drawCircle(cx + cos(ang) * rad, cy + sin(ang) * rad, maxOf(0.6f, r / 420f), p)
+                }
+            }
+            VinylStyle.METAL -> {
+                // polished metal: light and dark bands around the centre glint while it turns
+                val base = design.baseColor
+                val light = mix(base, 0xFFFFFFFF.toInt(), 0.55f)
+                val dark = mix(base, 0xFF000000.toInt(), 0.45f)
+                p.reset(); p.isAntiAlias = true
+                p.shader = SweepGradient(cx, cy, intArrayOf(light, base, dark, base, light, base, dark, base, light), null)
+                c.drawCircle(cx, cy, r, p)
+                // brushed look: many very fine rings
+                p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = maxOf(0.6f, r / 500f)
+                var rr0 = r * 0.2f
+                while (rr0 < r) { p.color = if (rnd.nextBoolean()) 0x12FFFFFF else 0x10000000; c.drawCircle(cx, cy, rr0, p); rr0 += r / 160f }
+                p.style = Paint.Style.FILL
+            }
+            VinylStyle.CD -> {
+                // a shiny old CD: silver, rainbow shimmer, clear plastic ring around the middle
+                p.reset(); p.isAntiAlias = true
+                p.shader = SweepGradient(cx, cy, intArrayOf(0xFFE9ECF0.toInt(), 0xFFB9BEC6.toInt(), 0xFFF4F6F8.toInt(), 0xFFAEB4BD.toInt(), 0xFFE9ECF0.toInt()), null)
+                c.drawCircle(cx, cy, r, p)
+                p.shader = SweepGradient(cx, cy,
+                    intArrayOf(0x00FFFFFF, 0xCCFF4FC8.toInt(), 0xCC3FB5FF.toInt(), 0xCC5CFF9E.toInt(), 0xCCFFE84F.toInt(), 0x00FFFFFF,
+                        0xCCFF4FC8.toInt(), 0xCC3FB5FF.toInt(), 0xCC5CFF9E.toInt(), 0xCCFFE84F.toInt(), 0x00FFFFFF), null)
+                p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+                c.drawCircle(cx, cy, r, p)
+                p.xfermode = null; p.shader = null
+                p.color = 0x66D9E2EA
+                c.drawCircle(cx, cy, labelR * 1.22f, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.006f; p.color = 0x55FFFFFF
+                c.drawCircle(cx, cy, labelR * 1.22f, p); c.drawCircle(cx, cy, r * 0.985f, p)
+                p.style = Paint.Style.FILL
+            }
             VinylStyle.PICTURE -> {
                 if (art != null) {
                     drawCenterCrop(c, art, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
@@ -228,6 +291,7 @@ object VinylRenderer {
         val step = r / 75f
         var rr = grooveStart
         val gr = Random(design.seed + 99)
+        if (design.style == VinylStyle.CD) rr = grooveEnd // a CD has no grooves
         while (rr < grooveEnd) {
             val a = 10 + gr.nextInt(22)
             gp.color = if (lightGrooves) Color.argb(a, 255, 255, 255) else Color.argb(a + 6, 0, 0, 0)
@@ -237,7 +301,7 @@ object VinylRenderer {
         // track separation gaps
         gp.strokeWidth = r / 90f
         gp.color = if (lightGrooves) 0x14FFFFFF else 0x22000000
-        val gaps = 3 + gr.nextInt(3)
+        val gaps = if (design.style == VinylStyle.CD) 0 else 3 + gr.nextInt(3)
         repeat(gaps) { i ->
             c.drawCircle(cx, cy, grooveStart + (grooveEnd - grooveStart) * (i + 1) / (gaps + 1), gp)
         }

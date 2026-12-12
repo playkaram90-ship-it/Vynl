@@ -117,6 +117,12 @@ button { font-family: inherit; color: inherit; }
   border-radius: var(--dock-r); transition: opacity 0.35s, transform 0.5s var(--spring);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32); z-index: 20; max-width: calc(100vw - 40px); }
 body.hide-ui #bar { opacity: 0; transform: translate(-50%, 24px); pointer-events: none; }
+/* "Bleibt leise da": the resting bar fades to a quarter instead of leaving */
+body.hide-ui.bar-pill #bar { opacity: 0.25; transform: translateX(-50%) scale(0.92); pointer-events: auto; }
+/* "Frei verschiebbar": placed by its centre, grab it on a free spot */
+body.bar-free #bar { bottom: auto; transform: translate(-50%, -50%); cursor: grab; }
+body.bar-free #bar.dragging { cursor: grabbing; transition: opacity 0.35s; transform: translate(-50%, -50%) scale(1.03); }
+body.hide-ui.bar-free #bar { opacity: 0.4; transform: translate(-50%, -50%); pointer-events: auto; }
 #bar .ib { width: 44px; height: 44px; border: 0; border-radius: var(--inner-r); background: transparent; cursor: pointer; display: grid; place-items: center; flex: none;
   transition: transform 0.45s var(--spring), background 0.2s; }
 #bar .ib:hover { background: rgba(255, 255, 255, 0.12); }

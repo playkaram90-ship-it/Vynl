@@ -20,6 +20,10 @@ enum class VinylStyle(val label: String, val usesAccents: Boolean, val usesOpaci
     PICTURE("Bild-Vinyl", false, false),
     FLORAL("Blumen", true, false),
     SMOKE("Rauchglas", true, true),
+    CLEAR("Klarglas", false, true),
+    FROSTED("Milchglas", false, true),
+    METAL("Metallic", false, false),
+    CD("Retro-CD", false, false),
 }
 
 enum class LabelMode(val label: String) { TEXT("Songtitel"), COVER("Cover"), COLOR("Farbig"), BIG_COVER("Cover XL") }
@@ -85,6 +89,7 @@ object Presets {
     /** The prettiest designs first in the quick picker. */
     val featured = listOf(
         "preset_auto_floral", "preset_auto_lily", "preset_floral", "preset_lily", "preset_floral_cream", "preset_lily_night",
+        "preset_clear_glass", "preset_gold_metal", "preset_cd", "preset_frosted",
         "preset_auto_smoke", "preset_auto", "preset_rose", "preset_espresso", "preset_auto_galaxy", "preset_auto_splatter",
         "preset_ocean", "preset_neon", "preset_sunset",
     )
@@ -147,5 +152,16 @@ object Presets {
         VinylDesign("preset_gold", "Goldene Schallplatte", VinylStyle.COLOR, baseColor = 0xFFD4A537.toInt(),
             opacity = 1f, labelMode = LabelMode.COLOR, labelColor = 0xFF7A0019.toInt(),
             labelTextColor = 0xFFF5D67B.toInt(), builtIn = true),
+        // new materials: see-through glass, frosted glass, real metal, a shiny old CD
+        VinylDesign("preset_clear_glass", "Klarglas", VinylStyle.CLEAR, baseColor = 0xFFBFDCEB.toInt(), opacity = 0.28f,
+            labelMode = LabelMode.TEXT, labelColor = 0xFFF4F7FA.toInt(), labelTextColor = 0xFF22303A.toInt(), builtIn = true),
+        VinylDesign("preset_frosted", "Milchglas", VinylStyle.FROSTED, baseColor = 0xFFF1F3F6.toInt(), opacity = 0.62f,
+            labelMode = LabelMode.COVER, seed = 12, builtIn = true),
+        VinylDesign("preset_gold_metal", "Echtes Gold", VinylStyle.METAL, baseColor = 0xFFD4A537.toInt(),
+            labelMode = LabelMode.COLOR, labelColor = 0xFF161412.toInt(), labelTextColor = 0xFFF0CF78.toInt(), builtIn = true),
+        VinylDesign("preset_silver", "Silber", VinylStyle.METAL, baseColor = 0xFFC9CED6.toInt(),
+            labelMode = LabelMode.TEXT, labelColor = 0xFF1B1D21.toInt(), labelTextColor = 0xFFE6E9EE.toInt(), builtIn = true),
+        VinylDesign("preset_cd", "Retro-CD", VinylStyle.CD, baseColor = 0xFFD9DDE3.toInt(),
+            labelMode = LabelMode.COVER, builtIn = true),
     )
 }

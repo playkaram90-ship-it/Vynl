@@ -226,6 +226,13 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
             }
         }
         SliderRow("Vintage: Staub & Kratzer", "${(settings.dust * 100).roundToInt()} %", g) { m -> GlassSlider(settings.dust, { v -> set { it.copy(dust = if (v < 0.04f) 0f else v) } }, 0f..1f, g, m) }
+        // light streak that follows the phone's tilt - a TV does not move
+        if (!Tv.isTv(context)) {
+            Text("Lichtreflex beim Neigen", color = g.content, style = MaterialTheme.typography.labelLarge)
+            Segmented(listOf("Aus", "An"), if (settings.tiltSheen) 1 else 0, g) { i -> set { it.copy(tiltSheen = i == 1) } }
+            Text("Ein weicher Lichtstreifen wandert über die Platte, wenn du das Handy kippst – wie Licht vom Fenster.",
+                color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        }
         Text("Neuer Look bei jedem Lied", color = g.content, style = MaterialTheme.typography.labelLarge)
         Segmented(listOf("Aus", "An"), if (settings.autoLook) 1 else 0, g) { i -> set { it.copy(autoLook = i == 1) } }
         Text("Jedes Lied bekommt automatisch Platte, Hintergrund und Rahmen passend zum Cover – das gleiche Lied immer den gleichen Look.",

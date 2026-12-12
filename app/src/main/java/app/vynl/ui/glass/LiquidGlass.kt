@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,13 +82,15 @@ data class GlassLook(
     val tint: Color = Color.Unspecified,
     /** 0..1 - how strong the light edge and the gloss are. */
     val shine: Float = 1f,
+    /** Thicker glass for big surfaces full of text (sheets): the backdrop shows through less. */
+    val thick: Boolean = false,
 ) {
     val content: Color get() = if (dark) Color.White else Color(0xFF1C1C1E)
     val subtle: Color get() = content.copy(alpha = 0.62f)
 
     /** Fill over the blurred backdrop: light enough to let the blur through. */
-    internal val blurTop: Color get() = if (dark) Color(0xFF3A3A40).copy(alpha = 0.34f) else Color.White.copy(alpha = 0.52f)
-    internal val blurBottom: Color get() = if (dark) Color(0xFF16161A).copy(alpha = 0.46f) else Color(0xFFF2F2F7).copy(alpha = 0.62f)
+    internal val blurTop: Color get() = if (dark) Color(0xFF3A3A40).copy(alpha = if (thick) 0.58f else 0.34f) else Color.White.copy(alpha = if (thick) 0.72f else 0.52f)
+    internal val blurBottom: Color get() = if (dark) Color(0xFF16161A).copy(alpha = if (thick) 0.7f else 0.46f) else Color(0xFFF2F2F7).copy(alpha = if (thick) 0.8f else 0.62f)
 
     /** Fill without live blur: dense enough that the content stays readable on any background. */
     internal val solidTop: Color get() = if (dark) Color(0xFF3E3E42).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.94f)
@@ -195,12 +198,24 @@ fun Modifier.liquidGlass(
         }
         .drawWithContent {
             drawContent()
-            gloss?.let { drawRect(it.brush) }
+            drawGloss(gloss, look.shine)
         }
         .specularRim(shape, strength = look.shine, dark = look.dark)
 }
 
 private fun Color.isSpecified(): Boolean = this != Color.Unspecified
+
+/**
+ * The gloss: the AGSL shader where it can run, a simple soft highlight otherwise. Shaders only work in
+ * hardware drawing - a software canvas (screenshots into a bitmap, some old devices) would crash on them.
+ */
+private fun DrawScope.drawGloss(gloss: GlossShader?, shine: Float) {
+    if (gloss != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+        drawRect(gloss.brush)
+    } else if (shine > 0f) {
+        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f * shine), Color.Transparent), endY = size.height * 0.55f))
+    }
+}
 
 /**
  * A glass surface for bigger things (the dock, sheets): the blurred backdrop sits on its own layer and is
@@ -261,7 +276,7 @@ private fun Modifier.liquidGlassOverlay(look: GlassLook, shape: Shape, solid: Bo
                     drawRect(GlassNoise.brush, alpha = 0.6f)
                 }
                 if (tint.alpha > 0f) drawRect(tint)
-                gloss?.let { drawRect(it.brush) }
+                drawGloss(gloss, look.shine)
             }
         }
         .specularRim(shape, strength = look.shine, dark = look.dark)

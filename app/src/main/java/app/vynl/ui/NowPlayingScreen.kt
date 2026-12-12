@@ -86,6 +86,7 @@ import app.vynl.ui.glass.GlassIconButton
 import app.vynl.ui.glass.GlassLook
 import app.vynl.ui.glass.GlassSurface
 import app.vynl.ui.glass.GlassTokens
+import app.vynl.ui.glass.GlowPlayButton
 import app.vynl.ui.glass.PressFeel
 import app.vynl.ui.glass.ProvideGlass
 import app.vynl.ui.glass.SleepTimerSheet
@@ -256,7 +257,7 @@ private fun ConsoleDock(
                     Spacer(Modifier.weight(1f))
                     GlassIconButton(Icons.Rounded.SkipPrevious, "Zurück", { MediaHub.previous() }, size = 56.dp, iconSize = 34.dp, look = look)
                     Spacer(Modifier.width(10.dp))
-                    PlayPauseButton(isPlaying, glow)
+                    GlowPlayButton(isPlaying, glow)
                     Spacer(Modifier.width(10.dp))
                     GlassIconButton(Icons.Rounded.SkipNext, "Weiter", { MediaHub.next() }, size = 56.dp, iconSize = 34.dp, look = look)
                     Spacer(Modifier.weight(1f))
@@ -266,43 +267,6 @@ private fun ConsoleDock(
                     )
                 }
             }
-        }
-    }
-}
-
-/** Big white play button; while music plays a soft light in the cover colour breathes behind it. */
-@Composable
-private fun PlayPauseButton(isPlaying: Boolean, glow: Color) {
-    val pulse = remember { androidx.compose.animation.core.Animatable(0f) }
-    val strength = remember { androidx.compose.animation.core.Animatable(if (isPlaying) 1f else 0.35f) }
-    LaunchedEffect(isPlaying) {
-        launch { strength.animateTo(if (isPlaying) 1f else 0.35f, Springs.calm()) }
-        if (isPlaying) while (true) {
-            pulse.animateTo(1f, androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            pulse.animateTo(0f, androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        } else pulse.animateTo(0f, Springs.calm())
-    }
-    Box(
-        Modifier.size(68.dp)
-            .drawBehind {
-                val s = strength.value
-                val r = size.minDimension * (0.95f + 0.18f * pulse.value)
-                drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f * s), glow.copy(alpha = 0.18f * s), Color.Transparent), center, r), r, center)
-            }
-            .pressable({ MediaHub.playPause() }, CircleShape, PressFeel.CONFIRM, label = "Play/Pause")
-            .clip(CircleShape)
-            .background(Color.White),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.animation.AnimatedContent(
-            isPlaying,
-            transitionSpec = {
-                (androidx.compose.animation.scaleIn(Springs.press(), initialScale = 0.6f) + androidx.compose.animation.fadeIn()) togetherWith
-                    (androidx.compose.animation.scaleOut(Springs.press(), targetScale = 0.6f) + androidx.compose.animation.fadeOut())
-            },
-            label = "pp",
-        ) { playing ->
-            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause", Modifier.size(38.dp), tint = Color(0xFF111114))
         }
     }
 }

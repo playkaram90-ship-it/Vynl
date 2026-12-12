@@ -24,10 +24,13 @@ enum class BgMode(val label: String) {
     GRADIENT("Verlauf"), AURORA("Aurora"), SPOTLIGHT("Spotlight"), STARS("Sternenhimmel"),
     WOOD("Holztisch"), CONCRETE("Beton"), LINEN("Leinen"), MARBLE("Marmor"),
     VELVET("Samt"), NEON("Neon"), SUNSET("Sonnenuntergang"), RAIN("Regenfenster"), WINTER("Winterfenster"),
-    PHOTO("Eigenes Bild");
+    PHOTO("Eigenes Bild"), VIDEO("Video / GIF"), MESH("Farbfluss");
 
     /** Painted in code (texture / gradient) rather than one flat colour. */
-    val textured get() = ordinal >= GRADIENT.ordinal && this != PHOTO
+    val textured get() = ordinal >= GRADIENT.ordinal && this != PHOTO && this != VIDEO && this != MESH
+
+    /** Moves by itself (video, GIF, flowing colours). */
+    val live get() = this == VIDEO || this == MESH
 
     /** Has moving drops on the glass. */
     val animated get() = this == RAIN || this == WINTER
@@ -83,6 +86,16 @@ enum class CoverFrame(val label: String) {
 enum class LyricsFill(val label: String) { CLEAN("Klar"), SOFT("Weich") }
 
 enum class Orientation(val label: String) { AUTO("Automatisch"), LANDSCAPE("Quer"), PORTRAIT("Hoch") }
+
+/** How a video background moves with the music. */
+enum class VideoSync(val label: String) {
+    LOOP("Läuft immer"), MUSIC("Mit der Musik"), SONG("Neu bei jedem Lied")
+}
+
+/** How the buttons in the Deko-Modus show up. */
+enum class DecoConsole(val label: String, val tv: Boolean) {
+    CLASSIC("Klassisch", true), PILL("Mini-Pille", true), FREE("Frei", false), HIDDEN("Unsichtbar", false)
+}
 
 data class Settings(
     val rpm: Float = 33.333f,
@@ -184,6 +197,21 @@ data class Settings(
     val standAuto: Boolean = false,
     /** "Echtes Milchglas": live blur behind the glass bars (Android 12+, not on TVs). Off = tinted glass, saves battery. */
     val glassBlur: Boolean = true,
+    /** Deko-Modus console: classic buttons on tap, always-there mini pill, free floating console or only gestures. */
+    val decoConsole: DecoConsole = DecoConsole.CLASSIC,
+    /** Size and see-through of the mini pill / free console. */
+    val consoleScale: Float = 1f,
+    val consoleAlpha: Float = 1f,
+    /** Where the free console sits (0..1 of the screen, centre of the console). */
+    val consoleX: Float = 0.5f,
+    val consoleY: Float = 0.86f,
+    /** A soft light streak on the record that follows how the phone is tilted. */
+    val tiltSheen: Boolean = true,
+    /** Video / GIF background: how it follows the music, darker, softer, darker edges. */
+    val videoSync: VideoSync = VideoSync.MUSIC,
+    val videoDim: Float = 0.25f,
+    val videoBlur: Float = 0f,
+    val vignette: Float = 0.35f,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -272,6 +300,16 @@ object Prefs {
             surpriseBg = sp.getInt("surpriseBg", d.surpriseBg),
             standAuto = sp.getBoolean("standAuto", d.standAuto),
             glassBlur = sp.getBoolean("glassBlur", d.glassBlur),
+            decoConsole = runCatching { DecoConsole.valueOf(sp.getString("decoConsole", d.decoConsole.name)!!) }.getOrDefault(d.decoConsole),
+            consoleScale = sp.getFloat("consoleScale", d.consoleScale),
+            consoleAlpha = sp.getFloat("consoleAlpha", d.consoleAlpha),
+            consoleX = sp.getFloat("consoleX", d.consoleX),
+            consoleY = sp.getFloat("consoleY", d.consoleY),
+            tiltSheen = sp.getBoolean("tiltSheen", d.tiltSheen),
+            videoSync = runCatching { VideoSync.valueOf(sp.getString("videoSync", d.videoSync.name)!!) }.getOrDefault(d.videoSync),
+            videoDim = sp.getFloat("videoDim", d.videoDim),
+            videoBlur = sp.getFloat("videoBlur", d.videoBlur),
+            vignette = sp.getFloat("vignette", d.vignette),
         )
     }
 
@@ -389,6 +427,16 @@ object Prefs {
             .putInt("surpriseBg", n.surpriseBg)
             .putBoolean("standAuto", n.standAuto)
             .putBoolean("glassBlur", n.glassBlur)
+            .putString("decoConsole", n.decoConsole.name)
+            .putFloat("consoleScale", n.consoleScale)
+            .putFloat("consoleAlpha", n.consoleAlpha)
+            .putFloat("consoleX", n.consoleX)
+            .putFloat("consoleY", n.consoleY)
+            .putBoolean("tiltSheen", n.tiltSheen)
+            .putString("videoSync", n.videoSync.name)
+            .putFloat("videoDim", n.videoDim)
+            .putFloat("videoBlur", n.videoBlur)
+            .putFloat("vignette", n.vignette)
             .apply()
     }
 }

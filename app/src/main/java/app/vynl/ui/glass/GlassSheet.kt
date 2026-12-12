@@ -92,7 +92,7 @@ fun GlassSheet(
                         .navigationBarsPadding()
                         .padding(horizontal = 10.dp, vertical = 10.dp)
                         .offset { IntOffset(0, drag.value.roundToInt()) },
-                    look = look,
+                    look = look.copy(thick = true),
                     cornerRadius = GlassTokens.SheetRadius,
                 ) {
                     Column(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) {
