@@ -408,7 +408,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         if (settings.standAuto && !Tv.isTv(context) && (charging || !interactive) && !controls && panel == Panel.NONE) { delay(if (interactive) 90_000 else 20_000); NightClock.show() }
     }
     LaunchedEffect(standOn) { if (standOn) { controls = false; panel = Panel.NONE } }
-    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
+    LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> if (Tv.isTv(context)) 3500 else 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }
 
     // layout values glide instead of jumping
     // while arranging with the fingers everything follows directly, otherwise it glides
@@ -463,8 +463,8 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
             val s0 = Prefs.settings.value
             when (e.key) {
                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { controls = true; true }
-                Key.DirectionLeft -> { MediaHub.previous(); true }
-                Key.DirectionRight -> { MediaHub.next(); true }
+                Key.DirectionLeft -> { RemoteSeek.press(-1); true }
+                Key.DirectionRight -> { RemoteSeek.press(1); true }
                 Key.DirectionDown -> {
                     // no lyrics -> record with lyrics -> only lyrics
                     if (!s0.showLyrics) Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) }
@@ -486,6 +486,11 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     var seekFlash by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var seekFlashKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(seekFlashKey) { if (seekFlashKey > 0) { delay(800); seekFlash = null } }
+    // the same bubble when jumping with the remote (also in the window over YouTube)
+    val remoteFlash by RemoteSeek.flash.collectAsStateWithLifecycle()
+    LaunchedEffect(remoteFlash) {
+        remoteFlash?.let { (side, secs, at) -> if (android.os.SystemClock.uptimeMillis() - at < 1000) { seekFlash = side to secs; seekFlashKey++ } }
+    }
     val seekTaps = if (!interactive) Modifier else Modifier.pointerInput(Unit) {
         var lastUp = Long.MIN_VALUE / 2
         var lastUpPos = Offset.Zero

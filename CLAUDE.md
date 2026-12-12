@@ -1,0 +1,35 @@
+# Vinyla (Repo "Vynl")
+
+Mit dem Besitzer auf Deutsch sprechen, locker und einfach (kein Fachchinesisch).
+
+## Eine App, drei Versionen – immer alle mitziehen
+
+Wunsch des Besitzers: Jede Änderung an Design, Bedienung oder Einstellungen wird – wo es sinnvoll ist – für **alle** Versionen gemacht:
+
+1. **Android Handy/Tablet** (Galaxy S-Serie, Samsung-Tablets, iPad-ähnliche Bedienung) – `app/`
+2. **Android-Fernseher** (Google TV / Android TV, z. B. TCL) – dieselbe APK, Fernseher-Teile in `app/.../ui/Tv.kt`,
+   `TvOverlay.kt` und überall hinter `Tv.isTv(context)`; Bedienung nur mit Fernbedienung (Pfeile, OK, Zurück)
+3. **Windows-PC** (exe) – `desktop/` (WinForms + WebView2), die Oberfläche ist `desktop/web/` (HTML/JS)
+
+Wenn eine Änderung für eine Version keinen Sinn ergibt (z. B. Fingergesten am Fernseher), das kurz sagen.
+
+## Ablauf
+
+- Jede Änderung sofort committen und pushen (auf den Branch `ccr-1b46cabf-s2dkql`, der einzige Branch = Hauptbranch).
+- Bei neuer App-Version: `versionCode`/`versionName` in `app/build.gradle.kts` hochzählen, Release-APK nach
+  `apk/Vinyla-vX.Y.Z.apk` legen (alte TV-Version entfernen; `Vinyla-v2.18.1.apk` bleibt für Handys mit dem alten Schlüssel),
+  README anpassen.
+- Fernseher-Installation läuft über die App „Downloader“ mit dem GitHub-Raw-Link der APK.
+
+## Signieren
+
+- 2.18.1 und älter: Schlüssel `CN=Vynl` (SHA-1 `9eb2ab4d…`, in Firebase eingetragen) – liegt NICHT im Repo.
+- 2.19+ wurde ohne diesen Schlüssel gebaut (Debug-Schlüssel der damaligen Sitzung): Google-Anmeldung geht damit nicht,
+  und sie lässt sich nicht als Update über 2.18.1 installieren. Ein Debug-Schlüssel einer neuen Sitzung ist wieder anders –
+  dann muss die TV-App vor dem Update deinstalliert werden. Nie einen Schlüssel ins Repo committen.
+
+## Bauen und testen
+
+- Android SDK 35 (`local.properties` mit `sdk.dir`), `./gradlew assembleRelease`.
+- Screenshot-Tests (Robolectric): `./gradlew testDebugUnitTest` → Bilder in `app/build/screens/`.
+  Fernseher simulieren mit `@Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")`, Arabisch mit `ar-ldrtl-…`.

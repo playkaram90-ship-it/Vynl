@@ -31,7 +31,7 @@ import app.vynl.music.MediaHub
  * the music app back to the front (it keeps playing there) and lays itself over it as a full-screen window.
  * You see the record, YouTube plays underneath.
  *
- * Remote while it lies on top: OK = play/pause, left/right = song back/ahead, down/up = more/less lyrics,
+ * Remote while it lies on top: OK = play/pause, left/right = song back/ahead (twice quickly = 5 s), down/up = more/less lyrics,
  * Back = take Vinyla away (YouTube is visible again).
  */
 object TvOverlay {
@@ -146,8 +146,10 @@ object TvOverlay {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> MediaHub.playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> MediaHub.play()
             KeyEvent.KEYCODE_MEDIA_PAUSE -> MediaHub.pause()
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> MediaHub.previous()
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> MediaHub.next()
+            KeyEvent.KEYCODE_DPAD_LEFT -> RemoteSeek.press(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> RemoteSeek.press(1)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> MediaHub.previous()
+            KeyEvent.KEYCODE_MEDIA_NEXT -> MediaHub.next()
             KeyEvent.KEYCODE_DPAD_DOWN ->
                 if (!s.showLyrics) Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) } else Prefs.update { it.copy(lyricsOnly = true) }
             KeyEvent.KEYCODE_DPAD_UP ->

@@ -205,6 +205,24 @@ class ScreenshotTest {
         org.junit.Assert.assertNull(app.vynl.ui.TvOverlay.viewForTest)
     }
 
+    /** Remote: once = next song (after a short wait), twice quickly = +5 s, a third press = +10 s. */
+    @Test fun remoteSeek() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        val rs = app.vynl.ui.RemoteSeek
+        rs.flash.value = null
+        rs.press(1)
+        org.junit.Assert.assertNull(rs.flash.value)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        rs.press(1)
+        org.junit.Assert.assertEquals(1 to 5, rs.flash.value!!.let { it.first to it.second })
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS)
+        rs.press(1)
+        org.junit.Assert.assertEquals(1 to 10, rs.flash.value!!.let { it.first to it.second })
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+        rs.press(-1); org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS); rs.press(-1)
+        org.junit.Assert.assertEquals(-1 to 5, rs.flash.value!!.let { it.first to it.second })
+    }
+
     private fun lyricsSample(): app.vynl.lyrics.LyricsState {
         val json = javaClass.classLoader!!.getResource("lrclib_get_lucky.json")!!.readText()
         return app.vynl.lyrics.LyricsRepo.parse(org.json.JSONObject(json))

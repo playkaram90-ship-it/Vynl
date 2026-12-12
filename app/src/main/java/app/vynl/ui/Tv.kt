@@ -79,3 +79,57 @@ fun Modifier.focusRing(shape: Shape = RoundedCornerShape(50), color: Color = Col
         // white ring with a dark edge inside: visible on light and on dark backgrounds
         .then(if (focused) Modifier.border(4.5.dp, Color.Black.copy(alpha = 0.55f), shape).border(3.dp, color, shape) else Modifier)
 }
+
+/**
+ * Left / right on the remote, like the double tap on the iPad:
+ * press once = song back / ahead, press twice quickly = 5 s back / ahead, every further press 5 s more.
+ */
+object RemoteSeek {
+    private const val DOUBLE_MS = 350L
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingSide = 0
+    private var pendingAt = 0L
+    private var chainSide = 0
+    private var chainUntil = 0L
+    private var count = 0
+    private var base = 0L
+
+    /** "+10 s" bubble for the record screen: which side, how many seconds; bumps on every jump. */
+    val flash = kotlinx.coroutines.flow.MutableStateFlow<Triple<Int, Int, Long>?>(null)
+
+    private val single = Runnable {
+        val s = pendingSide
+        pendingSide = 0
+        if (s < 0) app.vynl.music.MediaHub.previous() else if (s > 0) app.vynl.music.MediaHub.next()
+    }
+
+    /** side: -1 = left, 1 = right */
+    fun press(side: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val st = app.vynl.music.MediaHub.state.value
+        if (!st.canSeek || st.track == null) { // this app can't jump inside a song: arrows just change the song
+            if (side < 0) app.vynl.music.MediaHub.previous() else app.vynl.music.MediaHub.next()
+            return
+        }
+        if (side == chainSide && now < chainUntil) { count++; seek(side, now); return }
+        if (side == pendingSide && now - pendingAt < DOUBLE_MS) {
+            main.removeCallbacks(single); pendingSide = 0
+            count = 1; base = st.currentPosition(); chainSide = side
+            seek(side, now); return
+        }
+        // first press: wait a moment whether a second one follows
+        main.removeCallbacks(single)
+        if (pendingSide != 0 && pendingSide != side) single.run()
+        chainSide = 0
+        pendingSide = side; pendingAt = now
+        main.postDelayed(single, DOUBLE_MS)
+    }
+
+    private fun seek(side: Int, now: Long) {
+        val dur = app.vynl.music.MediaHub.state.value.track?.durationMs ?: 0L
+        val target = (base + side * 5000L * count).let { t -> if (dur > 0) t.coerceIn(0L, dur - 500) else t.coerceAtLeast(0L) }
+        app.vynl.music.MediaHub.seekTo(target)
+        chainUntil = now + 900
+        flash.value = Triple(side, count * 5, now)
+    }
+}
