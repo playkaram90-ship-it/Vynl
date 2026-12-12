@@ -607,7 +607,7 @@ class ScreenshotTest {
         assertTrue("applied", s.lyricsMode == app.vynl.data.LyricsMode.KARAOKE && s.showClock && s.rpm == 45f && s.selectedDesignId == mine.id)
         assertTrue("device stays", s.orientation == orient)
         Prefs.update { Settings().copy(selectedDesignId = mine.id) }
-        manualShot("looks_panel", listOf("Looks"))
+        manualShot("looks_panel", listOf("Meine Stile"))
         compose.onNodeWithTag("look_Kino-Nacht").performClick(); compose.mainClock.advanceTimeBy(500)
         assertTrue("tap puts look on", Prefs.settings.value.lyricsMode == app.vynl.data.LyricsMode.KINO)
         Prefs.update { Settings() }
@@ -945,7 +945,7 @@ class ScreenshotTest {
         if (open.isNotEmpty()) {
             compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
             compose.mainClock.advanceTimeBy(800)
-            val cats = mapOf("Looks" to "Looks", " Uhr" to "Uhr", " Effekte" to "Licht", " Hintergrund" to "Hintergrund", "Hintergrund" to "Hintergrund", " Lyrics" to "Lyrics")
+            val cats = mapOf("Meine Stile" to "Meine Stile", " Uhr" to "Uhr", " Effekte" to "Licht", " Hintergrund" to "Hintergrund", "Hintergrund" to "Hintergrund", " Lyrics" to "Lyrics")
             open.forEach { item ->
                 val cat = cats[item]
                 if (cat != null) openCat(cat) else compose.onNodeWithText(item).performClick()

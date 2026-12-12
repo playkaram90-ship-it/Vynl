@@ -1217,6 +1217,8 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
 private class StudioCat(val panel: Panel, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val studioCats = listOf(
+    // first: own saved styles (record + colours + lyrics + clock + background under one name)
+    StudioCat(Panel.LOOKS, "Meine Stile", Icons.Rounded.Bookmarks),
     StudioCat(Panel.DESIGN, "Platten", Icons.Rounded.Album),
     StudioCat(Panel.EDIT, "Farben", Icons.Rounded.Palette),
     StudioCat(Panel.BACKGROUND, "Hintergrund", Icons.Rounded.Wallpaper),
@@ -1225,7 +1227,6 @@ private val studioCats = listOf(
     StudioCat(Panel.EFFECTS, "Licht", Icons.Rounded.AutoAwesome),
     StudioCat(Panel.LAYOUT, "Layout", Icons.Rounded.Dashboard),
     StudioCat(Panel.SPEED, "Tempo", Icons.Rounded.Speed),
-    StudioCat(Panel.LOOKS, "Looks", Icons.Rounded.Bookmarks),
 )
 
 /** Tab bar of the studio: all areas side by side, the open one highlighted, X closes. */

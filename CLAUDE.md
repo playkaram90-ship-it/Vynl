@@ -27,6 +27,12 @@ Die YouTube-TV-App meldet keine MediaSession. Vinyla liest sie stattdessen über
 (`music/YtLounge.kt`, wie „Mit TV-Code verknüpfen“ / pyytlounge). `MediaHub` nimmt den YouTube-Stand, solange er spielt, und leitet
 Pause/Weiter/Spulen dorthin. youtube.com ist in der Cloud-Sitzung gesperrt – nur der Parser ist getestet (`YtLoungeTest`).
 
+## Handy ↔ Fernseher
+
+`data/TvLink.kt`: Der Fernseher öffnet einen kleinen Dienst im WLAN (NSD `_vinyla._tcp`), das Handy findet ihn und schickt
+Stil (als Look-Code, `Looks.snapshot/encode`) und Befehle – eine Zeile JSON pro Verbindung. Gespeicherte Stile = „Meine Stile“
+(`data/Looks.kt`, `ui/LooksPanel.kt`, erster Reiter unter Gestalten).
+
 ## Signieren
 
 - 2.18.1 und älter: Schlüssel `CN=Vynl` (SHA-1 `9eb2ab4d…`, in Firebase eingetragen) – liegt NICHT im Repo.

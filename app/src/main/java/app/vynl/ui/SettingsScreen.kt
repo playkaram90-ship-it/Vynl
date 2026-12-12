@@ -220,6 +220,11 @@ fun SettingsScreen() {
             }
         }
 
+        if (!Tv.isTv(context)) {
+            Section("Fernseher")
+            PhoneTvCard()
+        }
+
         Section("Widgets & mehr")
         Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …") {
             OutlinedButton(onClick = { widgetDialog = true }) { Text("Hinzufügen") }
@@ -473,6 +478,69 @@ private fun YoutubeLinkCard() {
                     modifier = Modifier.focusRing()) { Text("Verbinden") }
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/**
+ * Phone: find Vinyla on the TV in the same Wi-Fi, send the style there (once or live) and use the phone as a remote.
+ */
+@Composable
+private fun PhoneTvCard() {
+    val screens by app.vynl.data.TvLink.screens.collectAsStateWithLifecycle()
+    val live by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
+    val tv by app.vynl.data.TvLink.tvState.collectAsStateWithLifecycle()
+    var chosen by remember { mutableStateOf(app.vynl.data.TvLink.chosen) }
+    var sent by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        app.vynl.data.TvLink.startSearch()
+        onDispose { app.vynl.data.TvLink.stopSearch() }
+    }
+    androidx.compose.runtime.LaunchedEffect(screens.isNotEmpty()) {
+        // ask the TV what it plays, now and then
+        while (screens.isNotEmpty()) { app.vynl.data.TvLink.send(org.json.JSONObject().put("type", "hello")); kotlinx.coroutines.delay(3000) }
+    }
+    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("phoneTv")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Mit dem Fernseher verbinden", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (screens.isEmpty()) {
+                Text("Suche Vinyla auf dem Fernseher … Fernseher an, Vinyla dort einmal geöffnet und beide im selben WLAN?",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                return@Column
+            }
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                screens.forEach { s ->
+                    FilterChip(selected = (chosen ?: screens.first().name) == s.name,
+                        onClick = { app.vynl.data.TvLink.choose(s.name); chosen = s.name }, label = { Text(s.name.removePrefix("Vinyla – ")) })
+                }
+            }
+            tv?.let { t ->
+                Text((if (t.playing) "▶ " else "❚❚ ") + (t.title?.let { "$it" + (t.artist?.let { a -> " · $a" } ?: "") } ?: "Auf dem Fernseher läuft nichts") +
+                    (t.app?.let { "  ($it)" } ?: ""), style = MaterialTheme.typography.bodyMedium)
+            }
+            // remote
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { app.vynl.data.TvLink.command("seek", -10_000) }) { Text("−10 s") }
+                OutlinedButton(onClick = { app.vynl.data.TvLink.command("previous") }) { Text("⏮") }
+                Button(onClick = { app.vynl.data.TvLink.command("playPause") }) { Text(if (tv?.playing == true) "❚❚" else "▶") }
+                OutlinedButton(onClick = { app.vynl.data.TvLink.command("next") }) { Text("⏭") }
+                OutlinedButton(onClick = { app.vynl.data.TvLink.command("seek", 10_000) }) { Text("+10 s") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Stil live mitschicken", style = MaterialTheme.typography.bodyLarge)
+                    Text("Was du hier an Platte, Farben, Lyrics, Uhr oder Hintergrund änderst, ändert sich sofort auch auf dem Fernseher.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(live, { app.vynl.data.TvLink.setLive(it) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { sent = "…"; app.vynl.data.TvLink.sendStyle(toast = true) { ok -> sent = if (ok) "✓ Auf dem Fernseher" else "Fernseher nicht erreicht" } }) {
+                    Text("Meinen Stil jetzt senden")
+                }
+                sent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
         }
     }
 }

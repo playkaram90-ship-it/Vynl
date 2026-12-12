@@ -68,9 +68,9 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
     var current by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<String?>(null) }
     fun received(look: Look?) {
-        if (look == null) { Toast.makeText(context, "Kein Vinyla-Look gefunden", Toast.LENGTH_SHORT).show(); return }
+        if (look == null) { Toast.makeText(context, "Kein Vinyla-Stil gefunden", Toast.LENGTH_SHORT).show(); return }
         Looks.addReceived(context, look); Looks.apply(context, look); current = look.id
-        Toast.makeText(context, "Look „${look.name}“ übernommen", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Stil „${look.name}“ übernommen", Toast.LENGTH_SHORT).show()
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) received(runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()?.let { Looks.decode(it) })
@@ -79,7 +79,7 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
         Modifier.panelWidth(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Deine Looks", style = MaterialTheme.typography.titleSmall, color = g.content)
+        Text("Deine Stile", style = MaterialTheme.typography.titleSmall, color = g.content)
         Text("Platte, Farben, Lyrics, Uhr, Licht und Anordnung zusammen merken – und an Freunde schicken.", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         // name + save
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -107,7 +107,7 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
             IconChip(Icons.Rounded.FileOpen, "Datei öffnen", false, g, Modifier.weight(1f)) { onInteract(); openFile.launch("*/*") }
         }
         if (looks.isEmpty()) Text(
-            "Noch keine Looks. Gestalte alles so, wie es dir gefällt, gib ihm einen Namen und tipp auf Speichern.",
+            "Noch keine Stile. Gestalte alles so, wie es dir gefällt, gib ihm einen Namen und tipp auf Speichern.",
             color = g.subtle, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp),
         )
         looks.forEach { look ->
@@ -123,7 +123,7 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
 }
 
 private fun save(context: Context, name: String, count: Int, done: (String) -> Unit) {
-    val look = Looks.save(context, name.ifBlank { "Look ${count + 1}" })
+    val look = Looks.save(context, name.ifBlank { "Stil ${count + 1}" })
     Toast.makeText(context, "„${look.name}“ gespeichert", Toast.LENGTH_SHORT).show()
     done(look.id)
 }
@@ -164,20 +164,20 @@ private fun share(context: Context, look: Look) {
     runCatching {
         val full = Looks.encode(look, withPictures = true)
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        val safe = look.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "Look" }
+        val safe = look.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "Stil" }
         val file = File(dir, "$safe.vinyla").apply { writeText(full) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".share", file)
         val code = if (full.length <= 12_000) full else Looks.encode(look, withPictures = false)
-        val text = "Mein Vinyla-Look „${look.name}“ 🎶\n" +
-            "So geht's: Code kopieren → Vinyla → Gestalten → Looks → Code einfügen" +
+        val text = "Mein Vinyla-Stil „${look.name}“ 🎶\n" +
+            "So geht's: Code kopieren → Vinyla → Gestalten → Stile → Code einfügen" +
             (if (code != full) " (die Bilder auf der Platte sind nur in der Datei)" else "") + "\n\n$code"
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "application/octet-stream"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, text)
-            putExtra(Intent.EXTRA_SUBJECT, "Vinyla-Look: ${look.name}")
+            putExtra(Intent.EXTRA_SUBJECT, "Vinyla-Stil: ${look.name}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Look teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, "Stil teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure { Toast.makeText(context, "Teilen hat nicht geklappt", Toast.LENGTH_SHORT).show() }
 }

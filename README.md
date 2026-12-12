@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.24.0.apk`](apk/Vinyla-v2.24.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
+**APK herunterladen:** [`apk/Vinyla-v2.25.0.apk`](apk/Vinyla-v2.25.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
 
 > Hinweis: 2.19 und neuer sind mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
 > und „Mit Google anmelden“ klappt mit ihr erst, wenn ihr Schlüssel in Firebase eingetragen ist. Für Handy/Tablet bleibt deshalb vorerst [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
@@ -231,6 +231,11 @@ Der Ton kommt wie immer vom Fernseher.
   fehlt die Seite dafür am Fernseher: `adb shell appops set app.vynl SYSTEM_ALERT_WINDOW allow`.
 - Auf Fernsehern mit Arabisch (oder einer anderen Rechts-nach-links-Sprache) liegen die Lyrics jetzt richtig rechts neben der Platte (neu in 2.20).
 
+**Handy als Fernbedienung und Stil-Geber (neu in 2.25):** Handy und Fernseher im selben WLAN, Vinyla auf beiden geöffnet →
+am Handy *Einstellungen → Fernseher*. Das Handy findet den Fernseher von selbst (ohne Google-Anmeldung, ohne Internet).
+Dann: Pause / Weiter / Zurück / ±10 s für den Fernseher, sehen was dort läuft, **„Meinen Stil jetzt senden“** oder
+**„Stil live mitschicken“** – jede Änderung an Platte, Farben, Lyrics, Uhr, Hintergrund erscheint sofort auch am Fernseher.
+
 **Fernbedienung:**
 
 | Taste | Was passiert |
@@ -253,7 +258,7 @@ Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernse
    Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
    (Je nach Hersteller heißen die Menüs etwas anders.)
 3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
-   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.24.0.apk`
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.25.0.apk`
    → Go → nach dem Laden **Installieren**.
 4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
    - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:

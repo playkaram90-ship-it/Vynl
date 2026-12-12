@@ -25,7 +25,7 @@ data class Look(val id: String, val name: String, val at: Long, val settings: JS
         if (settings.optJSONObject("clock")?.optBoolean("v") == true) add("Uhr")
         settings.optJSONObject("viz")?.optString("v")?.takeIf { it != "OFF" && it != "NONE" }?.let { add("Effekte") }
         if (design != null) add("eigene Platte")
-    }.joinToString(" · ").ifEmpty { "Look" }
+    }.joinToString(" · ").ifEmpty { "Stil" }
 
     fun designOrNull(): VinylDesign? = design?.let { runCatching { VinylDesign.fromJson(it) }.getOrNull() }
 
@@ -66,7 +66,7 @@ object Looks {
     }
 
     /** The current style as a look (not stored yet). */
-    fun snapshot(context: Context, name: String): Look {
+    fun snapshot(context: Context, name: String, freezeLive: Boolean = true): Look {
         val s = JSONObject()
         prefs(context).all.toSortedMap().forEach { (k, v) ->
             if (isDeviceKey(k)) return@forEach
@@ -83,10 +83,10 @@ object Looks {
         }
         val design = DesignStore.current().takeIf { !it.builtIn }?.let { d ->
             // the live sketch keeps changing - the look gets its own frozen copy
-            if (d.id == DesignStore.LIVE_ID) d.copy(id = "look_" + UUID.randomUUID(), name = name) else d
+            if (freezeLive && d.id == DesignStore.LIVE_ID) d.copy(id = "look_" + UUID.randomUUID(), name = name) else d
         }
         design?.let { s.put("design", JSONObject().put("t", "s").put("v", it.id)) }
-        return Look(UUID.randomUUID().toString(), name.trim().ifEmpty { "Mein Look" }, System.currentTimeMillis(), s, design?.toJson())
+        return Look(UUID.randomUUID().toString(), name.trim().ifEmpty { "Mein Stil" }, System.currentTimeMillis(), s, design?.toJson())
     }
 
     fun save(context: Context, name: String): Look {
