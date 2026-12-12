@@ -136,6 +136,9 @@ fun SettingsScreen() {
             }
         }
 
+        IosGroup("Stimmung", "Ein Tipp = Platte, Hintergrund, Lyrics, Uhr und Musik-Licht passend zusammen. Wird mit deinem Google-Konto auf alle Geräte übertragen.") {
+            VibeTiles(s, Modifier.padding(12.dp))
+        }
         IosGroup("Auf allen Geräten") { CloudSyncCard() }
 
         IosGroup("Platte", "Tonarm auf die Platte ziehen = Song läuft, wegziehen = Pause.") {
@@ -252,7 +255,7 @@ fun SettingsScreen() {
                 Prefs.update { it.copy(animateWidgets = v) }
             }
             IosRow(Icons.Rounded.Lyrics, Ios.Pink, "Hintergrund vom Lyrics-Widget")
-            IosSegmentRow(listOf("Wie die App", "Cover", "Mein Foto"), s.lyricsWidgetBg, Modifier.padding(start = 44.dp)) { i ->
+            IosSegmentRow(listOf("Wie die App", "Cover", "Mein Foto", "Glas"), s.lyricsWidgetBg, Modifier.padding(start = 44.dp)) { i ->
                 Prefs.update { it.copy(lyricsWidgetBg = i) }
                 app.vynl.widget.WidgetUpdater.requestUpdate(context)
             }

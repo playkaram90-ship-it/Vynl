@@ -7,6 +7,7 @@ import { CLOCK_FONTS, CLOCK_FX, CLOCK_POS, CLOCK_COLORS } from './clock.js';
 import * as St from './store.js';
 import * as Ly from './lyrics.js';
 import { send } from './bridge.js';
+import { VIBES, vibeOf, LIVING } from './vibes.js';
 
 const TABS = [
   ['records', 'Platten'], ['bg', 'Hintergrund'], ['lyrics', 'Lyrics'], ['clock', 'Uhr'], ['light', 'Licht'],
@@ -202,7 +203,7 @@ export function initStudio(app) {
       n.append(h('div', 'lab', 'Von selbst, wenn die Maus ruht')); n.lastChild.style.cssText = 'font-size:12px;opacity:.6;margin:6px 0'; n.append(c2);
     },
     light() {
-      const v = chips('Musik-Licht', { OFF: 'Aus', GLOW: 'Leuchtring', BARS: 'Balken', WAVE: 'Welle' }, 'viz');
+      const v = chips('Musik-Licht', { OFF: 'Aus', GLOW: 'Leuchtring', BARS: 'Balken', WAVE: 'Welle', HAIRLINE: 'Haarlinie' }, 'viz');
       hint(v, 'Pulsiert sanft im Takt um die Platte.');
       if (S.viz !== 'OFF') {
         slider('Stärke', 'vizStr', 0.1, 1, 0.01);
@@ -219,6 +220,8 @@ export function initStudio(app) {
     },
     layout() {
       const s = sec('Tipp'); hint(s, 'Solange dieser Tab offen ist: <b>Szene mit der Maus ziehen</b>, <b>Mausrad = zoomen</b>.');
+      const q = sec('Schnell'); const qb = h('div', 'btns'); q.append(qb);
+      button(qb, '🛋 Wohnzimmer', () => app.setMany(LIVING)); // big record, big lyrics, big clock - for the sofa
       slider('Ganze Szene', 'sceneZoom', 0.5, 1.8, 0.01);
       slider('Plattengröße', 'discScale', 0.6, 1.4, 0.01);
       slider('Covergröße', 'coverScale', 0.5, 1.5, 0.01);
@@ -247,6 +250,16 @@ export function initStudio(app) {
       slider('Genau', 'rpm', 5, 90, 0.5, (v) => Math.round(v) + ' U/min');
     },
     looks() {
+      // four finished moods, one click each
+      const vs = sec('Stimmungen'); const grid = h('div', 'vibes'); vs.append(grid);
+      const cur = vibeOf(S);
+      for (const v of VIBES) {
+        const b = h('button', 'vibe' + (cur === v ? ' on' : ''));
+        b.style.background = `linear-gradient(135deg, ${v.colors[0]}, ${v.colors[1]}, ${v.colors[2]}d9)`;
+        b.append(h('b', '', v.label), h('small', '', v.sub));
+        b.onclick = () => { app.setMany(v.set); app.toast(`Stimmung „${v.label}“ ✓`); };
+        grid.append(b);
+      }
       const s = sec('Aktuellen Look speichern');
       hint(s, 'Ein Look merkt sich alles: Platte, Hintergrund, Lyrics-Stil, Uhr, Licht und Layout. Teilen geht mit einem Code – der funktioniert auch in der Vinyla-App auf Handy und Tablet.');
       const row = h('div', 'row'); row.style.marginTop = '10px';

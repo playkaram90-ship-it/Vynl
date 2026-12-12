@@ -1358,6 +1358,67 @@ class ScreenshotTest {
         app.vynl.music.SleepTimer.cancel()
     }
 
+    // ---------------------------------------------------------------- Phase 6: moods, hairline, glass widget, living room
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun vibeWarmVinyl() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        app.vynl.lyrics.LyricsRepo.setForTest("lena rose|blossom", lyricsSample())
+        Prefs.update { app.vynl.data.Vibe.WARM_VINYL.apply(Settings()) }
+        assertTrue(app.vynl.data.Vibe.of(Prefs.settings.value) == app.vynl.data.Vibe.WARM_VINYL)
+        manualShot("vibe_warm_vinyl")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun vibeArabic() {
+        playingAt(blueArt(), "قصاد عيني", "عمرو دياب", 10_400)
+        app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|قصاد عيني", amrLyrics())
+        Prefs.update { app.vynl.data.Vibe.ARABIC.apply(Settings()) }
+        manualShot("vibe_arabic")
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun vibeMinimalGlassHairline() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { app.vynl.data.Vibe.MINIMAL_GLASS.apply(Settings()).copy(showLyrics = false, vizStrength = 1f) }
+        assertTrue(Prefs.settings.value.visualizer == app.vynl.data.Visualizer.HAIRLINE)
+        manualShot("vibe_minimal_glass")
+    }
+
+    /** Settings: the four mood tiles - one tap puts a whole mood on. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun vibesInSettings() {
+        playing()
+        Prefs.update { app.vynl.data.Vibe.LIQUID_NIGHT.apply(it) }
+        shoot("vibes_settings") { SettingsScreen() }
+        compose.onNodeWithTag("vibe_WARM_VINYL").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(Prefs.settings.value.bgMode == app.vynl.data.BgMode.WOOD)
+        assertTrue(app.vynl.data.Vibe.of(Prefs.settings.value) == app.vynl.data.Vibe.WARM_VINYL)
+        shootRaw("vibes_settings_warm")
+        Prefs.update { Settings() }
+    }
+
+    /** Lyrics widget as frosted glass: the home screen shines through. */
+    @Test fun lyricsWidgetGlass() {
+        playingWith(blueArt(), "Get Lucky", "Daft Punk")
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        MediaHub.setStateForTest(MediaHub.state.value.copy(positionMs = 75_000, updateTime = SystemClock.elapsedRealtime()))
+        Prefs.update { it.copy(lyricsWidgetBg = 3) }
+        widgetShot(4, 340, 175, "widget_lyrics_glass")
+        Prefs.update { Settings() }
+    }
+
+    /** TV: the "Wohnzimmer" layout - big record, big lyrics, big clock. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun livingRoomTv() {
+        playingAt(pinkArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { Settings().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, discOnTop = false, discOut = 0.7f, discScale = 1.12f,
+            coverScale = 0.92f, lyricsWidth = 0.5f, lyricsScale = 1.3f, showClock = true, clockPos = app.vynl.data.ClockPos.TOP_RIGHT, clockScale = 1.25f) }
+        manualShot("living_room_tv")
+    }
+
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun clockNeon() {
         playingWith(pinkArt(), "Blossom", "Lena Rose")

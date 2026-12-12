@@ -582,6 +582,18 @@ function drawViz(x, cx, cy, r, beat, t, col, str) {
       const r0 = r * 1.05;
       x.beginPath(); x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len)); x.stroke();
     }
+  } else if (E.viz === 'HAIRLINE') {
+    // one fine line around the record, breathing gently with the music
+    x.lineWidth = Math.max(1, r * 0.0045); x.strokeStyle = C.css(col, 0.6 + 0.35 * beat * str);
+    x.beginPath();
+    for (let i = 0; i <= 220; i++) {
+      const a = i / 220 * Math.PI * 2 - Math.PI / 2 + t / 9;
+      const rr = r * (1.045 + 0.035 * str * (0.3 + 0.7 * beat) * (0.5 + 0.5 * Math.sin(a * 3 + t * 1.7)));
+      const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+      if (i) x.lineTo(px, py); else x.moveTo(px, py);
+    }
+    x.closePath(); x.stroke();
+    x.lineWidth *= 0.7; x.strokeStyle = C.css(col, 0.16); x.beginPath(); x.arc(cx, cy, r * 1.075, 0, Math.PI * 2); x.stroke();
   } else if (E.viz === 'WAVE') {
     x.strokeStyle = C.css(col, 0.8); x.lineWidth = Math.max(2, r * 0.014); x.shadowColor = C.css(col); x.shadowBlur = r * 0.06;
     for (let k = 0; k < 2; k++) {
@@ -895,7 +907,7 @@ app.surprise = (keepBg) => {
   const o = {
     design: pick(FEATURED), lyMode: pick(['LIST', 'FOCUS', 'POP', 'WAVE', 'STORY', 'TYPE', 'KARAOKE', 'KINO', 'FALL', 'DECODE', 'COLLAGE']),
     lyFont: pick(['CLASSIC', 'MODERN', 'POSTER', 'ELEGANT', 'HAND', 'MARKER']), sheen: 0.35 + r() * 0.4, coverTilt: pick([0, 0, -4, 3, -2]),
-    viz: pick(['OFF', 'OFF', 'GLOW', 'BARS', 'WAVE']), armStyle: pick(['WHITE', 'CHROME', 'WOOD', 'BLACK_GOLD']), frame: pick(['NONE', 'NONE', 'WOOD', 'GOLD', 'GALLERY', 'COLOR', 'METAL']),
+    viz: pick(['OFF', 'OFF', 'GLOW', 'BARS', 'WAVE', 'HAIRLINE']), armStyle: pick(['WHITE', 'CHROME', 'WOOD', 'BLACK_GOLD']), frame: pick(['NONE', 'NONE', 'WOOD', 'GOLD', 'GALLERY', 'COLOR', 'METAL']),
     clFont: pick(['THIN', 'ELEGANT', 'POSTER', 'HAND', 'MODERN', 'DIGITAL']), clFx: pick(['SHADOW', 'NEON', 'GRADIENT', 'REFLECT']), lyColorMode: 'AUTO', autoLook: false,
   };
   if (!keepBg) {

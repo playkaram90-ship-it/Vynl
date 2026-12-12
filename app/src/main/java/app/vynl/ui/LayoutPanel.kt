@@ -47,6 +47,10 @@ private enum class QuickLayout(val label: String, val apply: (Settings) -> Setti
     ON_TOP("Platte vorne", { it.copy(discOnTop = true, discOut = 0.55f, discScale = 1.05f, coverScale = 1f, coverTilt = 0f) }),
     TILTED("Schräg", { it.copy(discOnTop = false, discOut = 0.6f, discScale = 1f, coverScale = 1f, coverTilt = -6f) }),
     BIG("Große Platte", { it.copy(discOnTop = true, discOut = 0.62f, discScale = 1.32f, coverScale = 0.8f, coverTilt = 4f) }),
+    // for the sofa: big record, big lyrics, big clock top right - readable from three metres away
+    LIVING("Wohnzimmer", { it.copy(discOnTop = false, discOut = 0.7f, discScale = 1.12f, coverScale = 0.92f, coverTilt = 0f, lyricsWidth = 0.5f,
+        lyricsScale = 1.3f, sceneX = 0f, sceneY = 0f, sceneZoom = 1f, showClock = true, clockPos = app.vynl.data.ClockPos.TOP_RIGHT, clockScale = 1.25f,
+        clockDX = 0f, clockDY = 0f) }),
 }
 
 /**

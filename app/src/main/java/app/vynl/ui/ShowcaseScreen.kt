@@ -1992,6 +1992,27 @@ private fun DrawScope.drawMusicLight(style: app.vynl.data.Visualizer, bands: Flo
             }
             drawCircle(col.copy(alpha = 0.12f * strength * (0.5f + bass)), r * 1.1f, c)
         }
+        app.vynl.data.Visualizer.HAIRLINE -> {
+            // a single fine line around the record, gently breathing with the music - quiet, like iOS
+            val hair = maxOf(1f, r * 0.0045f)
+            val pts = 220
+            val path = androidx.compose.ui.graphics.Path()
+            for (k in 0..pts) {
+                val f = k / pts.toFloat()
+                val pos = (kotlin.math.abs(f * 2f - 1f)) * (bands.size - 1)
+                val i0 = pos.toInt().coerceIn(0, bands.size - 1); val i1 = (i0 + 1).coerceAtMost(bands.size - 1)
+                val v = bands[i0] + (bands[i1] - bands[i0]) * (pos - i0)
+                val ang = f * 2 * Math.PI - Math.PI / 2 + ms / 9000.0
+                val rr = r * (1.045f + 0.035f * v * strength)
+                val x = cx + cos(ang).toFloat() * rr; val y = cy + sin(ang).toFloat() * rr
+                if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            drawPath(path, androidx.compose.ui.graphics.Brush.sweepGradient(listOf(col, col2, col), c),
+                alpha = 0.55f + 0.4f * bass * strength, style = androidx.compose.ui.graphics.drawscope.Stroke(hair))
+            // a second, still ring: the "rest" position, very faint
+            drawCircle(col.copy(alpha = 0.16f), r * 1.075f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(hair * 0.7f))
+        }
         app.vynl.data.Visualizer.OFF -> {}
     }
 }

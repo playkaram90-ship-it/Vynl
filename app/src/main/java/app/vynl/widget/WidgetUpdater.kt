@@ -155,7 +155,7 @@ object WidgetUpdater {
         val w = (wDp * f).toInt().coerceAtLeast(64); val h = (hDp * f).toInt().coerceAtLeast(64)
         val set = Prefs.settings.value
         val usePhoto = PhotoBg.has() && (set.lyricsWidgetBg == 2 || (set.lyricsWidgetBg == 0 && set.bgMode == app.vynl.data.BgMode.PHOTO))
-        val key = listOf(w, h, art, usePhoto, if (usePhoto) PhotoBg.current else -1, set.bgMode, PhotoBg.zoom(), PhotoBg.offX(), PhotoBg.offY())
+        val key = listOf(w, h, art, usePhoto, set.lyricsWidgetBg, if (usePhoto) PhotoBg.current else -1, set.bgMode, PhotoBg.zoom(), PhotoBg.offX(), PhotoBg.offY())
         lyBg?.let { if (key == lyBgKey) return it }
         val src: Bitmap? = if (usePhoto) PhotoBg.render(w, h, 0.15f, 0f) else art?.let { a ->
             // shrink a lot, then grow back in small steps: a smooth, soft blur without blocks
@@ -168,6 +168,29 @@ object WidgetUpdater {
         val c = Canvas(out)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val corner = 26f * f
+        if (set.lyricsWidgetBg == 3) {
+            // "Glas": see-through frosted pane - the home screen shines through, the cover only as a soft tint
+            val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
+            c.drawRoundRect(rect, corner, corner, p.apply { color = 0x4D1C1C22 })
+            if (src != null) {
+                val layer = c.saveLayer(rect, null)
+                c.drawRoundRect(rect, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() })
+                p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN); p.alpha = 70
+                val sx = (src.width - w) / 2f; val sy = (src.height - h) / 2f
+                c.drawBitmap(src, -sx, -sy, p)
+                p.xfermode = null; p.alpha = 255
+                c.restoreToCount(layer)
+            }
+            // light from above, like a glass pane, and a fine bright rim
+            p.shader = LinearGradient(0f, 0f, 0f, h * 0.6f, intArrayOf(0x33FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+            c.drawRoundRect(rect, corner, corner, p)
+            p.shader = null
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * f; p.color = 0x59FFFFFF
+            c.drawRoundRect(RectF(p.strokeWidth / 2, p.strokeWidth / 2, w - p.strokeWidth / 2, h - p.strokeWidth / 2), corner, corner, p)
+            p.style = Paint.Style.FILL
+            lyBg = out; lyBgKey = key
+            return out
+        }
         c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), corner, corner, p.apply {
             color = if (src == null) app.vynl.ui.backdropColor(set.bgMode, art).let { ColorUtil.darkTint(it, 0.22f) } else 0xFF000000.toInt()
         })

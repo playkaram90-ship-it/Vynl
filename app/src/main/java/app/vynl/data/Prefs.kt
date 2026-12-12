@@ -66,7 +66,7 @@ enum class TitleFont(val label: String, val lyrics: LyricsFont?) {
 enum class GlassFx(val label: String) { OFF("Aus"), RAIN("Regen"), SNOW("Schnee") }
 
 /** Light that moves with the music around the record. */
-enum class Visualizer(val label: String) { OFF("Aus"), GLOW("Leuchtring"), BARS("Balken"), WAVE("Welle") }
+enum class Visualizer(val label: String) { OFF("Aus"), GLOW("Leuchtring"), BARS("Balken"), WAVE("Welle"), HAIRLINE("Haarlinie") }
 
 enum class TonearmStyle(val label: String) { WHITE("Weiß"), CHROME("Metall"), WOOD("Holz"), BLACK_GOLD("Schwarz-Gold") }
 

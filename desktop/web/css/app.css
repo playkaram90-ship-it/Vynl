@@ -342,3 +342,13 @@ textarea { resize: vertical; min-height: 70px; }
 .link-glow .pill span:first-child { display: grid; }
 @keyframes dv-edge { 0% { opacity: 0; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes dv-pill { 0% { transform: translate(-50%, -40px); } 12% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, 0); } }
+
+/* ---------- moods (Stimmungen) ---------- */
+.vibes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.vibe { position: relative; height: 86px; border-radius: 18px; border: .5px solid rgba(255,255,255,.18); color: #fff; text-align: left; padding: 10px 12px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; overflow: hidden; transition: transform .25s cubic-bezier(.3,1.5,.5,1); }
+.vibe::before { content: ''; position: absolute; right: -18px; bottom: -22px; width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(circle, var(--c, #e9c46a) 0 18%, #0e0e10 19% 100%); box-shadow: inset 0 0 0 9px rgba(255,255,255,.04), inset 0 0 0 18px rgba(0,0,0,.2); }
+.vibe::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.2), transparent 55%); pointer-events: none; }
+.vibe b { position: relative; font-size: 15px; z-index: 1; padding-right: 40px; }
+.vibe small { position: relative; font-size: 11px; opacity: .8; z-index: 1; padding-right: 44px; line-height: 1.25; }
+.vibe:hover { transform: scale(1.02); }
+.vibe.on { border: 2px solid #fff; }

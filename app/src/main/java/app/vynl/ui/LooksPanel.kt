@@ -79,7 +79,11 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
         Modifier.panelWidth(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Deine Stile", style = MaterialTheme.typography.titleSmall, color = g.content)
+        // four finished moods, one tap each
+        val vibeSettings by app.vynl.data.Prefs.settings.collectAsStateWithLifecycle()
+        Text("Stimmungen", style = MaterialTheme.typography.titleSmall, color = g.content)
+        VibeTiles(vibeSettings) { onInteract() }
+        Text("Deine Stile", style = MaterialTheme.typography.titleSmall, color = g.content, modifier = Modifier.padding(top = 6.dp))
         Text("Platte, Farben, Lyrics, Uhr, Licht und Anordnung zusammen merken – und an Freunde schicken.", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         // name + save
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -198,8 +198,11 @@ fun EffectsPanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Musik-Licht um die Platte", color = g.content, style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Visualizer.entries.forEach { v -> LayoutChip(v.label, settings.visualizer == v, g, Modifier.weight(1f)) { set { it.copy(visualizer = v) } } }
+        Visualizer.entries.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { v -> LayoutChip(v.label, settings.visualizer == v, g, Modifier.weight(1f).testTag("viz_${v.name}")) { set { it.copy(visualizer = v) } } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
         if (settings.visualizer != Visualizer.OFF) {
             SliderRow("Stärke", "${(settings.vizStrength * 100).roundToInt()} %", g) { m -> GlassSlider(settings.vizStrength, { v -> set { it.copy(vizStrength = v) } }, 0.1f..1f, g, m) }
