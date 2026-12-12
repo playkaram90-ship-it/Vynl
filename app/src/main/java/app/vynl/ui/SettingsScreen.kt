@@ -427,7 +427,7 @@ private fun CloudSyncCard() {
  * Number entry with on-screen buttons (and the remote's number keys) - text fields are awkward with a remote.
  */
 @Composable
-private fun YoutubeLinkCard() {
+internal fun YoutubeLinkCard() {
     val st by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
@@ -469,12 +469,28 @@ private fun YoutubeLinkCard() {
                 "Damit Vinyla sieht, was YouTube spielt:\n" +
                     "1. Erst „Automatisch verbinden“ probieren.\n" +
                     "2. Klappt das nicht: YouTube öffnen → Einstellungen (Zahnrad) → „Mit TV-Code verknüpfen“. " +
-                    "Den blauen Code merken, zurück zu Vinyla und hier eintippen.",
+                    "Den blauen Code merken, zurück zu Vinyla und unten ins Feld einfügen (z. B. vom Handy mit der Google-TV-App) oder mit den Zahlen-Knöpfen eintippen.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = { run { app.vynl.music.YtLounge.linkAutomatically() } }, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(if (busy) "Verbinde …" else "Automatisch verbinden")
             }
+            // a field to paste into - e.g. from the phone with the Google TV app's keyboard (the code is long to type)
+            androidx.compose.material3.OutlinedTextField(
+                value = code,
+                onValueChange = { v -> code = v.filter { it.isDigit() }.take(12) },
+                label = { Text("TV-Code hier einfügen oder tippen") },
+                placeholder = { Text("123 456 789 012") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                    if (code.length >= 8) run { app.vynl.music.YtLounge.linkWithCode(code) }
+                }),
+                modifier = Modifier.fillMaxWidth().testTag("ytCodeField"),
+            )
             // the code, grouped like YouTube shows it: 123 456 789 012
             Text(
                 if (code.isEmpty()) "TV-Code: ___ ___ ___ ___" else "TV-Code: " + code.chunked(3).joinToString(" "),
@@ -559,6 +575,21 @@ private fun PhoneTvCard() {
                     Text("Meinen Stil jetzt senden")
                 }
                 sent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
+
+/** The YouTube link as a window - reachable straight from the record screen and the player, without the settings. */
+@Composable
+internal fun YoutubeLinkDialog(onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth(0.8f).padding(vertical = 24.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                YoutubeLinkCard()
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).focusRing()) { Text("Schließen") }
             }
         }
     }

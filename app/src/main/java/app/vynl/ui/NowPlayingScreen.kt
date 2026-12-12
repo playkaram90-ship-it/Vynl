@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -167,9 +169,23 @@ private fun TopActions(fullscreen: Boolean, onToggleFullscreen: () -> Unit, onSh
         Spacer(Modifier.weight(1f))
         var playOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         if (playOpen) CrateDialog { playOpen = false }
-        IconButton(onClick = { playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
-        IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Teilen") }
-        androidx.compose.material3.FilledTonalButton(onClick = onToggleFullscreen) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val tv = androidx.compose.runtime.remember { Tv.isTv(context) }
+        if (tv) {
+            // TV: link with YouTube right here, without going to the settings
+            var ytOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val yt by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
+            if (ytOpen) YoutubeLinkDialog { ytOpen = false }
+            androidx.compose.material3.OutlinedButton(onClick = { ytOpen = true }, modifier = Modifier.focusRing().testTag("ytLinkButton")) {
+                Icon(Icons.Rounded.SmartDisplay, null, Modifier.size(18.dp))
+                Text(if (yt.linked) " YouTube ✓" else " Mit YouTube verbinden")
+            }
+            Spacer(Modifier.size(8.dp))
+        } else {
+            IconButton(onClick = { playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
+            IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, "Teilen") }
+        }
+        androidx.compose.material3.FilledTonalButton(onClick = onToggleFullscreen, modifier = Modifier.focusRing()) {
             Icon(Icons.Rounded.Fullscreen, null, Modifier.size(18.dp))
             Text(" Deko-Modus")
         }

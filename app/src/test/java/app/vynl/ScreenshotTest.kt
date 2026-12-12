@@ -8,8 +8,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.SystemClock
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onRoot
@@ -42,6 +40,7 @@ import org.junit.Rule
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import org.junit.Test
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertTextEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -1555,6 +1554,16 @@ class ScreenshotTest {
     }
 
     @Test fun settings() { shoot("screen_settings") { SettingsScreen() } }
+
+    /** TV: the link window from the main screens; the code can be pasted into the field (spaces are dropped). */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvYoutubeLinkDialog() {
+        compose.setContent { VynlTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { app.vynl.ui.YoutubeLinkCard() } } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ytCodeField").performTextInput("123 456 789 012")
+        compose.onNodeWithTag("ytCode").assertTextEquals("TV-Code: 123 456 789 012")
+        shootRaw("tv_youtube_link_card")
+    }
 
     /** TV settings: the "Mit YouTube verbinden" card, typed with the on-screen digits, then scrolled into view and shot. */
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")

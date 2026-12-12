@@ -114,6 +114,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -266,6 +267,9 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
 
 @Composable
 private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
+    var ytLinkOpen by remember { mutableStateOf(false) }
+    if (ytLinkOpen) YoutubeLinkDialog { ytLinkOpen = false }
+    val ytStatus by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
     val st by MediaHub.state.collectAsStateWithLifecycle()
     val settings by Prefs.settings.collectAsStateWithLifecycle()
     val designs by DesignStore.designs.collectAsStateWithLifecycle()
@@ -1114,6 +1118,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 if (!TvOverlay.canShow(context)) android.widget.Toast.makeText(context, "Erst erlauben: Menü → Einstellungen → Fernseher", android.widget.Toast.LENGTH_LONG).show()
                                 else TvOverlay.startYoutube(context)
                             }) { Icon(Icons.Rounded.SmartDisplay, "YouTube mit Vinyla starten") }
+                            // TV: link with YouTube without the settings (paste field + number buttons)
+                            if (isTv) IconButton(modifier = Modifier.focusRing().testTag("ytLinkShowcase"), onClick = { poke++; ytLinkOpen = true }) {
+                                Icon(Icons.Rounded.Link, "Mit YouTube verbinden", tint = if (ytStatus.linked) MaterialTheme.colorScheme.primary else onBg)
+                            }
                             if (settings.showLyrics) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
                             if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
                             IconButton(modifier = Modifier.focusRing(), onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
