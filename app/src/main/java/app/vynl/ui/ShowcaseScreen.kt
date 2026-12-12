@@ -133,6 +133,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -407,6 +415,63 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     val lyricsHeight by animateFloatAsState(settings.lyricsHeight, if (arranging) snap() else lay, label = "lh")
     val panelState = rememberUpdatedState(panel)
     val controlsState = rememberUpdatedState(controls)
+
+    // --- TV: everything with the remote ---
+    // buttons hidden: OK shows them, left/right = song back/ahead, down/up = more/less lyrics, menu key = menu
+    // buttons shown: the arrows move between them (white ring), Back closes the panel / the buttons
+    val isTv = remember { Tv.isTv(context) }
+    val rootFocus = remember { FocusRequester() }
+    val controlsFocus = remember { FocusRequester() }
+    if (interactive && isTv) {
+        androidx.activity.compose.BackHandler(enabled = controls || panel != Panel.NONE || standOn) {
+            when {
+                standOn -> NightClock.hide()
+                panel != Panel.NONE -> panel = Panel.NONE
+                else -> controls = false
+            }
+        }
+        val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+        LaunchedEffect(controls, panel) {
+            delay(120) // let the buttons appear first
+            // remote = keys: buttons can only take the focus in key mode
+            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+            inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+            try {
+                if (controls && panel == Panel.NONE) controlsFocus.requestFocus()
+                else if (!controls) rootFocus.requestFocus()
+            } catch (_: IllegalStateException) {}
+        }
+    }
+    val tvKeys = if (!(interactive && isTv)) Modifier else Modifier
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (controls || panel != Panel.NONE) { poke++; return@onPreviewKeyEvent false }
+            if (NightClock.on.value) {
+                if (e.key == Key.DirectionCenter || e.key == Key.Enter) { NightClock.hide(); return@onPreviewKeyEvent true }
+                return@onPreviewKeyEvent false
+            }
+            val s0 = Prefs.settings.value
+            when (e.key) {
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { controls = true; true }
+                Key.DirectionLeft -> { MediaHub.previous(); true }
+                Key.DirectionRight -> { MediaHub.next(); true }
+                Key.DirectionDown -> {
+                    // no lyrics -> record with lyrics -> only lyrics
+                    if (!s0.showLyrics) Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) }
+                    else Prefs.update { it.copy(lyricsOnly = true) }
+                    true
+                }
+                Key.DirectionUp -> {
+                    if (s0.showLyrics && s0.lyricsOnly) Prefs.update { it.copy(lyricsOnly = false) }
+                    else if (s0.showLyrics) Prefs.update { it.copy(showLyrics = false) }
+                    true
+                }
+                Key.Menu -> { onOpenMenu(); true }
+                else -> false
+            }
+        }
+        .focusRequester(rootFocus)
+        .focusable()
     // double tap on the left / right side: 5 s back / ahead, every further tap 5 s more (like YouTube)
     var seekFlash by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var seekFlashKey by remember { mutableIntStateOf(0) }
@@ -465,7 +530,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(bg).then(seekTaps)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(bg).then(seekTaps).then(tvKeys)) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val landscape = w >= h
@@ -1024,13 +1089,13 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                         val pill = Modifier.glass(g)
                         // top right
                         Row(pill.align(Alignment.TopEnd)) {
-                            IconButton(onClick = { poke++; Prefs.update { it.copy(showLyrics = !it.showLyrics) } }) {
+                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; Prefs.update { it.copy(showLyrics = !it.showLyrics) } }) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
-                            IconButton(onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
-                            if (settings.showLyrics) IconButton(onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
-                            IconButton(onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
-                            IconButton(onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
+                            if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
+                            if (settings.showLyrics) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
+                            if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
+                            IconButton(modifier = Modifier.focusRing(), onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
                         }
 
                         // phones: the button row gets the whole width, play/pause sits above it
@@ -1070,11 +1135,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 poke++; if (p != Panel.NONE) lastCat = p; panel = p
                             }
                             if (narrow && panel == Panel.NONE) Row(Modifier.align(Alignment.End).then(pill).blockParentGestures(), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
-                                IconButton(onClick = { poke++; MediaHub.playPause() }) {
+                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
+                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.playPause() }) {
                                     Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
                                 }
-                                IconButton(onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
+                                IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
                             }
                             // three main buttons: design it, surprise me, arrange with the fingers
                             val studio = panel in studioCats.map { it.panel }
@@ -1082,7 +1147,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 val mains = buildList {
                                     add(Triple(Icons.Rounded.Tune, "Gestalten", 0))
                                     add(Triple(Icons.Rounded.Casino, "Überrasch mich", 1))
-                                    if (!only) add(Triple(Icons.Rounded.OpenWith, "Anordnen", 2))
+                                    if (!only && !isTv) add(Triple(Icons.Rounded.OpenWith, "Anordnen", 2))
                                 }
                                 fun act(i: Int) {
                                     poke++
@@ -1107,18 +1172,18 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
                                 ) {
                                     mains.forEach { (icon, label, i) ->
                                         if (i == 1) SplitSurprise(g, tall = false, Modifier, { act(1) }, { poke++; surpriseStyle(art) })
-                                        else Box(Modifier.testTag("bar_$label")) { Chip(icon, label, i == 0 && studio, g) { act(i) } }
+                                        else Box(Modifier.testTag("bar_$label")) { Chip(icon, label, i == 0 && studio, g, if (i == 0) controlsFocus else null) { act(i) } }
                                     }
                                 }
                             }
                         }
                         // bottom right: transport
                         if (!narrow) Row(Modifier.align(Alignment.BottomEnd).then(pill), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
-                            IconButton(onClick = { poke++; MediaHub.playPause() }) {
+                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Zurück") }
+                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.playPause() }) {
                                 Icon(if (st.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/Pause")
                             }
-                            IconButton(onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
+                            IconButton(modifier = Modifier.focusRing(), onClick = { poke++; MediaHub.next() }) { Icon(Icons.Rounded.SkipNext, "Weiter") }
                         }
                     }
                 }
@@ -1190,11 +1255,12 @@ private fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
 }
 
 @Composable
-private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, g: GlassColors, onClick: () -> Unit) {
+private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, active: Boolean, g: GlassColors, focus: FocusRequester? = null, onClick: () -> Unit) {
     val c = g.content
     Row(
         Modifier.clip(RoundedCornerShape(50))
             .background(if (active) c else c.copy(alpha = 0.1f))
+            .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .tap(onClick).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

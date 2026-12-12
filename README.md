@@ -4,7 +4,10 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk) (Android 8.0+)
+**APK herunterladen:** [`apk/Vinyla-v2.19.0.apk`](apk/Vinyla-v2.19.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
+
+> Hinweis: 2.19.0 ist mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
+> und „Mit Google anmelden“ klappt mit ihr erst, wenn ihr Schlüssel in Firebase eingetragen ist. Für Handy/Tablet bleibt deshalb vorerst [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -77,6 +80,7 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Mehrere Bilder auf einmal (neu in 2.13)** – im Bildauswähler gleich mehrere markieren; Laden im Hintergrund mit Ladekreis, zweiter Lese-Weg falls der erste scheitert, Meldung wie viele geklappt haben
 - **S Pen wie ein Finger (neu in 2.13)** – Stift-Berührungen (auch mit gedrückter Seitentaste) werden wie Finger behandelt: Knöpfe, Regler, Wischen und Scrollen
 - **Mit Google synchronisieren (neu in 2.14)** – in den Einstellungen „Mit Google anmelden“: Fotos, eigene Platten, Designs, Einstellungen und Statistik sind auf Handy und Tablet gleich; Änderungen gehen automatisch mit (Firebase, jeder sieht nur seine eigenen Daten). Beim ersten Anmelden wird zusammengeführt, nichts geht verloren
+- **Fernseher (neu in 2.19)** – läuft auf Google TV / Android TV (TCL, Philips, Sony …): eigener Startbildschirm-Eintrag, komplett mit der Fernbedienung steuerbar, siehe [Vinyla auf dem Fernseher](#vinyla-auf-dem-fernseher-neu-in-219)
 - **Lyrics wegwischen (neu in 2.14)** – Platte/Cover nach rechts wischen: Lyrics gleiten weg, die Platte wird groß; nach links: Lyrics kommen zurück
 - **Überrasch mich, geteilt (neu in 2.14)** – links „Überrasch mich“ ändert alles; rechts „Bild bleibt“ behält den Hintergrund – und passen die Farben schon zum Bild, auch die Farben, neu sind dann nur Schrift, Lyrics-Stil, Anordnung, Tonarm und Rahmen
 - **Knöpfe auf dem Handy (neu in 2.15)** – Tippen klappt jetzt auch, wenn der Finger beim Drücken leicht wackelt (vorher brach Android den Druck ab); zwei schnelle Taps auf einen Knopf werden nicht mehr als „5 s spulen“ gedeutet
@@ -197,6 +201,51 @@ Deko-Display: Albumcover als Plattenhülle, die Platte fährt heraus und dreht s
 - **Widgets** in 4 Größen (Platte · Player · Plattenspieler · Plattenhülle mit Cover) mit Steuerung, Fortschritt und drehender Platte.
 - **Statistik** – Songs & Hörzeit heute / 7 Tage / gesamt, Wochen-Diagramm, Top-Songs und Top-Künstler.
 - Komplett offline, keine Werbung, kein Tracking.
+
+## Vinyla auf dem Fernseher (neu in 2.19)
+
+Läuft auf Fernsehern mit **Google TV oder Android TV** – z. B. TCL, Philips, Sony, Xiaomi, Hisense, Nvidia Shield, Chromecast mit Google TV.
+Samsung (Tizen) und LG (webOS) können keine Android-Apps installieren und lassen keine App sehen, was eine andere spielt – dort geht es nicht.
+
+**So benutzt du es:** Musik in Spotify (o. ä.) auf dem Fernseher starten → Home-Taste → Vinyla öffnen. Die Musik läuft im Hintergrund
+weiter, der Ton kommt wie immer vom Fernseher. Spotify spielt im Hintergrund weiter; die YouTube-App auf dem Fernseher hält beim
+Verlassen meistens an (Sperre von YouTube).
+
+**Fernbedienung:**
+
+| Taste | Was passiert |
+|---|---|
+| OK | Knöpfe einblenden (weißer Rahmen = ausgewählt), dann mit den Pfeiltasten wandern, OK drückt |
+| ← / → | Lied zurück / weiter |
+| ↓ | mehr Lyrics: erst Platte mit Lyrics, dann nur Lyrics |
+| ↑ | weniger Lyrics: zurück zur Platte |
+| Zurück | Bereich bzw. Knöpfe schließen (sonst Vinyla verlassen) |
+| Menü-Taste oder Raster-Knopf | Menü mit Designs, Statistik, Einstellungen |
+
+Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernseher ausgeblendet: Plattenkiste, Teilen und „Anordnen“ (brauchen einen Finger).
+
+### Installieren auf dem Fernseher
+
+1. **Downloader installieren:** Im Google Play Store auf dem Fernseher nach **„Downloader“** (von AFTVnews) suchen und installieren.
+2. **Installieren aus unbekannten Quellen erlauben:**
+   *Einstellungen → System → Info* → **7× auf „Android TV OS-Build“** drücken (Entwickler-Modus an).
+   Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
+   (Je nach Hersteller heißen die Menüs etwas anders.)
+3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.19.0.apk`
+   → Go → nach dem Laden **Installieren**.
+4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
+   - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:
+     am Fernseher in den Entwickleroptionen **USB-Debugging** bzw. **Kabelloses Debugging** einschalten, dann am PC
+     ([Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)):
+     ```
+     adb connect <IP-des-Fernsehers>
+     adb shell cmd notification allow_listener app.vynl/app.vynl.music.MediaListenerService
+     ```
+     Danach braucht es den PC nie wieder.
+5. Spotify starten, Lied abspielen, zurück zu Vinyla – fertig.
+
+Dropbox-Links oder Google-Drive-Links klappen am Fernseher meist nicht, weil dort kein normaler Datei-Download möglich ist – deshalb der Weg über Downloader.
 
 ## Vinyla für Windows (PC / Laptop)
 

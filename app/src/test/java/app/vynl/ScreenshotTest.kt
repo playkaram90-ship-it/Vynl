@@ -39,6 +39,8 @@ import app.vynl.ui.StatsScreen
 import app.vynl.ui.VynlTheme
 import app.vynl.data.StatsStore
 import org.junit.Rule
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -131,6 +133,32 @@ class ScreenshotTest {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b)); save(b, "showcase_controls")
         }
+    }
+
+    /** Fernseher (1080p): first the plain record, then OK on the remote, then one step right with the arrow key. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    fun tvRemote() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.copy(showLyrics = false) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("tv_plain")
+        compose.activityRule.scenario.onActivity { a -> org.junit.Assert.assertTrue(app.vynl.ui.Tv.isTv(a)) }
+        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) }
+        compose.mainClock.advanceTimeBy(600)
+        shootNow("tv_controls")
+        // OK showed the buttons with "Gestalten" chosen, the arrow moved on to "Überrasch mich"
+        compose.onNode(androidx.compose.ui.test.hasTestTag("bar_Überrasch mich") and androidx.compose.ui.test.isFocused()).assertExists()
+        compose.activityRule.scenario.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
+        compose.mainClock.advanceTimeBy(1500)
+        shootNow("tv_lyrics")
     }
 
     private fun lyricsSample(): app.vynl.lyrics.LyricsState {

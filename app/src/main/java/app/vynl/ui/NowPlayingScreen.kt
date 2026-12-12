@@ -267,20 +267,26 @@ fun PermissionCard() {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
-            Button(onClick = {
-                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("Zugriff erlauben") }
+            val tv = androidx.compose.runtime.remember { Tv.isTv(context) }
+            var noScreen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            Button(onClick = { noScreen = !Tv.openNotificationAccess(context) }, modifier = Modifier.focusRing(RoundedCornerShape(50))) { Text("Zugriff erlauben") }
+            if (tv || noScreen) Text(
+                "Fernseher: Falls es den Schalter „Benachrichtigungszugriff“ nicht gibt, einmal vom PC aus freischalten " +
+                    "(Entwickleroptionen → USB- bzw. Netzwerk-Debugging an), dann am PC eingeben:\n" + Tv.adbCommand(context),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Text(
                 "Ausgegraut? Bei Apps außerhalb des Play Stores: App-Info öffnen → ⋮ oben rechts → „Eingeschränkte Einstellungen zulassen“, dann nochmal versuchen.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            OutlinedButton(onClick = {
+            OutlinedButton(modifier = Modifier.padding(top = 4.dp).focusRing(RoundedCornerShape(50)), onClick = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }, modifier = Modifier.padding(top = 4.dp)) { Text("App-Info öffnen") }
+            }) { Text("App-Info öffnen") }
         }
     }
 }

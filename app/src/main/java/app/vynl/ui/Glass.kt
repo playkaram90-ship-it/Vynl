@@ -17,6 +17,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.composed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
@@ -81,8 +88,23 @@ fun GlassSlider(
     val cb = androidx.compose.runtime.rememberUpdatedState(onChange)
     val r = androidx.compose.runtime.rememberUpdatedState(range)
     val valueState = androidx.compose.runtime.rememberUpdatedState(value)
+    // TV remote: arrow left / right move the knob in small steps, the ring shows which slider is chosen
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.foundation.Canvas(
         modifier.fillMaxWidth().height(40.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { e ->
+                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
+                val step = (r.value.endInclusive - r.value.start) / 20f
+                val dir = when (e.key) {
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> -1f
+                    androidx.compose.ui.input.key.Key.DirectionRight -> 1f
+                    else -> return@onKeyEvent false
+                }
+                cb.value((valueState.value + dir * step).coerceIn(r.value.start, r.value.endInclusive))
+                true
+            }
+            .focusable()
             .pointerInput(Unit) {
                 // Touch anywhere on the slider - on the knob or further along - and move sideways: the knob follows
                 // the finger / S Pen from where it is (no need to hit the small knob). A short tap jumps there.
@@ -129,6 +151,8 @@ fun GlassSlider(
         val y = size.height / 2
         val x = knob + f * (size.width - 2 * knob)
         val th = 5.dp.toPx()
+        if (focused) drawRoundRect(g.content.copy(alpha = 0.9f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
         drawRoundRect(g.content.copy(alpha = 0.16f), androidx.compose.ui.geometry.Offset(knob, y - th / 2),
             androidx.compose.ui.geometry.Size(size.width - 2 * knob, th), androidx.compose.ui.geometry.CornerRadius(th / 2))
         drawRoundRect(g.content.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(knob, y - th / 2),
@@ -196,7 +220,7 @@ fun Modifier.panelWidth(max: androidx.compose.ui.unit.Dp): Modifier = this.width
 fun Modifier.tap(onClick: () -> Unit): Modifier = composed {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val cb = androidx.compose.runtime.rememberUpdatedState(onClick)
-    clickable {
+    focusRing(RoundedCornerShape(14.dp)).clickable {
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         cb.value()
     }

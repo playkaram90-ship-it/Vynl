@@ -104,7 +104,7 @@ fun SettingsScreen() {
                     Text("Einrichtung abschließen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (!st.hasPermission) {
                         Text("Vinyla muss sehen dürfen, welcher Song läuft.")
-                        Button(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                        Button(onClick = { Tv.openNotificationAccess(context) }) {
                             Text("Musik-Erkennung erlauben")
                         }
                     }

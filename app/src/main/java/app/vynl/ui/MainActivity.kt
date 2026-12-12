@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -94,7 +95,9 @@ class MainActivity : ComponentActivity() {
             VynlTheme {
                 val settings by Prefs.settings.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
-                var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart || askShowcase) }
+                val isTv = remember { Tv.isTv(this@MainActivity) }
+                // TV: always straight to the record - the menu is one press of OK (then the grid button) away
+                var showcase by rememberSaveable { mutableStateOf(Prefs.settings.value.showcaseOnStart || askShowcase || isTv) }
                 val ask by showcaseAsk.collectAsStateWithLifecycle()
                 LaunchedEffect(ask) { if (ask > 0) showcase = true }
                 val view = LocalView.current
@@ -109,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     }
                     view.keepScreenOn = showcase
                     requestedOrientation = when {
-                        !showcase -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        isTv || !showcase -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         settings.orientation == Orientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         settings.orientation == Orientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                         else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
