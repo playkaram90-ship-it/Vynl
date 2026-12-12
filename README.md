@@ -4,13 +4,53 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.31.0.apk`](apk/Vinyla-v2.31.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
+**APK herunterladen:** [`apk/Vinyla-v3.0.0.apk`](apk/Vinyla-v3.0.0.apk) (Android 8.0+ – **eine APK für Handy, Tablet und Fernseher** mit Google TV / Android TV)
 
-**Handy/Tablet:** [`apk/Vinyla-Handy-v2.31.0.apk`](apk/Vinyla-Handy-v2.31.0.apk) – mit dem neuen festen Vinyla-Schlüssel.
-Einmalig: alte Vinyla vom Handy löschen, dann installieren (danach gehen Updates wieder ganz normal drüber).
+**PC / Laptop (Windows):** [`pc/Vinyla-PC-2.0.zip`](pc/Vinyla-PC-2.0.zip) – entpacken, `Vinyla.exe` starten.
 
-> Hinweis: 2.19 und neuer sind mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
-> und „Mit Google anmelden“ klappt mit ihr erst, wenn ihr Schlüssel in Firebase eingetragen ist. Für Handy/Tablet bleibt deshalb vorerst [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
+> 3.0.0 ist mit dem festen Vinyla-Schlüssel signiert. Wer bisher die **Handy-Version 2.31 (Vinyla-Handy)** hatte: einfach drüber installieren.
+> Am **Fernseher** (bisher Vinyla-v2.31.0) und auf Geräten mit 2.18.1 oder 2.19–2.31 ohne „Handy“: alte Vinyla **einmal deinstallieren**, dann 3.0.0 installieren –
+> danach gehen Updates wieder normal drüber. Für ganz alte Handys bleibt [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
+
+## Neu in 3.0 – „Liquid Glass“
+
+<p>
+<img src="docs/v3_devices_dialog_tablet.png" width="560">
+<img src="docs/v3_devices_tv.png" width="560">
+</p>
+<p>
+<img src="docs/v3_vibes_settings_warm.png" width="560">
+<img src="docs/v3_vibe_arabic.png" width="560">
+</p>
+<p>
+<img src="docs/v3_vibe_minimal_glass.png" width="560">
+<img src="docs/v3_living_room_tv.png" width="560">
+</p>
+<p>
+<img src="docs/v3_widget_lyrics_glass.png" width="380">
+<img src="docs/v3_console_panel.png" width="190">
+<img src="docs/v3_song_title_custom.png" width="560">
+</p>
+
+- **Geräte verbinden** – alle Vinyla im selben WLAN finden sich von selbst: Handy, Android-Tablet, Fernseher und PC.
+  Jedes Gerät kann jedes andere steuern: Play/Pause, Lied weiter/zurück (auch per Wisch übers Cover), 10 s spulen,
+  an eine Stelle springen. **Stil schicken** (einmal) oder **live mitschicken** (jede Änderung geht sofort rüber).
+  **Musik überall:** läuft am Laptop ein Lied, dreht es sich auch auf dem Handy als Platte – Tasten steuern dann den Laptop.
+  Verbindet sich ein Gerät, leuchtet der Bildschirmrand kurz auf („Laptop ist verbunden“). Am Fernseher komplett mit der
+  Fernbedienung (Pfeile, OK, Zurück, sichtbarer Rahmen). Die alte Handy↔TV-Verbindung geht weiter.
+  Ein echtes iPad geht nicht (keine Android-App), Android-Tablets schon.
+- **Stimmungen** – vier fertige Welten mit einem Tipp: *Liquid Night*, *Warm Vinyl*, *Kalligrafie* (Gold, Samt, arabische Schrift),
+  *Minimal Glass*. Platte, Hintergrund, Lyrics, Uhr und Musik-Licht passen zusammen; wandern über Google-Sync mit.
+- **Liquid-Glass-Design** – schwebende Glas-Konsole, Glas-Panels mit Lichtkante, Einstellungen im iOS-Stil mit Live-Vorschau,
+  weiche Feder-Animationen, Zoom-Übergang zwischen Menü und Deko-Modus.
+- **Deko-Modus** – Knöpfe als Klassisch, Mini-Pille, Frei oder Unsichtbar; neue Platten-Materialien und ein echter Tonarm.
+- **Bewegte Hintergründe** – eigenes Video oder GIF, „Farbfluss“ (weiche Farbwolken aus dem Cover).
+- **Lyrics** – Tiefenschärfe (Zeilen außerhalb verschwimmen), bessere arabische Schrift und Rechts-nach-links, Untertitel- und Poster-Layout.
+- **Lyrics teilen als Bild** wie bei Spotify: 1–7 Zeilen aussuchen, Farbe, Schrift und Format (9:16 Story) anpassen.
+- **Songtitel frei gestalten** – eigene Farbe oder Verlauf, Schrift (auch arabisch) und Größe.
+- **Musik-Licht „Haarlinie“** – ein feiner Leuchtring um die Platte.
+- **Glas-Widget** – das Lyrics-Widget gibt es jetzt auch als durchsichtiges Glas.
+- **Wohnzimmer-Layout** – groß und ruhig für Fernseher und Beamer.
 
 <p>
 <img src="docs/backgrounds.png" width="760">
@@ -282,7 +322,7 @@ Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernse
    Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
    (Je nach Hersteller heißen die Menüs etwas anders.)
 3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
-   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.31.0.apk`
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v3.0.0.apk`
    → Go → nach dem Laden **Installieren**.
 4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
    - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:
@@ -299,7 +339,7 @@ Dropbox-Links oder Google-Drive-Links klappen am Fernseher meist nicht, weil dor
 
 ## Vinyla für Windows (PC / Laptop)
 
-Fertig zum Weitergeben: [`pc/Vinyla-PC-1.0.zip`](pc/Vinyla-PC-1.0.zip) – entpacken, `Vinyla.exe` starten, fertig (Anleitung liegt bei).
+Fertig zum Weitergeben: [`pc/Vinyla-PC-2.0.zip`](pc/Vinyla-PC-2.0.zip) – entpacken, `Vinyla.exe` starten, fertig (Anleitung liegt bei).
 
 - **Musik-Verbindung ohne Login:** Vinyla liest die Windows-Mediensteuerung („Wird gerade wiedergegeben“ im Lautstärke-Fenster).
   Damit klappen die Spotify-App, YouTube und YouTube Music in Chrome/Edge/Firefox/Opera/Brave, Apple Music, Deezer, TIDAL, VLC usw.
@@ -307,7 +347,10 @@ Fertig zum Weitergeben: [`pc/Vinyla-PC-1.0.zip`](pc/Vinyla-PC-1.0.zip) – entpa
 - **Gleiche Optik wie auf Android:** alle Platten (gleiche IDs), Hintergründe, 11 Lyrics-Stile, Uhr mit Effekten, Nachtuhr
   (Doppelklick auf die Uhr), Musik-Licht, Glas-Effekte, Layout, Tempo, eigene Platten und eigenes Hintergrundbild.
 - **Looks** wandern per `VINYLA1:`-Code zwischen PC und Handy/Tablet (gleiche Einstellungs-Namen).
-- Tasten: Leertaste, ←/→, F (Vollbild), L, S (Studio), U, N, Esc.
+- **Geräte verbinden (neu in 2.0):** Taste G – Handy, Tablet und Fernseher steuern, Stil schicken, „Musik überall“.
+  Beim ersten Start fragt Windows nach dem Netzwerk → **Zulassen**, sonst findet niemand den PC.
+- **Stimmungen, Haarlinie, Wohnzimmer-Layout, eigener Songtitel (neu in 2.0)** – wie auf Android.
+- Tasten: Leertaste, ←/→, F (Vollbild), L, S (Studio), U, N, G (Geräte), Esc.
 - Nicht am PC: Google-Sync, Widgets, Plattenregal/Statistik.
 
 Technik: `desktop/` – kleines WinForms-Fenster mit WebView2 (Edge-Engine), die Oberfläche (`desktop/web/`) steckt in der exe.
@@ -329,7 +372,7 @@ Zum Ausprobieren ohne Windows: `desktop/web` mit einem lokalen Webserver öffnen
 ./gradlew assembleRelease   # braucht Android SDK 35 (ANDROID_HOME oder local.properties)
 ```
 
-Ohne `keystore.properties` wird das Release mit dem Debug-Schlüssel signiert.
+Signiert wird mit dem festen Vinyla-Schlüssel (`vinyla-release.jks` + `keystore.properties`, nicht im Repo).
 Screenshot-Tests (Robolectric): `./gradlew testDebugUnitTest` → Bilder in `app/build/screens/`.
 
 Technik: Kotlin, Jetpack Compose (Material 3), `NotificationListenerService` + `MediaSessionManager` für die
