@@ -147,20 +147,18 @@ object MediaHub {
         if (!::app.isInitialized || !hasNotificationAccess()) return listOf("Kein Benachrichtigungszugriff – Vinyla sieht keine Musik-Apps.")
         val msm = app.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
         val list = try { msm.getActiveSessions(ComponentName(app, MediaListenerService::class.java)) } catch (_: SecurityException) { return listOf("Zugriff verweigert") }
-        if (list.isEmpty()) return listOf("Keine Musik-App meldet sich gerade.")
-        return list.map { c ->
-            val st = when (c.playbackState?.state) {
-                PlaybackState.STATE_PLAYING -> "spielt"
-                PlaybackState.STATE_BUFFERING -> "lädt"
-                PlaybackState.STATE_PAUSED -> "Pause"
-                PlaybackState.STATE_STOPPED -> "gestoppt"
-                null -> "kein Status"
-                else -> "Status ${c.playbackState?.state}"
-            }
+        if (list.isEmpty() && seen.isEmpty()) return listOf("Keine Musik-App meldet sich gerade.")
+        val current = list.map { c ->
+            val st = stateName(c)
             val title = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: c.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "–"
             val mark = if (c.sessionToken == controller?.sessionToken) "▶ " else "   "
             "$mark${appLabel(c.packageName)} (${c.packageName}): $st · $title"
         }
+        val t = SystemClock.elapsedRealtime()
+        val earlier = seen.entries.sortedByDescending { it.value.first }.map { (pkg, v) ->
+            "${appLabel(pkg)} ($pkg): ${v.second} · ${v.third} – vor ${(t - v.first) / 1000} s"
+        }
+        return current + (if (earlier.isEmpty()) emptyList() else listOf("", "In der letzten Stunde gesehen:") + earlier)
     }
 
     private fun MediaController.isPlayingNow(): Boolean {
@@ -337,6 +335,34 @@ object MediaHub {
         followLyrics()
         SongQueue.onTick(app, _state.value)
         if (n % 5 == 0 && (!s.isPlaying || controller == null)) refresh()
+        if (n % 3 == 0) remember()
+    }
+
+    /** Every music app seen in the last hour: package -> (last seen, state, title). Also while another app is in front. */
+    private val seen = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, String>>()
+
+    private fun remember() {
+        if (!::app.isInitialized || !hasNotificationAccess()) return
+        val msm = app.getSystemService(MediaSessionManager::class.java) ?: return
+        val list = try { msm.getActiveSessions(ComponentName(app, MediaListenerService::class.java)) } catch (_: Exception) { return }
+        val now = SystemClock.elapsedRealtime()
+        list.forEach { c ->
+            val title = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "–"
+            val old = seen[c.packageName]
+            // keep "spielt" for a while: that's the interesting part
+            if (c.isPlayingNow() || old == null || old.second != "spielt" || now - old.first > 60_000)
+                seen[c.packageName] = Triple(now, stateName(c), title)
+        }
+        seen.entries.removeIf { now - it.value.first > 3_600_000 }
+    }
+
+    private fun stateName(c: MediaController) = when (c.playbackState?.state) {
+        PlaybackState.STATE_PLAYING -> "spielt"
+        PlaybackState.STATE_BUFFERING -> "lädt"
+        PlaybackState.STATE_PAUSED -> "Pause"
+        PlaybackState.STATE_STOPPED -> "gestoppt"
+        null -> "kein Status"
+        else -> "Status ${c.playbackState?.state}"
     }
 
     // ---- Controls ----

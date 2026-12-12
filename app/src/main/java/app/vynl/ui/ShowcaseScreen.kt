@@ -3,6 +3,7 @@ package app.vynl.ui
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
@@ -1108,6 +1109,11 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
                             if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
+                            // TV: open YouTube, Vinyla lies on top as soon as a song plays there
+                            if (isTv && TvOverlay.youtubeInstalled(context)) IconButton(modifier = Modifier.focusRing(), onClick = {
+                                if (!TvOverlay.canShow(context)) android.widget.Toast.makeText(context, "Erst erlauben: Menü → Einstellungen → Fernseher", android.widget.Toast.LENGTH_LONG).show()
+                                else TvOverlay.startYoutube(context)
+                            }) { Icon(Icons.Rounded.SmartDisplay, "YouTube mit Vinyla starten") }
                             if (settings.showLyrics) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
                             if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
                             IconButton(modifier = Modifier.focusRing(), onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }

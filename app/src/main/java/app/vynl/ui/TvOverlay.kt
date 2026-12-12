@@ -23,6 +23,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.vynl.data.Prefs
 import app.vynl.music.MediaHub
+import kotlinx.coroutines.launch
 
 /**
  * "Über YouTube legen" for the TV.
@@ -50,6 +51,48 @@ object TvOverlay {
     )
 
     val isShowing get() = root != null
+
+    /** YouTube apps for the TV, the first one installed is opened by "YouTube mit Vinyla starten". */
+    private val youtubeApps = listOf("com.google.android.youtube.tvmusic", "com.google.android.youtube.tv", "com.google.android.youtube")
+
+    fun youtubeInstalled(context: Context) = youtubeApps.any { launchFor(context, it) != null }
+
+    private fun launchFor(context: Context, pkg: String) =
+        context.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: context.packageManager.getLaunchIntentForPackage(pkg)
+
+    private var armedUntil = 0L
+    private var armJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * "YouTube mit Vinyla starten": opens YouTube; as soon as a song plays there (within 15 minutes),
+     * Vinyla lies on top by itself - YouTube never has to be left, so it never stops.
+     */
+    fun startYoutube(context: Context): Boolean {
+        val app = context.applicationContext
+        val launch = youtubeApps.firstNotNullOfOrNull { launchFor(app, it) } ?: return false
+        armedUntil = SystemClock.elapsedRealtime() + 15 * 60_000
+        armJob?.cancel()
+        val startedAt = SystemClock.elapsedRealtime()
+        armJob = kotlinx.coroutines.MainScope().launch {
+            // poll a little: the music session of YouTube is checked every second
+            while (SystemClock.elapsedRealtime() < armedUntil) {
+                MediaHub.refresh()
+                val st = MediaHub.state.value
+                val pkg = st.packageName
+                if (st.isPlaying && pkg != null && pkg != app.packageName && MediaHub.lastPlayingAt > startedAt + 1_000 && canShow(app)) {
+                    kotlinx.coroutines.delay(2_500) // let YouTube settle on the song first
+                    if (MediaHub.state.value.isPlaying) { show(app); break }
+                }
+                kotlinx.coroutines.delay(1_000)
+            }
+            armedUntil = 0L
+        }
+        app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    /** True while Vinyla waits for a YouTube song to start. */
+    val waitingForYoutube get() = SystemClock.elapsedRealtime() < armedUntil
 
     /** Only for tests. */
     internal val viewForTest: android.view.View? get() = root

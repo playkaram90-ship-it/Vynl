@@ -186,6 +186,10 @@ fun SettingsScreen() {
                     "Fernbedienung dann: OK = Pause, ←/→ = Lied, ↓/↑ = Lyrics, Zurück = Vinyla weg.") {
                 Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
             }
+            if (TvOverlay.youtubeInstalled(context)) Item(Icons.Rounded.MusicNote, "YouTube mit Vinyla starten",
+                "Öffnet YouTube. Such dein Lied aus – sobald es spielt, legt sich Vinyla von selbst darüber. YouTube nicht verlassen.") {
+                Button(onClick = { TvOverlay.startYoutube(context) }, enabled = overlayOk) { Text("Starten") }
+            }
             // which music apps Vinyla can see - shows at once whether YouTube reports what it plays
             var report by remember { mutableStateOf(MediaHub.sessionsReport()) }
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); report = MediaHub.sessionsReport() } }
@@ -380,7 +384,7 @@ private fun CloudSyncCard() {
                 if (cs.busy || working) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             if (cs.signedIn) {
-                val last = if (cs.lastSync > 0) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(cs.lastSync)) else "–"
+                val last = if (cs.lastSync > 0) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, java.util.Locale.GERMAN).format(java.util.Date(cs.lastSync)) else "–"
                 Text("Zuletzt abgeglichen: $last · Änderungen gehen automatisch mit", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.Button(onClick = { app.vynl.data.CloudSync.syncNow() }, enabled = !cs.busy) { Text("Jetzt abgleichen") }

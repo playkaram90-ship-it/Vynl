@@ -4,7 +4,7 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.21.1.apk`](apk/Vinyla-v2.21.1.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
+**APK herunterladen:** [`apk/Vinyla-v2.22.0.apk`](apk/Vinyla-v2.22.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
 
 > Hinweis: 2.19 und neuer sind mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
 > und „Mit Google anmelden“ klappt mit ihr erst, wenn ihr Schlüssel in Firebase eingetragen ist. Für Handy/Tablet bleibt deshalb vorerst [`apk/Vinyla-v2.18.1.apk`](apk/Vinyla-v2.18.1.apk).
@@ -211,6 +211,10 @@ Samsung (Tizen) und LG (webOS) können keine Android-Apps installieren und lasse
 Der Ton kommt wie immer vom Fernseher.
 
 - **Spotify** spielt im Hintergrund weiter, Vinyla ist ganz normal vorne.
+- **YouTube / YouTube Music – am besten so (neu in 2.22):** In Vinyla OK drücken → Knopf **„YouTube mit Vinyla starten“** (oben rechts)
+  oder *Einstellungen → Fernseher → Starten*. YouTube geht auf, du suchst dein Lied aus, und sobald es spielt, legt sich Vinyla von selbst
+  darüber – YouTube muss nie verlassen werden, also stoppt auch nichts. Unter *Einstellungen → Fernseher → Erkannte Musik-Apps* steht,
+  welche Musik-Apps Vinyla sieht (auch die der letzten Stunde).
 - **YouTube / YouTube Music (neu in 2.20):** Die YouTube-App stoppt, sobald eine andere App vorne ist. Vinyla merkt das, holt YouTube sofort
   zurück, lässt es weiterspielen und **legt sich darüber**. Fernbedienung dann: OK = Pause, ←/→ = Lied (2× schnell = 5 s spulen), ↓/↑ = Lyrics, **Zurück = Vinyla weg**
   (YouTube ist wieder zu sehen). Braucht einmal die Erlaubnis „Über anderen Apps einblenden“ (*Einstellungen → Fernseher*);
@@ -239,7 +243,7 @@ Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernse
    Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
    (Je nach Hersteller heißen die Menüs etwas anders.)
 3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
-   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.21.1.apk`
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.22.0.apk`
    → Go → nach dem Laden **Installieren**.
 4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
    - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:

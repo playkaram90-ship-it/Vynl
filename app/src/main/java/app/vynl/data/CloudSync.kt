@@ -283,7 +283,7 @@ object CloudSync {
         val n = (bytes.size + CHUNK - 1) / CHUNK
         for (i in 0 until maxOf(n, 1)) {
             val part = bytes.copyOfRange(i * CHUNK, minOf(bytes.size, (i + 1) * CHUNK))
-            blob(uid, hash).collection("c").document("%04d".format(i)).set(mapOf("d" to Blob.fromBytes(part))).await()
+            blob(uid, hash).collection("c").document(String.format(java.util.Locale.ROOT, "%04d", i)).set(mapOf("d" to Blob.fromBytes(part))).await()
         }
         // written last: a blob counts as there only when all its pieces are
         blob(uid, hash).set(mapOf("n" to maxOf(n, 1), "size" to bytes.size)).await()

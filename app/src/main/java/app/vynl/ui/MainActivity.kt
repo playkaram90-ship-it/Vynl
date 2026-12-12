@@ -92,6 +92,9 @@ class MainActivity : ComponentActivity() {
         val askShowcase = intent?.getBooleanExtra(EXTRA_SHOWCASE, false) == true
         enableEdgeToEdge()
         setContent {
+            // Vinyla speaks German: on a phone/TV set to Arabic the menus would otherwise be mirrored
+            // (punctuation at the start of lines, buttons swapped)
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
             VynlTheme {
                 val settings by Prefs.settings.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -148,6 +151,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

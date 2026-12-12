@@ -64,7 +64,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit, d
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Timing", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         TextButton(onClick = { LyricsRepo.shift(-500); off = LyricsRepo.offset }) { Text("− früher") }
-                        Text("%+.1f s".format(off / 1000f), style = MaterialTheme.typography.labelMedium)
+                        Text(String.format(java.util.Locale.GERMAN, "%+.1f s", off / 1000f), style = MaterialTheme.typography.labelMedium)
                         TextButton(onClick = { LyricsRepo.shift(500); off = LyricsRepo.offset }) { Text("später +") }
                     }
                 }
@@ -90,7 +90,7 @@ fun LyricsSearchDialog(title: String?, artist: String?, onDismiss: () -> Unit, d
                                     Column(Modifier.weight(1f)) {
                                         Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            "${c.artist} · ${c.durationSec / 60}:${"%02d".format(c.durationSec % 60)}",
+                                            "${c.artist} · ${c.durationSec / 60}:${String.format(java.util.Locale.ROOT, "%02d", c.durationSec % 60)}",
                                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
