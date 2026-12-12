@@ -21,7 +21,7 @@ export const SCHEMA = {
   // only on the PC
   'pc.awake': ['b', true], 'pc.idleClock': ['i', 0], 'pc.startFull': ['b', false], 'pc.topmost': ['b', false], 'pc.hint': ['b', true],
   // the control bar: AUTO = hides when the mouse rests, PILL = stays faintly, FREE = stays and can be dragged anywhere
-  'pc.bar': ['s', 'AUTO'], 'pc.barX': ['f', 0.5], 'pc.barY': ['f', 0.88],
+  'pc.bar': ['s', 'AUTO'], 'pc.barScale': ['f', 1], 'pc.barX': ['f', 0.5], 'pc.barY': ['f', 0.88],
   // part of the own video that plays (ms, end 0 = to the end)
   'pc.vStart': ['i', 0], 'pc.vEnd': ['i', 0],
 };

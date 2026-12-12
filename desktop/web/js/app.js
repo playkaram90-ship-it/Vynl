@@ -48,7 +48,7 @@ app.setMany = (o) => {
   St.saveSettings(S);
   if ('pc.awake' in o) send('awake', { on: !!S['pc.awake'] });
   if ('pc.topmost' in o) send('topmost', { on: !!S['pc.topmost'] });
-  if ('pc.bar' in o || 'pc.barX' in o) applyBarMode();
+  if ('pc.bar' in o || 'pc.barX' in o || 'pc.barScale' in o) applyBarMode();
   effective();
   app.studio?.refresh();
   app.onSettings?.(); // "Stil live mitschicken" to another device
@@ -673,6 +673,10 @@ function applyBarMode() {
   const m = S['pc.bar'] || 'AUTO';
   document.body.classList.toggle('bar-pill', m === 'PILL');
   document.body.classList.toggle('bar-free', m === 'FREE');
+  // size: zoom the contents (zooming the bar itself would also move its free position)
+  const z = String(Math.min(1.3, Math.max(0.6, S['pc.barScale'] || 1)));
+  for (const c of bar.children) c.style.zoom = z;
+  bar.style.padding = `calc(var(--dock-pad) * ${z})`;
   bar.style.left = m === 'FREE' ? (S['pc.barX'] * 100) + '%' : '';
   bar.style.top = m === 'FREE' ? (S['pc.barY'] * 100) + '%' : '';
 }

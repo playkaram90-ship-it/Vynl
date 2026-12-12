@@ -261,7 +261,7 @@ export function initStudio(app) {
         grid.append(b);
       }
       const s = sec('Aktuellen Look speichern');
-      hint(s, 'Ein Look merkt sich alles: Platte, Hintergrund, Lyrics-Stil, Uhr, Licht und Layout. Teilen geht mit einem Code – der funktioniert auch in der Vinyla-App auf Handy und Tablet.');
+      hint(s, 'Ein Look merkt sich alles: Platte, Hintergrund, Lyrics-Stil, Uhr, Licht und Layout – so viele, wie du willst. Später ▶ = alles mit einem Klick zurück, ⟳ = deine jetzigen Änderungen in den Look speichern. Teilen geht mit einem Code – der funktioniert auch in der Vinyla-App auf Handy und Tablet.');
       const row = h('div', 'row'); row.style.marginTop = '10px';
       const name = h('input'); name.type = 'text'; name.placeholder = 'Name, z. B. Sommerabend';
       row.append(name); s.append(row);
@@ -278,6 +278,11 @@ export function initStudio(app) {
         row2.append(ln);
         const mini = (t, tip, fn) => { const b = h('button', 'mini', t); b.title = tip; b.onclick = fn; row2.append(b); };
         mini('▶', 'Anwenden', () => applyLook(look));
+        mini('⟳', 'Jetzigen Stand in diesen Look speichern', () => {
+          if (!confirm(`Jetzigen Stand in „${look.name}" speichern?`)) return;
+          const fresh = { ...St.snapshot(S, app.design(), look.name), id: look.id };
+          St.saveLooks(St.loadLooks().map((x) => (x.id === look.id ? fresh : x))); app.toast(`„${look.name}" aktualisiert ✓`); render();
+        });
         mini('⧉', 'Code kopieren', async () => { const code = await St.encodeLook(look); await copy(code); app.toast('Code kopiert – schick ihn per WhatsApp & Co. ✓'); });
         mini('⤓', 'Als Datei speichern', async () => send('saveText', { name: look.name.replace(/[\\/:*?"<>|]/g, '_') + '.vinyla', text: await St.encodeLook(look) }));
         mini('✕', 'Löschen', () => { if (confirm(`„${look.name}" löschen?`)) { St.saveLooks(St.loadLooks().filter((x) => x.id !== look.id)); render(); } });
@@ -322,6 +327,7 @@ export function initStudio(app) {
       const lb = chips('Leiste unten', { AUTO: 'Blendet sich aus', PILL: 'Bleibt leise da', FREE: 'Frei verschiebbar' }, 'pc.bar');
       hint(lb, S['pc.bar'] === 'FREE' ? 'Leiste an einer freien Stelle (nicht auf einem Knopf) packen und hinziehen – in der Nähe vom Rand oder der Mitte rastet sie ein.'
         : S['pc.bar'] === 'PILL' ? 'Wenn die Maus ruht, wird die Leiste fast durchsichtig statt zu verschwinden.' : 'Wenn die Maus ruht, verschwindet die Leiste – Maus bewegen holt sie zurück.');
+      lb.append(slider('Größe der Leiste', 'pc.barScale', 0.6, 1.3, 0.05));
       const k = sec('Tasten');
       const keys = h('div', 'help');
       keys.innerHTML = '<b>Leertaste</b> Play/Pause · <b>← →</b> 10 s spulen · <b>F</b> Vollbild · <b>L</b> Lyrics · <b>S</b> Studio · <b>U</b> Überrasch mich · <b>N</b> Nachtuhr · <b>Esc</b> zurück<br>Doppelklick: auf die Uhr = Nachtuhr, sonst Vollbild';

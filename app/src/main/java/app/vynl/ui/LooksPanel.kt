@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var current by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<String?>(null) }
+    var confirmUpdate by remember { mutableStateOf<String?>(null) }
     fun received(look: Look?) {
         if (look == null) { Toast.makeText(context, "Kein Vinyla-Stil gefunden", Toast.LENGTH_SHORT).show(); return }
         Looks.addReceived(context, look); Looks.apply(context, look); current = look.id
@@ -79,12 +81,13 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
         Modifier.panelWidth(380.dp).glass(g, RoundedCornerShape(26.dp)).blockParentGestures().panelScroll().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // four finished moods, one tap each
-        val vibeSettings by app.vynl.data.Prefs.settings.collectAsStateWithLifecycle()
-        Text("Stimmungen", style = MaterialTheme.typography.titleSmall, color = g.content)
-        VibeTiles(vibeSettings) { onInteract() }
-        Text("Deine Stile", style = MaterialTheme.typography.titleSmall, color = g.content, modifier = Modifier.padding(top = 6.dp))
-        Text("Platte, Farben, Lyrics, Uhr, Licht und Anordnung zusammen merken – und an Freunde schicken.", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Text("Deine Stile", style = MaterialTheme.typography.titleSmall, color = g.content)
+        Text(
+            "1. Alles so einstellen, wie es dir gefällt – Platte, Farben, Hintergrund (auch dein Foto), Lyrics, Uhr, Licht, Anordnung.\n" +
+                "2. Namen eingeben und speichern. So viele Stile, wie du willst.\n" +
+                "3. Später: Stil antippen = alles ist mit einem Tipp wieder da.",
+            color = g.subtle, style = MaterialTheme.typography.labelMedium,
+        )
         // name + save
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(g.content.copy(alpha = 0.09f)).padding(horizontal = 14.dp, vertical = 11.dp)) {
@@ -114,15 +117,32 @@ fun LooksPanel(art: Bitmap?, g: GlassColors, onInteract: () -> Unit) {
             "Noch keine Stile. Gestalte alles so, wie es dir gefällt, gib ihm einen Namen und tipp auf Speichern.",
             color = g.subtle, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp),
         )
+        if (looks.isNotEmpty()) Text(
+            "Etwas geändert? Der Kreis-Pfeil beim Stil speichert den jetzigen Stand in diesen Stil.",
+            color = g.subtle, style = MaterialTheme.typography.labelSmall,
+        )
         looks.forEach { look ->
-            LookRow(look, art, look.id == current, confirmDelete == look.id, g,
-                onApply = { onInteract(); Looks.apply(context, look); current = look.id; confirmDelete = null },
+            LookRow(look, art, look.id == current, confirmDelete == look.id, confirmUpdate == look.id, g,
+                onApply = { onInteract(); Looks.apply(context, look); current = look.id; confirmDelete = null; confirmUpdate = null },
                 onShare = { onInteract(); share(context, look) },
+                onUpdate = {
+                    onInteract(); confirmDelete = null
+                    if (confirmUpdate == look.id) {
+                        Looks.update(context, look.id)?.let { current = it.id }
+                        Toast.makeText(context, "„${look.name}“ aktualisiert", Toast.LENGTH_SHORT).show()
+                        confirmUpdate = null
+                    } else confirmUpdate = look.id
+                },
                 onDelete = {
-                    onInteract()
+                    onInteract(); confirmUpdate = null
                     if (confirmDelete == look.id) { Looks.delete(context, look.id); confirmDelete = null } else confirmDelete = look.id
                 })
         }
+        // four finished moods to start from, one tap each
+        val vibeSettings by app.vynl.data.Prefs.settings.collectAsStateWithLifecycle()
+        Text("Fertige Stimmungen", style = MaterialTheme.typography.titleSmall, color = g.content, modifier = Modifier.padding(top = 8.dp))
+        Text("Zum Ausprobieren – danach nach Lust ändern und als eigenen Stil speichern.", color = g.subtle, style = MaterialTheme.typography.labelSmall)
+        VibeTiles(vibeSettings) { onInteract() }
     }
 }
 
@@ -133,7 +153,10 @@ private fun save(context: Context, name: String, count: Int, done: (String) -> U
 }
 
 @Composable
-private fun LookRow(look: Look, art: Bitmap?, active: Boolean, askDelete: Boolean, g: GlassColors, onApply: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
+private fun LookRow(
+    look: Look, art: Bitmap?, active: Boolean, askDelete: Boolean, askUpdate: Boolean, g: GlassColors,
+    onApply: () -> Unit, onShare: () -> Unit, onUpdate: () -> Unit, onDelete: () -> Unit,
+) {
     // a little record in the look's design, so you recognise it at a glance
     val disc = remember(look.id, art) {
         val d = look.designOrNull() ?: DesignStore.find(look.settings.optJSONObject("design")?.optString("v") ?: "")
@@ -149,7 +172,18 @@ private fun LookRow(look: Look, art: Bitmap?, active: Boolean, askDelete: Boolea
         else Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF151515)))
         Column(Modifier.weight(1f)) {
             Text(look.name, color = g.content, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (active) "Ist an  ·  ${look.summary()}" else look.summary(), color = g.subtle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(when {
+                askUpdate -> "Nochmal tippen = jetzt hier speichern"
+                askDelete -> "Nochmal tippen = löschen"
+                active -> "Ist an  ·  ${look.summary()}"
+                else -> look.summary()
+            }, color = if (askUpdate || askDelete) g.content else g.subtle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(if (askUpdate) Color(0xFF30A46C) else Color.Transparent).tap(onUpdate).testTag("lookUpdate"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Sync, if (askUpdate) "Wirklich speichern" else "Jetzigen Stand hier speichern", tint = if (askUpdate) Color.White else g.content, modifier = Modifier.size(20.dp))
         }
         Box(Modifier.size(40.dp).clip(CircleShape).tap(onShare).testTag("lookShare"), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Share, "Teilen", tint = g.content, modifier = Modifier.size(20.dp))

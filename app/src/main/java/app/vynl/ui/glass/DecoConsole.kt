@@ -125,11 +125,11 @@ fun DecoTransport(
     showTimes: Boolean = true,
     top: (@Composable () -> Unit)? = null,
 ) {
-    val k = scale.coerceIn(0.7f, 1.4f)
+    val k = scale.coerceIn(0.6f, 1.4f)
     val stState = rememberUpdatedState(st)
     CompositionLocalProvider(LocalContentColor provides look.content) {
-        GlassSurface(modifier.testTag("decoTransport"), look = look, cornerRadius = 30.dp * k) {
-            Column(Modifier.padding(horizontal = 10.dp * k, vertical = 8.dp * k)) {
+        GlassSurface(modifier.testTag("decoTransport"), look = look, cornerRadius = 24.dp * k) {
+            Column(Modifier.padding(horizontal = 8.dp * k, vertical = 6.dp * k)) {
                 top?.invoke()
                 ElasticScrubber(
                     durationMs = st.track?.durationMs ?: 0L,
@@ -147,11 +147,12 @@ fun DecoTransport(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassIconButton(Icons.Rounded.SkipPrevious, "Zurück", { onPoke(); MediaHub.previous() }, size = 48.dp * k, iconSize = 30.dp * k, look = look)
-                    Spacer(Modifier.width(14.dp * k))
-                    GlowPlayButton(st.isPlaying, glow, 58.dp * k, onPress = onPoke)
-                    Spacer(Modifier.width(14.dp * k))
-                    GlassIconButton(Icons.Rounded.SkipNext, "Weiter", { onPoke(); MediaHub.next() }, size = 48.dp * k, iconSize = 30.dp * k, look = look)
+                    // compact: small side keys, a modest play button (size follows the "Größe" setting)
+                    GlassIconButton(Icons.Rounded.SkipPrevious, "Zurück", { onPoke(); MediaHub.previous() }, size = 38.dp * k, iconSize = 22.dp * k, look = look)
+                    Spacer(Modifier.width(12.dp * k))
+                    GlowPlayButton(st.isPlaying, glow, 44.dp * k, onPress = onPoke)
+                    Spacer(Modifier.width(12.dp * k))
+                    GlassIconButton(Icons.Rounded.SkipNext, "Weiter", { onPoke(); MediaHub.next() }, size = 38.dp * k, iconSize = 22.dp * k, look = look)
                 }
             }
         }

@@ -141,20 +141,20 @@ body.hide-ui.bar-pill #bar { opacity: 0.25; transform: translateX(-50%) scale(0.
 body.bar-free #bar { bottom: auto; transform: translate(-50%, -50%); cursor: grab; }
 body.bar-free #bar.dragging { cursor: grabbing; transition: opacity 0.35s; transform: translate(-50%, -50%) scale(1.03); }
 body.hide-ui.bar-free #bar { opacity: 0.4; transform: translate(-50%, -50%); pointer-events: auto; }
-#bar .ib { width: 44px; height: 44px; border: 0; border-radius: var(--inner-r); background: transparent; cursor: pointer; display: grid; place-items: center; flex: none;
+#bar .ib { width: 38px; height: 38px; border: 0; border-radius: var(--inner-r); background: transparent; cursor: pointer; display: grid; place-items: center; flex: none;
   transition: transform 0.45s var(--spring), background 0.2s; }
 #bar .ib:hover { background: rgba(255, 255, 255, 0.12); }
 #bar .ib:active { transform: scale(0.88); transition: transform 0.12s ease-out; background: rgba(255, 255, 255, 0.2); }
 #bar .ib.on { background: rgba(255, 255, 255, 0.18); }
 #bar .ib:disabled { opacity: 0.3; cursor: default; background: transparent; transform: none; }
-#bar .ib.big { width: 54px; height: 54px; border-radius: 50%; background: #fff; color: #111; margin: 0 4px; position: relative; }
+#bar .ib.big { width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #111; margin: 0 4px; position: relative; }
 #bar .ib.big::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; z-index: -1; pointer-events: none;
   background: radial-gradient(circle, var(--glow-soft), transparent 68%); opacity: 0.35; transition: opacity 0.8s; }
 #bar.playing .ib.big::before { opacity: 1; animation: breathe 3.2s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.18); } }
 #bar .ib.big:hover { background: #ececec; }
-#bar svg { width: 22px; height: 22px; fill: currentColor; }
-#bar .ib.big svg { width: 26px; height: 26px; }
+#bar svg { width: 20px; height: 20px; fill: currentColor; }
+#bar .ib.big svg { width: 22px; height: 22px; }
 #bar .sep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--line); }
 #bar .meta { display: flex; flex-direction: column; min-width: 140px; max-width: 280px; padding: 0 10px; gap: 4px; }
 #bar .meta .src { font-size: 11px; opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; letter-spacing: 0.02em; }

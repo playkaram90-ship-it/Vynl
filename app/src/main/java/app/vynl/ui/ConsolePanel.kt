@@ -49,10 +49,12 @@ fun ConsolePanel(settings: Settings, g: GlassColors, onInteract: () -> Unit) {
             }
         }
         Text(describe(current, tv), color = g.subtle, style = MaterialTheme.typography.bodySmall)
-        if (current == DecoConsole.PILL || current == DecoConsole.FREE) {
+        if (current != DecoConsole.HIDDEN) {
             SliderRow("Größe", "${(settings.consoleScale * 100).roundToInt()} %", g) { m ->
-                GlassSlider(settings.consoleScale, { v -> set { it.copy(consoleScale = v) } }, 0.8f..1.3f, g, m)
+                GlassSlider(settings.consoleScale, { v -> set { it.copy(consoleScale = v) } }, 0.6f..1.3f, g, m)
             }
+        }
+        if (current == DecoConsole.PILL || current == DecoConsole.FREE) {
             SliderRow(if (current == DecoConsole.PILL) "Sichtbar" else "Im Ruhezustand", "${(settings.consoleAlpha * 100).roundToInt()} %", g) { m ->
                 GlassSlider(settings.consoleAlpha, { v -> set { it.copy(consoleAlpha = v) } }, 0.35f..1f, g, m)
             }

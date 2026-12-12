@@ -968,6 +968,35 @@ class ScreenshotTest {
         manualShot("looks_panel", listOf("Meine Stile"))
         compose.onNodeWithTag("look_Kino-Nacht").performClick(); compose.mainClock.advanceTimeBy(500)
         assertTrue("tap puts look on", Prefs.settings.value.lyricsMode == app.vynl.data.LyricsMode.KINO)
+        // change something, then ⟳ twice: the look keeps the new state (same name, same place)
+        Prefs.update { it.copy(rpm = 78f) }
+        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        compose.onAllNodesWithTag("lookUpdate")[0].performSemanticsAction(click); compose.mainClock.advanceTimeBy(300)
+        shootRaw("looks_panel_update")
+        compose.onAllNodesWithTag("lookUpdate")[0].performSemanticsAction(click); compose.mainClock.advanceTimeBy(300)
+        val kino = app.vynl.data.Looks.looks.value.first()
+        assertTrue("updated", kino.name == "Kino-Nacht" && kino.settings.optJSONObject("rpm")?.optDouble("v") == 78.0)
+        assertTrue("still two", app.vynl.data.Looks.looks.value.size == 2)
+        Prefs.update { Settings() }
+    }
+
+    /** Phone: the song buttons are small and follow the "Größe" setting. */
+    @Test fun showcaseControlsPhone() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(1000)
+        Thread.sleep(500); compose.mainClock.advanceTimeBy(600)
+        shootNow("showcase_controls_phone")
+        val h1 = compose.onNodeWithTag("decoTransport").fetchSemanticsNode().size.height
+        Prefs.update { it.copy(consoleScale = 0.7f) }
+        compose.mainClock.advanceTimeBy(600)
+        shootNow("showcase_controls_phone_small")
+        val h2 = compose.onNodeWithTag("decoTransport").fetchSemanticsNode().size.height
+        assertTrue("smaller with Größe", h2 < h1)
         Prefs.update { Settings() }
     }
 

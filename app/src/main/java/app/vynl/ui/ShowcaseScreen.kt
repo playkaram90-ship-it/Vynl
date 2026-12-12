@@ -1325,7 +1325,9 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                             }
                             // song progress + back / play / next (the free console is already on screen in "Frei")
                             if (narrow && panel == Panel.NONE && consoleMode != app.vynl.data.DecoConsole.FREE) app.vynl.ui.glass.DecoTransport(
-                                st, glassLook, coverCols.bright, { poke++ }, Modifier.fillMaxWidth().blockParentGestures(),
+                                st, glassLook, coverCols.bright, { poke++ },
+                                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 300.dp * settings.consoleScale).fillMaxWidth().blockParentGestures(),
+                                scale = settings.consoleScale,
                             )
                             // three main buttons: design it, surprise me, arrange with the fingers
                             val studio = panel in studioCats.map { it.panel }
@@ -1366,7 +1368,8 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                         // bottom right: song progress + transport
                         if (!narrow && consoleMode != app.vynl.data.DecoConsole.FREE) app.vynl.ui.glass.DecoTransport(
                             st, glassLook, coverCols.bright, { poke++ },
-                            Modifier.align(Alignment.BottomEnd).width(300.dp).blockParentGestures(),
+                            Modifier.align(Alignment.BottomEnd).width(250.dp * settings.consoleScale).blockParentGestures(),
+                            scale = settings.consoleScale,
                         )
                     }
                 }

@@ -45,6 +45,7 @@ data class Look(val id: String, val name: String, val at: Long, val settings: JS
 object Looks {
     private const val KEY = "looks"
     const val PREFIX = "VINYLA1:"
+    private const val PHOTO = "_photo"
 
     /** Things that belong to this device and not to a look. */
     private val deviceKeys = setOf("orient", "npNotif", "lyWidgetBg", "showcaseStart", "animWidgets", "hidden", KEY, "surpriseBg")
@@ -86,6 +87,8 @@ object Looks {
             if (freezeLive && d.id == DesignStore.LIVE_ID) d.copy(id = "look_" + UUID.randomUUID(), name = name) else d
         }
         design?.let { s.put("design", JSONObject().put("t", "s").put("v", it.id)) }
+        // which of the own background photos is up (only means something on this device - left out when shared)
+        if (PhotoBg.has()) s.put(PHOTO, JSONObject().put("t", "i").put("v", PhotoBg.current))
         return Look(UUID.randomUUID().toString(), name.trim().ifEmpty { "Mein Stil" }, System.currentTimeMillis(), s, design?.toJson())
     }
 
@@ -94,6 +97,15 @@ object Looks {
         look.designOrNull()?.let { DesignStore.save(it) }
         persist(context, listOf(look) + _looks.value)
         return look
+    }
+
+    /** Puts the current style into a saved look (same name, same place in the list). */
+    fun update(context: Context, id: String): Look? {
+        val old = _looks.value.firstOrNull { it.id == id } ?: return null
+        val fresh = snapshot(context, old.name).copy(id = old.id)
+        fresh.designOrNull()?.let { DesignStore.save(it) }
+        persist(context, _looks.value.map { if (it.id == id) fresh else it })
+        return fresh
     }
 
     fun delete(context: Context, id: String) = persist(context, _looks.value.filterNot { it.id == id })
@@ -106,7 +118,7 @@ object Looks {
         look.designOrNull()?.let { DesignStore.save(it) }
         val e = prefs(context).edit()
         look.settings.keys().forEach { k ->
-            if (isDeviceKey(k)) return@forEach
+            if (isDeviceKey(k) || k == PHOTO) return@forEach
             val o = look.settings.optJSONObject(k) ?: return@forEach
             when (o.optString("t")) {
                 "b" -> e.putBoolean(k, o.optBoolean("v"))
@@ -118,6 +130,7 @@ object Looks {
             }
         }
         e.commit()
+        if (look.settings.has(PHOTO)) look.settings.optJSONObject(PHOTO)?.optInt("v")?.let { PhotoBg.select(it) }
         Prefs.init(context)
     }
 
@@ -125,7 +138,8 @@ object Looks {
 
     /** The share code: the look plus its pictures (made small), zipped and written as text. */
     fun encode(look: Look, withPictures: Boolean = true): String {
-        val o = look.toJson()
+        // the photo number points at a picture on this device only (copy, the saved look keeps it)
+        val o = look.toJson().put("settings", JSONObject(look.settings.toString()).apply { remove(PHOTO) })
         if (withPictures) {
             val pics = JSONObject()
             look.designOrNull()?.let { d ->
