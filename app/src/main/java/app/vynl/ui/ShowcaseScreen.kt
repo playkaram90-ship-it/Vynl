@@ -255,6 +255,16 @@ private class SceneHit(val cx: Float, val cy: Float, val r: Float, val left: Flo
  */
 @Composable
 fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
+    // The scene is laid out by hand (record left, lyrics right, buttons in their corners). On a device set to
+    // Arabic or another right-to-left language Android would mirror only parts of it - the lyrics then landed on
+    // the cover. So the scene always uses left-to-right; Arabic lyrics themselves still read right to left.
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        ShowcaseContent(interactive, onOpenMenu)
+    }
+}
+
+@Composable
+private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     val st by MediaHub.state.collectAsStateWithLifecycle()
     val settings by Prefs.settings.collectAsStateWithLifecycle()
     val designs by DesignStore.designs.collectAsStateWithLifecycle()
@@ -395,7 +405,7 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     // comes by itself on the charger when nobody touches the screen for 1½ minutes (in the screensaver after 20 s)
     val (charging, _) = rememberCharging()
     LaunchedEffect(settings.standAuto, charging, controls, poke, panel, interactive) {
-        if (settings.standAuto && (charging || !interactive) && !controls && panel == Panel.NONE) { delay(if (interactive) 90_000 else 20_000); NightClock.show() }
+        if (settings.standAuto && !Tv.isTv(context) && (charging || !interactive) && !controls && panel == Panel.NONE) { delay(if (interactive) 90_000 else 20_000); NightClock.show() }
     }
     LaunchedEffect(standOn) { if (standOn) { controls = false; panel = Panel.NONE } }
     LaunchedEffect(controls, poke, panel) { if (controls && panel != Panel.ARRANGE && panel != Panel.PHOTO) { delay(when (panel) { Panel.NONE -> 8000; Panel.EDIT, Panel.LYRICS, Panel.LAYOUT, Panel.BACKGROUND, Panel.CLOCK, Panel.EFFECTS, Panel.LOOKS -> 25000; else -> 9000 }); controls = false; panel = Panel.NONE } }

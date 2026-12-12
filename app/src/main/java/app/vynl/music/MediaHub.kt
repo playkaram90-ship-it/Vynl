@@ -183,6 +183,10 @@ object MediaHub {
         }
         val ps = c.playbackState
         val track = c.metadata?.let { buildTrack(it) }
+        // playing now, or was playing until this very moment (just paused): remember the time
+        if (c.isPlayingNow() || (_state.value.isPlaying && _state.value.packageName == c.packageName)) {
+            lastPlayingAt = SystemClock.elapsedRealtime(); lastPlayingPackage = c.packageName
+        }
         _state.value = PlayerState(
             track = track,
             isPlaying = c.isPlayingNow(),
@@ -196,6 +200,12 @@ object MediaHub {
         )
         onChanged()
     }
+
+    /** When music was last seen playing, and in which app (the TV uses it to notice "it stopped because Vinyla came to the front"). */
+    @Volatile var lastPlayingAt = 0L
+        private set
+    @Volatile var lastPlayingPackage: String? = null
+        private set
 
     private var lyricIdx = -2
     private var lastPlaying: Boolean? = null

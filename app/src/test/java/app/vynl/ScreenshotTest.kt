@@ -161,6 +161,50 @@ class ScreenshotTest {
         shootNow("tv_lyrics")
     }
 
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvLyrics() { tvLyricsShot("tv_lyrics_ltr") }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w960dp-h540dp-land-television-xhdpi")
+    fun tvLyricsArabicTv() { tvLyricsShot("tv_lyrics_rtl") }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w960dp-h540dp-land-television-xhdpi")
+    fun tvLyricsArabicSong() {
+        playingAt(fakeArt(), "تملي معاك", "عمرو دياب", 12_600)
+        Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) }
+        val lrc = "[00:05.00]تملي معاك ولو حتى بعيد عني\n[00:09.00]في قلبي هواك\n[00:11.00]تملي معاك تملي في بالي وفي قلبي\n" +
+            "[00:16.00]ولا بنساك\n[00:19.00]تملي واحشني لو حتى بتبقى وياي"
+        app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|تملي معاك", app.vynl.lyrics.LyricsState.Synced(app.vynl.lyrics.LyricsRepo.parseLrc(lrc)))
+        shoot("tv_lyrics_rtl_arabic") { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    private fun tvLyricsShot(name: String) {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 12_600)
+        Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) }
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    /** Über YouTube legen: the window comes, OK pauses (goes to the music app), Back takes it away again. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvOverlay() {
+        playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        app.vynl.ui.TvOverlay.show(ctx)
+        org.junit.Assert.assertTrue(app.vynl.ui.TvOverlay.isShowing)
+        val v = app.vynl.ui.TvOverlay.viewForTest!!
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, 1920, 1080)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        val b = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); save(b, "tv_overlay")
+        Prefs.update { it.copy(showLyrics = false) }
+        v.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+        org.junit.Assert.assertTrue(Prefs.settings.value.showLyrics)
+        v.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        org.junit.Assert.assertFalse(app.vynl.ui.TvOverlay.isShowing)
+        org.junit.Assert.assertNull(app.vynl.ui.TvOverlay.viewForTest)
+    }
+
     private fun lyricsSample(): app.vynl.lyrics.LyricsState {
         val json = javaClass.classLoader!!.getResource("lrclib_get_lucky.json")!!.readText()
         return app.vynl.lyrics.LyricsRepo.parse(org.json.JSONObject(json))

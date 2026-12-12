@@ -96,6 +96,8 @@ data class Settings(
     val bgMode: BgMode = BgMode.COVER_LIGHT,
     val orientation: Orientation = Orientation.AUTO,
     val showcaseOnStart: Boolean = true,
+    /** TV: when YouTube stops because Vinyla came to the front, bring it back and lie on top of it. */
+    val tvOverlay: Boolean = true,
     val showTitle: Boolean = false,
     val showLyrics: Boolean = false,
     val tonearmStyle: TonearmStyle = TonearmStyle.WHITE,
@@ -211,6 +213,7 @@ object Prefs {
             bgMode = runCatching { BgMode.valueOf(sp.getString("bg", d.bgMode.name)!!) }.getOrDefault(d.bgMode),
             orientation = runCatching { Orientation.valueOf(sp.getString("orient", d.orientation.name)!!) }.getOrDefault(d.orientation),
             showcaseOnStart = sp.getBoolean("showcaseStart", d.showcaseOnStart),
+            tvOverlay = sp.getBoolean("tvOverlay", d.tvOverlay),
             showTitle = sp.getBoolean("showTitle", d.showTitle),
             showLyrics = sp.getBoolean("lyrics", d.showLyrics),
             tonearmStyle = enumOr(sp.getString("armStyle", null), d.tonearmStyle),
@@ -326,6 +329,7 @@ object Prefs {
             .putString("bg", n.bgMode.name)
             .putString("orient", n.orientation.name)
             .putBoolean("showcaseStart", n.showcaseOnStart)
+            .putBoolean("tvOverlay", n.tvOverlay)
             .putBoolean("showTitle", n.showTitle)
             .putBoolean("lyrics", n.showLyrics)
             .putString("armStyle", n.tonearmStyle.name)

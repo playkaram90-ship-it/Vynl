@@ -1,0 +1,181 @@
+package app.vynl.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.KeyEvent
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.vynl.data.Prefs
+import app.vynl.music.MediaHub
+
+/**
+ * "Über YouTube legen" for the TV.
+ *
+ * The YouTube app on a TV stops the music as soon as another app comes to the front. So instead Vinyla brings
+ * the music app back to the front (it keeps playing there) and lays itself over it as a full-screen window.
+ * You see the record, YouTube plays underneath.
+ *
+ * Remote while it lies on top: OK = play/pause, left/right = song back/ahead, down/up = more/less lyrics,
+ * Back = take Vinyla away (YouTube is visible again).
+ */
+object TvOverlay {
+    private val main = Handler(Looper.getMainLooper())
+    private var root: FrameLayout? = null
+    private var owner: Owner? = null
+
+    /** Apps that stop when they are not in front - only for these Vinyla jumps back and lays itself on top. */
+    private val stopsInBackground = setOf(
+        "com.google.android.youtube.tv",
+        "com.google.android.youtube.tvmusic",
+        "com.google.android.youtube.tvkids",
+        "com.google.android.youtube.tvunplugged",
+        "com.google.android.youtube",
+        "com.google.android.apps.youtube.music",
+    )
+
+    val isShowing get() = root != null
+
+    /** Only for tests. */
+    internal val viewForTest: android.view.View? get() = root
+
+    fun canShow(context: Context): Boolean = Settings.canDrawOverlays(context)
+
+    fun permissionCommand(context: Context) = "adb shell appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow"
+
+    /** Opens the "Über anderen Apps einblenden" page for Vinyla. False if the TV has no such page. */
+    fun openPermission(context: Context): Boolean {
+        val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (i.resolveActivity(context.packageManager) == null) return false
+        return try { context.startActivity(i); true } catch (_: Exception) { false }
+    }
+
+    /**
+     * Called a moment after Vinyla came to the front on a TV. If the music app stopped just now because of that
+     * (YouTube does), bring it back, let it play on and lie on top of it. Returns true if it did.
+     */
+    fun takeOverIfMusicStopped(context: Context, cameToFrontAt: Long): Boolean {
+        if (!Prefs.settings.value.tvOverlay || !Tv.isTv(context) || !canShow(context) || isShowing) return false
+        val st = MediaHub.state.value
+        val pkg = MediaHub.lastPlayingPackage ?: return false
+        if (st.isPlaying || pkg == context.packageName || st.packageName != pkg) return false
+        // stopped at about the moment Vinyla came to the front (not paused by hand minutes ago)
+        val stoppedAt = MediaHub.lastPlayingAt
+        val known = pkg in stopsInBackground
+        if (stoppedAt < cameToFrontAt - (if (known) 15_000 else 2_500) || stoppedAt > cameToFrontAt + 6_000) return false
+
+        val app = context.applicationContext
+        val launch = app.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        show(app)
+        // the music app back to the front - Android brings back its open screen (the playing song)
+        try {
+            app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+        } catch (_: Exception) { hide(); return false }
+        // and play on, if it doesn't by itself
+        main.postDelayed({ if (!MediaHub.state.value.isPlaying) MediaHub.play() }, 1_500)
+        main.postDelayed({ if (!MediaHub.state.value.isPlaying) MediaHub.play() }, 4_000)
+        return true
+    }
+
+    fun show(context: Context) {
+        if (root != null) return
+        val app = context.applicationContext
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val o = Owner().also { owner = it }
+        val compose = ComposeView(app).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setContent { VynlTheme { ShowcaseScreen(interactive = false) } }
+        }
+        val frame = object : FrameLayout(app) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.action != KeyEvent.ACTION_DOWN) return true
+                return onKey(event.keyCode) || super.dispatchKeyEvent(event)
+            }
+        }
+        frame.addView(compose)
+        frame.isFocusable = true
+        frame.isFocusableInTouchMode = true
+        frame.keepScreenOn = true
+        @Suppress("DEPRECATION")
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            PixelFormat.OPAQUE,
+        ).apply { title = "Vinyla" }
+        try { wm.addView(frame, params) } catch (_: Exception) { owner = null; return }
+        root = frame
+        o.start()
+        frame.requestFocus()
+        MediaHub.refresh()
+        watch()
+    }
+
+    fun hide() {
+        val r = root ?: return
+        root = null
+        main.removeCallbacks(watcher)
+        owner?.stop(); owner = null
+        try { (r.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(r) } catch (_: Exception) {}
+    }
+
+    private fun onKey(code: Int): Boolean {
+        val s = Prefs.settings.value
+        when (code) {
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> hide()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> MediaHub.playPause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> MediaHub.play()
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> MediaHub.pause()
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> MediaHub.previous()
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> MediaHub.next()
+            KeyEvent.KEYCODE_DPAD_DOWN ->
+                if (!s.showLyrics) Prefs.update { it.copy(showLyrics = true, lyricsOnly = false) } else Prefs.update { it.copy(lyricsOnly = true) }
+            KeyEvent.KEYCODE_DPAD_UP ->
+                if (s.showLyrics && s.lyricsOnly) Prefs.update { it.copy(lyricsOnly = false) } else if (s.showLyrics) Prefs.update { it.copy(showLyrics = false) }
+            else -> return false // volume and the rest: to the TV as usual
+        }
+        return true
+    }
+
+    // the music app is gone (closed) or nothing played for 10 minutes: take the window away again
+    private val watcher = object : Runnable {
+        override fun run() {
+            if (root == null) return
+            val st = MediaHub.state.value
+            val idle = !st.isPlaying && SystemClock.elapsedRealtime() - MediaHub.lastPlayingAt > 10 * 60_000
+            if (st.track == null && SystemClock.elapsedRealtime() - MediaHub.lastPlayingAt > 30_000 || idle) { hide(); return }
+            main.postDelayed(this, 5_000)
+        }
+    }
+    private fun watch() { main.removeCallbacks(watcher); main.postDelayed(watcher, 5_000) }
+
+    private class Owner : LifecycleOwner, SavedStateRegistryOwner {
+        private val registry = LifecycleRegistry(this)
+        private val saved = SavedStateRegistryController.create(this)
+        override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+        init { saved.performRestore(null); registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE) }
+        fun start() { registry.handleLifecycleEvent(Lifecycle.Event.ON_START); registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        fun stop() { registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY) }
+    }
+}

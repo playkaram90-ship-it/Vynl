@@ -171,6 +171,36 @@ fun SettingsScreen() {
             Switch(s.showcaseOnStart, { v -> Prefs.update { it.copy(showcaseOnStart = v) } })
         }
 
+        if (Tv.isTv(context)) {
+            Section("Fernseher")
+            // re-check the permission every time the screen comes back (the user may just have allowed it)
+            var overlayOk by remember { mutableStateOf(TvOverlay.canShow(context)) }
+            val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            androidx.compose.runtime.DisposableEffect(life) {
+                val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) overlayOk = TvOverlay.canShow(context) }
+                life.lifecycle.addObserver(o); onDispose { life.lifecycle.removeObserver(o) }
+            }
+            var noPage by remember { mutableStateOf(false) }
+            Item(Icons.Rounded.MusicNote, "Über YouTube legen",
+                "YouTube stoppt, wenn eine andere App vorne ist. Mit diesem Schalter holt Vinyla YouTube zurück, lässt es weiterspielen und legt sich darüber. " +
+                    "Fernbedienung dann: OK = Pause, ←/→ = Lied, ↓/↑ = Lyrics, Zurück = Vinyla weg.") {
+                Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
+            }
+            if (s.tvOverlay && !overlayOk) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Dafür braucht Vinyla die Erlaubnis „Über anderen Apps einblenden“.")
+                        Button(onClick = { noPage = !TvOverlay.openPermission(context) }) { Text("Erlauben") }
+                        if (noPage) Text(
+                            "Dein Fernseher hat dafür keine Einstellungsseite. Einmal vom PC aus freischalten " +
+                                "(Entwickleroptionen → USB- bzw. Netzwerk-Debugging an):\n" + TvOverlay.permissionCommand(context),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+
         Section("Widgets & mehr")
         Item(Icons.Rounded.Widgets, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …") {
             OutlinedButton(onClick = { widgetDialog = true }) { Text("Hinzufügen") }

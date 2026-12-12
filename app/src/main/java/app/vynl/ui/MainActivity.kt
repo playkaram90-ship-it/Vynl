@@ -152,9 +152,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val tvCheck = Runnable { TvOverlay.takeOverIfMusicStopped(this, resumedAt) }
+    private var resumedAt = 0L
+
     override fun onResume() {
         super.onResume()
         MediaHub.refresh()
+        // TV: if YouTube stopped because Vinyla came to the front, put YouTube back and lie on top of it
+        TvOverlay.hide()
+        resumedAt = android.os.SystemClock.elapsedRealtime()
+        if (Tv.isTv(this)) {
+            window.decorView.removeCallbacks(tvCheck)
+            window.decorView.postDelayed(tvCheck, 1_200)
+            window.decorView.postDelayed({ MediaHub.refresh(); TvOverlay.takeOverIfMusicStopped(this, resumedAt) }, 3_000)
+        }
     }
 
     override fun onPause() {
