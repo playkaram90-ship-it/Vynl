@@ -26,6 +26,16 @@ object SleepTimer {
 
     const val AFTER_SONG = -1L
 
+    /** When the running timer was started (elapsedRealtime), to draw how much of it is left. */
+    private var startAt = 0L
+
+    /** Share of the timer still left (1 = just started), null when no timer with an end time runs. */
+    fun remainingFraction(now: Long = SystemClock.elapsedRealtime()): Float? {
+        val e = _endAt.value ?: return null
+        if (e == AFTER_SONG || e <= startAt) return null
+        return ((e - now).toFloat() / (e - startAt)).coerceIn(0f, 1f)
+    }
+
     /**
      * Schlaf-Modus: start and end of the evening (elapsedRealtime). While it runs the record turns slower and
      * slower, the light goes down and gets warmer, stars come out; the music fades over the last minutes.
@@ -40,6 +50,7 @@ object SleepTimer {
         cancel()
         val now = SystemClock.elapsedRealtime()
         val end = now + minutes * 60_000L
+        startAt = now
         _endAt.value = end
         _dream.value = Dream(now, end)
         val fade = minOf(180_000L, minutes * 60_000L / 3)
@@ -58,7 +69,8 @@ object SleepTimer {
 
     fun start(context: Context, minutes: Int) {
         cancel()
-        val end = SystemClock.elapsedRealtime() + minutes * 60_000L
+        startAt = SystemClock.elapsedRealtime()
+        val end = startAt + minutes * 60_000L
         _endAt.value = end
         job = scope.launch {
             delay((end - SystemClock.elapsedRealtime() - FADE_MS).coerceAtLeast(0))

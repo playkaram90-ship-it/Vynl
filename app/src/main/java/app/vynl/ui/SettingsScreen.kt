@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CloudSync
@@ -173,6 +174,11 @@ fun SettingsScreen() {
         }
         Item(Icons.Rounded.MusicNote, "Mit Plattenspieler starten", "Beim Öffnen direkt die Platte im Vollbild zeigen") {
             Switch(s.showcaseOnStart, { v -> Prefs.update { it.copy(showcaseOnStart = v) } })
+        }
+        if (!Tv.isTv(context) && android.os.Build.VERSION.SDK_INT >= 31) {
+            Item(Icons.Rounded.BlurOn, "Echtes Milchglas", "Leisten und Panels zeigen den Hintergrund weich verschwommen. Aus = getöntes Glas, spart etwas Akku") {
+                Switch(s.glassBlur, { v -> Prefs.update { it.copy(glassBlur = v) } })
+            }
         }
 
         if (Tv.isTv(context)) {

@@ -59,6 +59,34 @@ object ColorUtil {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * The most luminous colour of the image: bright and saturated (for glows, the light behind the play
+     * button). Greys and near-black are skipped; a grey cover gives a soft warm white.
+     */
+    fun brightest(bitmap: Bitmap?, fallback: Int = 0xFFFFE2B8.toInt()): Int {
+        if (bitmap == null || bitmap.isRecycled) return fallback
+        return runCatching {
+            val small = Bitmap.createScaledBitmap(bitmap, 20, 20, true)
+            val hsv = FloatArray(3)
+            var best = fallback
+            var bestScore = -1f
+            for (y in 0 until 20) for (x in 0 until 20) {
+                val px = small.getPixel(x, y)
+                Color.colorToHSV(px, hsv)
+                if (hsv[2] < 0.35f || hsv[1] < 0.22f) continue
+                val score = hsv[2] * 0.6f + hsv[1] * 0.4f
+                if (score > bestScore) { bestScore = score; best = px }
+            }
+            if (bestScore < 0f) fallback else {
+                // lift it a bit so it really glows
+                Color.colorToHSV(best, hsv)
+                hsv[2] = maxOf(hsv[2], 0.92f)
+                hsv[1] = hsv[1].coerceAtMost(0.85f)
+                Color.HSVToColor(hsv)
+            }
+        }.getOrDefault(fallback)
+    }
+
     fun saturation(color: Int): Float {
         val hsv = FloatArray(3); Color.colorToHSV(color, hsv); return hsv[1]
     }

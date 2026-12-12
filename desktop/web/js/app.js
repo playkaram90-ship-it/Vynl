@@ -231,6 +231,12 @@ function computeTheme() {
   const viz = E.vizColorMode === 'WHITE' ? C.WHITE : E.vizColorMode === 'CUSTOM' ? C.fromInt(E.vizColor) : (C.autoLyricsColors(pic, true)[0]);
   const frame = E.frame === 'COLOR' && E.autoMatch && pic ? C.toInt(C.darkTint(C.palette(pic, 3)[0] || C.fromHex('#2b2b2b'), 0.45)) : E.frameColor;
   theme = { onBg, dark, text, a, b, ca, cb, viz, frame };
+  // Liquid Glass: the bar takes a hint of the cover colour, the play button glows in its brightest colour
+  const root = document.documentElement.style;
+  const dom = app.art ? (C.palette(app.art, 1)[0] || C.fromHex('#8A7F74')) : C.fromHex('#8A7F74');
+  root.setProperty('--tint', C.css(dom, 0.14));
+  root.setProperty('--glow', C.css(C.brightest(app.art), 1));
+  root.setProperty('--glow-soft', C.css(C.brightest(app.art), 0.45));
   return theme;
 }
 
@@ -553,14 +559,31 @@ function action(k) {
   }
 }
 const prog = bar.querySelector('.prog');
-prog.addEventListener('click', (e) => {
+// elastic scrubber: grows while hovered / held, shows a glass bubble with the time, drag to seek, let go = jump
+const bubble = document.createElement('div'); bubble.className = 'bubble'; prog.append(bubble);
+let scrub = null; // fraction while dragging
+const fracAt = (e) => { const r = prog.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+function showBubble(f) {
+  const t = app.track; if (!t || !(t.durationMs > 0)) return;
+  bubble.textContent = fmt(f * t.durationMs); bubble.style.left = (f * 100) + '%';
+}
+prog.addEventListener('pointermove', (e) => { showBubble(fracAt(e)); if (scrub != null) { scrub = fracAt(e); barTick(scrub * (app.track?.durationMs || 0), app.track?.durationMs || 0); } });
+prog.addEventListener('pointerdown', (e) => {
   const t = app.track; if (!t || !t.canSeek || !(t.durationMs > 0)) return;
-  const r = prog.getBoundingClientRect(), ms = clamp((e.clientX - r.left) / r.width, 0, 1) * t.durationMs;
-  send('seek', { ms: Math.round(ms) }); posBase = ms; posAt = performance.now();
+  prog.setPointerCapture(e.pointerId); prog.classList.add('held'); scrub = fracAt(e); showBubble(scrub);
 });
+const endScrub = (e) => {
+  if (scrub == null) return;
+  const t = app.track, ms = clamp(scrub, 0, 1) * (t?.durationMs || 0);
+  scrub = null; prog.classList.remove('held');
+  if (t) { send('seek', { ms: Math.round(ms) }); posBase = ms; posAt = performance.now(); }
+};
+prog.addEventListener('pointerup', endScrub);
+prog.addEventListener('pointercancel', () => { scrub = null; prog.classList.remove('held'); });
 function updateBar() {
   const t = app.track;
   bar.querySelector('[data-k=toggle]').innerHTML = svg(playing ? 'pause' : 'play');
+  bar.classList.toggle('playing', !!(playing && t));
   bar.querySelector('[data-k=prev]').disabled = !t?.canPrev;
   bar.querySelector('[data-k=next]').disabled = !t?.canNext;
   bar.querySelector('[data-k=toggle]').disabled = !t;
@@ -573,9 +596,10 @@ function updateBar() {
 }
 let lastBarSec = -1;
 function barTick(p, dur) {
+  if (scrub != null && dur > 0) p = scrub * dur;
   bar.querySelector('.fill').style.width = (dur > 0 ? clamp(p / dur, 0, 1) * 100 : 0) + '%';
   const s = Math.floor(p / 1000);
-  if (s !== lastBarSec) { lastBarSec = s; bar.querySelector('.t0').textContent = fmt(p); bar.querySelector('.t1').textContent = dur > 0 ? fmt(dur) : ''; }
+  if (s !== lastBarSec) { lastBarSec = s; bar.querySelector('.t0').textContent = fmt(p); bar.querySelector('.t1').textContent = dur > 0 ? '-' + fmt(dur - p) : ''; }
 }
 
 // hide controls + cursor when the mouse rests

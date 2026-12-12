@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import app.vynl.ui.glass.liquidGlass
 
 /** Colours for "liquid glass" controls on a light or dark backdrop. */
 data class GlassColors(val dark: Boolean) {
@@ -45,12 +46,13 @@ data class GlassColors(val dark: Boolean) {
     val selected: Color = if (dark) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.08f)
 }
 
-/** Frosted, slightly glossy surface with a light rim and soft shadow - in the style of iOS 26 "Liquid Glass". */
-fun Modifier.glass(g: GlassColors, shape: Shape = RoundedCornerShape(50)): Modifier = this
-    .shadow(18.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
-    .clip(shape)
-    .background(Brush.verticalGradient(listOf(g.fillTop, g.fillBottom)))
-    .border(1.dp, Brush.verticalGradient(listOf(g.rimTop, g.rimBottom)), shape)
+/**
+ * Frosted glass in the style of iOS 26 "Liquid Glass": the scene behind is blurred live (where the device can),
+ * with fine grain, a lens gloss and the diagonal light edge; a soft shadow only around it.
+ * Without live blur (older Android, TV, switched off) the glass is filled denser instead.
+ */
+fun Modifier.glass(g: GlassColors, shape: Shape = RoundedCornerShape(50), tint: Color = Color.Unspecified): Modifier =
+    this.liquidGlass(app.vynl.ui.glass.GlassLook(dark = g.dark, tint = tint), shape)
 
 /** Swallows touches that reach this area so they don't also hide the controls / skip songs behind it. */
 fun Modifier.blockParentGestures(): Modifier = pointerInput(Unit) {

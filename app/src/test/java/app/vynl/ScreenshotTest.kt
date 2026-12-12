@@ -1545,6 +1545,49 @@ class ScreenshotTest {
     }
 
     @Test fun nowPlaying() { playing(); shoot("screen_now_playing") { NowPlayingScreen(false) {} } }
+
+    // --- Liquid Glass console (phase 1) ---
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun nowPlayingTablet() { playing(); shoot("screen_now_playing_tablet") { NowPlayingScreen(false) {} } }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun nowPlayingTv() { playing(); shoot("screen_now_playing_tv") { NowPlayingScreen(false) {} } }
+
+    @Test fun nowPlayingPaused() {
+        playing()
+        MediaHub.setStateForTest(MediaHub.state.value.copy(isPlaying = false))
+        shoot("screen_now_playing_paused") { NowPlayingScreen(false) {} }
+    }
+
+    @Test fun sleepTimerSheet() {
+        playing()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { NowPlayingScreen(false) {} } }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onNodeWithTag("btn_Schlaf-Timer").performClick()
+        compose.mainClock.advanceTimeBy(1200)
+        shootRaw("screen_sleep_timer")
+        // start it: the ring shows the time left, the button in the dock lights up
+        compose.onNodeWithTag("sleep45").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithTag("sleepStart").performClick()
+        compose.mainClock.advanceTimeBy(1500)
+        assertTrue(app.vynl.music.SleepTimer.endAt.value != null)
+        shootRaw("screen_sleep_timer_running")
+        app.vynl.music.SleepTimer.cancel()
+    }
+
+    @Test fun scrubberGrabbed() {
+        playing()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { NowPlayingScreen(false) {} } }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onNodeWithTag("scrubber").performTouchInput { down(Offset(width * 0.62f, height / 2f)) }
+        compose.mainClock.advanceTimeBy(700)
+        shootRaw("screen_scrubber_grabbed")
+        compose.onNodeWithTag("scrubber").performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(300)
+    }
     @Test fun nowPlayingSplatter() {
         playing(); Prefs.update { it.copy(selectedDesignId = "preset_neon") }
         shoot("screen_now_playing_neon") { NowPlayingScreen(false) {} }

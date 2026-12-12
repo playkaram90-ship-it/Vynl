@@ -103,6 +103,24 @@ function hueDistance(a, b) {
   return Math.min(d, 360 - d);
 }
 
+/** The most luminous colour of the picture (for glows), like ColorUtil.brightest on Android. */
+export function brightest(img) {
+  const fallback = fromHex('#FFE2B8');
+  if (!img) return fallback;
+  const d = pixels(img, 20);
+  let best = null, score = -1;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = { r: d[i], g: d[i + 1], b: d[i + 2] };
+    const [, s, v] = toHsv(px);
+    if (v < 0.35 || s < 0.22) continue;
+    const sc = v * 0.6 + s * 0.4;
+    if (sc > score) { score = sc; best = px; }
+  }
+  if (!best) return fallback;
+  const [h, s, v] = toHsv(best);
+  return fromHsv(h, Math.min(s, 0.85), Math.max(v, 0.92));
+}
+
 /** Two colours for the sung part, picked from the picture. Grey pictures get silver / graphite. */
 export function autoLyricsColors(img, darkBg) {
   const vivid = palette(img, 6).filter((c) => saturation(c) > 0.25).sort((a, b) => saturation(b) - saturation(a));

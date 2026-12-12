@@ -117,7 +117,7 @@ fun rememberCharging(): Pair<Boolean, Int> {
  */
 @Composable
 fun NightClockOverlay(
-    settings: Settings, art: Bitmap?, track: Track?, playing: Boolean, angle: Float,
+    settings: Settings, art: Bitmap?, track: Track?, playing: Boolean, angle: () -> Float,
     from: Rect?, fromSp: Float, interactive: Boolean, v: Float,
 ) {
     if (v <= 0.001f) return
@@ -196,7 +196,7 @@ fun NightClockOverlay(
                 .offset { IntOffset((dx * 0.5f).roundToInt(), 0) }.graphicsLayer { alpha = late * dim * 0.9f },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(40.dp).graphicsLayer { rotationZ = if (playing) angle else 0f }.clip(CircleShape).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).graphicsLayer { rotationZ = if (playing) angle() else 0f }.clip(CircleShape).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
                 if (art != null) Image(art.asImageBitmap(), null, Modifier.size(40.dp).clip(CircleShape).graphicsLayer { alpha = 0.85f })
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF05040A)))
             }

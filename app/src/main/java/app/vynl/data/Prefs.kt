@@ -182,6 +182,8 @@ data class Settings(
     val surpriseBg: Int = 0,
     /** Nachtuhr comes by itself when the device charges and nobody touches it for a while. */
     val standAuto: Boolean = false,
+    /** "Echtes Milchglas": live blur behind the glass bars (Android 12+, not on TVs). Off = tinted glass, saves battery. */
+    val glassBlur: Boolean = true,
 ) {
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
@@ -269,6 +271,7 @@ object Prefs {
             autoMatch = sp.getBoolean("autoMatch", d.autoMatch),
             surpriseBg = sp.getInt("surpriseBg", d.surpriseBg),
             standAuto = sp.getBoolean("standAuto", d.standAuto),
+            glassBlur = sp.getBoolean("glassBlur", d.glassBlur),
         )
     }
 
@@ -385,6 +388,7 @@ object Prefs {
             .putBoolean("autoMatch", n.autoMatch)
             .putInt("surpriseBg", n.surpriseBg)
             .putBoolean("standAuto", n.standAuto)
+            .putBoolean("glassBlur", n.glassBlur)
             .apply()
     }
 }

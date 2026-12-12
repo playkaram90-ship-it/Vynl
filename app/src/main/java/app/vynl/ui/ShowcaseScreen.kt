@@ -1,5 +1,9 @@
 package app.vynl.ui
 
+import app.vynl.ui.glass.ProvideGlass
+import app.vynl.ui.glass.glassSource
+import app.vynl.ui.glass.rememberGlassBackdrop
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Tune
@@ -321,17 +325,21 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     }
 
     // playback position, updated often enough for karaoke
-    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    // (kept in its own state and only read where it is needed - reading it up here rebuilt the whole screen 10x a second)
+    val nowState = remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(st.isPlaying, settings.showLyrics) {
         while (isActive) {
-            now = android.os.SystemClock.elapsedRealtime()
+            nowState.longValue = android.os.SystemClock.elapsedRealtime()
             if (!st.isPlaying) break
             delay(if (settings.showLyrics) 100 else 1000)
         }
     }
-    val position = st.currentPosition(now)
     val duration = track?.durationMs ?: 0L
-    val progress = if (duration > 0) position.toFloat() / duration else 0f
+    // the tonearm only needs a rough song progress: changes at most 200 times per song
+    val progress by remember(duration, st) {
+        derivedStateOf { if (duration > 0) ((st.currentPosition(nowState.longValue).toFloat() / duration).coerceIn(0f, 1f) * 200f).toInt() / 200f else 0f }
+    }
+    val backdrop = rememberGlassBackdrop(settings.glassBlur)
 
     val bgTarget = Color(backdropColor(settings.bgMode, art))
     val bg by animateColorAsState(bgTarget, tween(1200), label = "bg")
@@ -554,7 +562,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(bg).then(seekTaps).then(tvKeys)) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(seekTaps).then(tvKeys)) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val landscape = w >= h
@@ -572,6 +580,8 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         val only = if (morphing) mv > 0.5f else onlyTarget
         // lyrics and texts: gone in the middle of the morph
         val lyricsFade = if (morphing) abs(mv * 2f - 1f) else 1f
+        // the whole scene: the glass bars and panels on top see it blurred
+        Box(Modifier.fillMaxSize().glassSource(backdrop).background(bg)) {
         val miniR = minOf(w, h) * 0.085f
         val miniMargin = with(density) { 28.dp.toPx() }
         // area used by the record scene (the rest shows lyrics)
@@ -907,7 +917,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp)
                     .offset(y = 0.dp).fillMaxSize().padding(top = with(density) { (h * (1f - lyricsHeight)).toDp() })
             }
-            LyricsView(
+            WithPosition(nowState, st) { position -> LyricsView(
                 lyrics, position, lyricsLook, centered = !landscape || only,
                 modifier = m.graphicsLayer {
                     alpha = lyricsFade * side; val k = (0.94f + 0.06f * lyricsFade) * (0.92f + 0.08f * side); scaleX = k; scaleY = k
@@ -921,7 +931,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
                 livePosition = { MediaHub.state.value.currentPosition() },
-            )
+            ) }
             if (arranging && interactive) {
                 val lyricsBeside = landscape && !only
                 Box(
@@ -1097,9 +1107,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         }
 
         dream?.let { d -> DreamOverlay(d, dreamP, interactive) }
-        NightClockOverlay(settings, leadArt, track, st.isPlaying, angle, clockRect, clockSp, interactive, standP)
+        NightClockOverlay(settings, leadArt, track, st.isPlaying, { angle }, clockRect, clockSp, interactive, standP)
+        } // end of the scene (glass source)
 
-        if (interactive) {
+        if (interactive) ProvideGlass(backdrop) {
             AnimatedVisibility(controls, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 CompositionLocalProvider(LocalContentColor provides onBg) {
                     Box(
@@ -1227,6 +1238,12 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
             }
         }
     }
+}
+
+/** Reads the ticking playback position in its own small scope, so only [content] is rebuilt when it moves. */
+@Composable
+private fun WithPosition(now: androidx.compose.runtime.LongState, st: app.vynl.music.PlayerState, content: @Composable (Long) -> Unit) {
+    content(st.currentPosition(now.longValue))
 }
 
 /** The design areas of the studio, in the order of the tab bar. */
