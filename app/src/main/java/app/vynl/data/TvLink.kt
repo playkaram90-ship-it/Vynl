@@ -9,6 +9,7 @@ import android.os.Looper
 import android.widget.Toast
 import app.vynl.music.MediaHub
 import app.vynl.ui.Tv
+import app.vynl.ui.TvOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -138,6 +139,8 @@ object TvLink {
                         MediaHub.seekTo((st.currentPosition(android.os.SystemClock.elapsedRealtime()) + m.optLong("by")).coerceAtLeast(0))
                     }
                     "lyrics" -> Prefs.update { it.copy(showLyrics = !it.showLyrics, lyricsOnly = false) }
+                    "show" -> TvOverlay.showFromRemote(app, true)
+                    "hide" -> TvOverlay.showFromRemote(app, false)
                 }
             }
         }

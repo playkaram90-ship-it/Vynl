@@ -205,6 +205,34 @@ class ScreenshotTest {
         org.junit.Assert.assertNull(app.vynl.ui.TvOverlay.viewForTest)
     }
 
+    /** YouTube plays (seen over the link): Vinyla lies on top by itself; Back = away for this song; the next song brings it back. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun tvAutoOverlay() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+        Prefs.update { it.copy(tvOverlay = true) }
+        val ov = app.vynl.ui.TvOverlay
+        ov.hide(); ov.appInFront = false
+        fun feed(json: String) = app.vynl.music.YtLounge.parseChunks(listOf((json.length + 1).toString(), json).iterator())
+        feed("""[[1,["nowPlaying",{"videoId":"song1","currentTime":"30","duration":"200","state":"1","listId":"RDabc"}]]]""")
+        ov.onYoutubeChanged(ctx)
+        org.junit.Assert.assertFalse(ov.isShowing) // not at once
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertTrue(ov.isShowing)
+        ov.viewForTest!!.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        org.junit.Assert.assertFalse(ov.isShowing)
+        ov.onYoutubeChanged(ctx)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertFalse("stays away for this song", ov.isShowing)
+        feed("""[[2,["nowPlaying",{"videoId":"song2","currentTime":"0","duration":"180","state":"1","listId":"RDabc"}]]]""")
+        ov.onYoutubeChanged(ctx)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertTrue("next song: back on top", ov.isShowing)
+        // the link that reopens YouTube on the song (when it was left after all)
+        org.junit.Assert.assertEquals("https://www.youtube.com/watch?v=song2&t=95s&list=RDabc", app.vynl.music.YtLounge.watchUrl("song2", 95_400))
+        ov.hide()
+    }
+
     /** Remote: once = next song (after a short wait), twice quickly = +5 s, a third press = +10 s. */
     @Test fun remoteSeek() {
         playingWith(blueArt(), "Edlarean Moonrise", "Barry Walker Jr.")

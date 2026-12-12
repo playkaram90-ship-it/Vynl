@@ -94,6 +94,17 @@ object YtLounge {
     }
 
     fun positionMs(): Long = (curTime * 1000).toLong()
+
+    /** Where the song was at moment [t] (elapsedRealtime), counting on from the last message while it played. */
+    fun positionAt(t: Long): Long = positionMs() + if (isPlaying) (t - at).coerceAtLeast(0) else 0
+
+    /** The playlist the song came from, if YouTube said so. */
+    @Volatile var listId: String? = null
+        private set
+
+    /** Link that opens YouTube straight on this song at this second (and in its playlist). */
+    fun watchUrl(id: String, ms: Long): String =
+        "https://www.youtube.com/watch?v=$id&t=${(ms / 1000).coerceAtLeast(0)}s" + (listId?.let { "&list=$it" } ?: "")
     fun updateTime(): Long = at
 
     // ------------------------------------------------------------------ linking
@@ -324,6 +335,7 @@ object YtLounge {
                     val id = arg?.optString("videoId")?.ifBlank { null }
                     if (id != videoId) { videoId = id; if (id != null) loadMeta(id) }
                     arg?.let { playback(it) }
+                    listId = arg?.optString("listId")?.ifBlank { null }
                     if (id == null) ytState = -1
                     changed = true
                 }

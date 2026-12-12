@@ -102,68 +102,78 @@ object TvOverlay {
     fun youtubeFrozen(context: Context) = appInFront && Tv.isTv(context)
 
     /**
-     * Bring YouTube back to the front so it plays again, and lie on top of it (if allowed) - looks the same as before,
-     * but now with sound. [then] is the command to send once YouTube is awake (default: play).
+     * Bring YouTube back to the front so it plays again, and lie on top of it (if allowed).
+     * YouTube lost its player when it was left (it starts anew), so it is opened straight on the song and second
+     * where it stopped. [then] is the command to send once YouTube is awake (default: nothing more).
      */
     fun bringBackYoutube(context: Context, then: (() -> Unit)? = null): Boolean {
         val app = context.applicationContext
         val pkg = youtubePackage(app) ?: run { note("Keine YouTube-App gefunden (Android zeigt sie Vinyla nicht)"); return false }
-        val launch = launchFor(app, pkg) ?: return false
         val overlay = Prefs.settings.value.tvOverlay && canShow(app)
+        val id = YtLounge.videoId
+        val posMs = YtLounge.positionAt(if (appInFront) appFrontSince else SystemClock.elapsedRealtime())
+        val intent = (if (id != null) Intent(Intent.ACTION_VIEW, Uri.parse(YtLounge.watchUrl(id, posMs))).setPackage(pkg) else launchFor(app, pkg))
+            ?: return false
         if (overlay) show(app)
         else android.widget.Toast.makeText(app,
             "Damit Vinyla über YouTube liegen kann: Einstellungen → Fernseher → „Über anderen Apps einblenden“ erlauben.",
             android.widget.Toast.LENGTH_LONG).show()
         try {
-            app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
-        } catch (e: Exception) { note("${appName(pkg)} ließ sich nicht öffnen: ${e.javaClass.simpleName}"); hide(); return false }
-        note("${appName(pkg)} nach vorne geholt" + (if (overlay) ", Vinyla darüber" else " (ohne Vinyla darüber – Erlaubnis fehlt)"))
-        keepYoutubeMode()
-        val id = YtLounge.videoId
-        val pos = YtLounge.positionMs()
-        val since = SystemClock.elapsedRealtime()
-        // YouTube needs a moment to wake up; then the command, and play again if it still stands still
-        main.postDelayed({ note("Befehl an YouTube" + if (YtLounge.status.value.connected) "" else " (Verbindung wird aufgebaut)"); (then ?: { YtLounge.play() }).invoke() }, 1_800)
-        main.postDelayed({ if (!YtLounge.isPlaying && lastKeyAt < since) YtLounge.play() }, 5_000)
-        // still silent: take Vinyla away so you see what the music app shows (and can press play there yourself)
-        main.postDelayed({
-            if (YtLounge.isPlaying) note("YouTube spielt ✓")
-            else if (isShowing && lastKeyAt < since) {
-                note("${appName(pkg)} spielt nicht – Vinyla geht zur Seite")
-                hide()
-                android.widget.Toast.makeText(app, "${appName(pkg)} spielt nicht. Ist das die richtige App? (Vinyla → Einstellungen → Fernseher)", android.widget.Toast.LENGTH_LONG).show()
+            app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            // no song link possible: just open the app
+            val l = launchFor(app, pkg)
+            try { app.startActivity(l!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {
+                note("${appName(pkg)} ließ sich nicht öffnen: ${e.javaClass.simpleName}"); hide(); return false
             }
-        }, 12_000)
-        // came back without the player (e.g. on its start page): start the song again where it was
+        }
+        note("${appName(pkg)} mit dem Lied bei ${posMs / 1000} s geöffnet" + (if (overlay) ", Vinyla darüber" else " (ohne Vinyla darüber – Erlaubnis fehlt)"))
+        val since = SystemClock.elapsedRealtime()
+        fun playsNow() = YtLounge.isPlaying && YtLounge.updateTime() > since
+        if (then != null) main.postDelayed({ note("Befehl an YouTube"); then() }, 3_000)
+        // still standing: press play over the link
+        main.postDelayed({ if (!playsNow() && lastKeyAt < since) YtLounge.play() }, 6_000)
         main.postDelayed({
-            if (!YtLounge.isPlaying && lastKeyAt < since && id != null && then == null) YtLounge.playVideo(id, pos)
-        }, 9_000)
+            if (playsNow()) note("YouTube spielt ✓")
+            else if (isShowing && lastKeyAt < since) {
+                note("${appName(pkg)} meldet kein Abspielen – Vinyla geht zur Seite")
+                hide()
+            }
+        }, 14_000)
         return true
     }
 
-    /**
-     * "YouTube mode": started with "YouTube mit Vinyla starten" or by opening Vinyla while YouTube played.
-     * While it lasts, every new song brings Vinyla back on top (also after Back). Ends after 10 quiet minutes.
-     * Without it, plain YouTube videos are never covered.
-     */
-    @Volatile private var youtubeModeUntil = 0L
     @Volatile private var dismissedFor: String? = null
+    @Volatile private var pendingFor: String? = null
 
-    private fun keepYoutubeMode() { youtubeModeUntil = SystemClock.elapsedRealtime() + 10 * 60_000 }
-
-    /** Called on every change from the YouTube link: lie on top again when a new song starts. */
+    /**
+     * Called on every change from the YouTube link. The heart of the TV mode: YouTube may never be left (it stops),
+     * so Vinyla comes to YouTube - as soon as a song has played for 2 s, Vinyla lies on top of it by itself.
+     * Back takes it away for this song; with the next song it comes again. Switch: "Über YouTube legen".
+     */
     fun onYoutubeChanged(context: Context) {
-        if (SystemClock.elapsedRealtime() > youtubeModeUntil) return
-        if (YtLounge.isPlaying) keepYoutubeMode()
         val id = YtLounge.videoId
-        if (isShowing || appInFront || !YtLounge.isPlaying || id == null || id == dismissedFor) return
-        if (!Prefs.settings.value.tvOverlay || !canShow(context)) return
-        main.post {
-            if (isShowing || appInFront) return@post
+        if (isShowing || appInFront || !YtLounge.isPlaying || id == null || id == dismissedFor || pendingFor == id) return
+        if (!Prefs.settings.value.tvOverlay || !Tv.isTv(context) || !canShow(context)) return
+        pendingFor = id
+        main.postDelayed({
+            pendingFor = null
+            if (isShowing || appInFront || !YtLounge.isPlaying || YtLounge.videoId != id || id == dismissedFor) return@postDelayed
+            note("YouTube spielt – Vinyla legt sich darüber")
             show(context)
             // some TVs pause YouTube when a window lies on top - then simply press play again over the link
-            for (d in listOf(1_500L, 4_000L)) main.postDelayed({ if (isShowing && !YtLounge.isPlaying && YtLounge.videoId == id && SystemClock.elapsedRealtime() - lastKeyAt > 5_000) YtLounge.play() }, d)
-        }
+            val since = SystemClock.elapsedRealtime()
+            for (d in listOf(1_500L, 4_000L)) main.postDelayed({
+                if (isShowing && !YtLounge.isPlaying && YtLounge.videoId == id && lastKeyAt < since) { note("YouTube hielt an – Play gesendet"); YtLounge.play() }
+            }, d)
+        }, 2_000)
+    }
+
+    /** From the phone: Vinyla on top of YouTube now (also after Back), or away again. */
+    fun showFromRemote(context: Context, on: Boolean) {
+        if (!on) { dismissedFor = YtLounge.videoId; hide(); return }
+        dismissedFor = null
+        if (!isShowing && !appInFront && canShow(context)) show(context)
     }
 
     private fun launchFor(context: Context, pkg: String) =
@@ -226,7 +236,12 @@ object TvOverlay {
         if (!Tv.isTv(context) || isShowing || SystemClock.elapsedRealtime() < noTakeoverUntil) return false
         // YouTube over the link: it played until Vinyla came to the front (it may still say "playing" - it is frozen now)
         if (YtLounge.videoId != null && (MediaHub.fromYoutubeLink || YtLounge.wasPlayingSince(cameToFrontAt - 60_000))) {
-            if (YtLounge.wasPlayingSince(cameToFrontAt - 15_000)) return bringBackYoutube(context)
+            if (YtLounge.wasPlayingSince(cameToFrontAt - 15_000)) {
+                android.widget.Toast.makeText(context.applicationContext,
+                    "Tipp: Einfach in YouTube bleiben – Vinyla kommt von selbst darüber. Beim Verlassen hält YouTube an.",
+                    android.widget.Toast.LENGTH_LONG).show()
+                return bringBackYoutube(context)
+            }
             note("Vinyla geöffnet – YouTube spielte vorher nicht (nichts zu tun)")
             return false
         }
@@ -293,8 +308,6 @@ object TvOverlay {
         ).apply { title = "Vinyla" }
         try { wm.addView(frame, params) } catch (_: Exception) { owner = null; return }
         root = frame
-        dismissedFor = null
-        keepYoutubeMode()
         o.start()
         frame.requestFocus()
         MediaHub.refresh()
@@ -315,7 +328,6 @@ object TvOverlay {
     /** OK held on top of YouTube: pause YouTube and open Vinyla's own screen (without jumping straight back to YouTube). */
     private fun openVinyla(context: Context) {
         noTakeoverUntil = SystemClock.elapsedRealtime() + 60_000
-        youtubeModeUntil = 0L
         if (MediaHub.state.value.isPlaying) MediaHub.pause()
         hide()
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {

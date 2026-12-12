@@ -186,8 +186,8 @@ fun SettingsScreen() {
             }
             var noPage by remember { mutableStateOf(false) }
             YoutubeLinkCard()
-            Item(Icons.Rounded.MusicNote, "Über YouTube legen",
-                "YouTube stoppt, wenn eine andere App vorne ist. Mit diesem Schalter holt Vinyla YouTube zurück, lässt es weiterspielen und legt sich darüber. " +
+            Item(Icons.Rounded.MusicNote, "Von selbst über YouTube legen",
+                "YouTube stoppt, sobald man es verlässt. Darum bleib einfach in YouTube: Sobald ein Lied spielt, legt sich Vinyla von selbst darüber. " +
                     "Fernbedienung dann: OK = Pause, ←/→ = Lied (2× = spulen), ↓/↑ = Lyrics, OK lange drücken = Vinyla-Menü, Zurück = Vinyla weg.") {
                 Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
             }
@@ -568,6 +568,11 @@ internal fun PhoneTvCard() {
                 Button(onClick = { app.vynl.data.TvLink.command("playPause") }) { Text(if (tv?.playing == true) "❚❚" else "▶") }
                 OutlinedButton(onClick = { app.vynl.data.TvLink.command("next") }) { Text("⏭") }
                 OutlinedButton(onClick = { app.vynl.data.TvLink.command("seek", 10_000) }) { Text("+10 s") }
+            }
+            // Vinyla over YouTube on the TV (YouTube must stay in front there, so it is called from here)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { app.vynl.data.TvLink.command("show") }) { Text("Vinyla am TV zeigen") }
+                OutlinedButton(onClick = { app.vynl.data.TvLink.command("hide") }) { Text("Ausblenden") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
