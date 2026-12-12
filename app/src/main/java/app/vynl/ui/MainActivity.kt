@@ -1,5 +1,6 @@
 package app.vynl.ui
 
+import androidx.compose.animation.togetherWith
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -123,7 +124,21 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler(enabled = !showcase) { if (tab != 0) tab = 0 else showcase = true }
 
-                if (showcase) {
+                // menu <-> Deko: a soft zoom (the record grows into the full screen, the menu sinks back) with springs
+                androidx.compose.animation.AnimatedContent(
+                    showcase,
+                    transitionSpec = {
+                        val sp = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.9f, stiffness = 320f)
+                        if (targetState) (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)) +
+                            androidx.compose.animation.scaleIn(sp, initialScale = 0.9f)) togetherWith
+                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(sp, targetScale = 1.04f))
+                        else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280)) +
+                            androidx.compose.animation.scaleIn(sp, initialScale = 1.04f)) togetherWith
+                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(sp, targetScale = 0.9f))
+                    },
+                    label = "showcase",
+                ) { deko ->
+                if (deko) {
                     ShowcaseScreen(onOpenMenu = { showcase = false })
                 } else {
                     Scaffold(
@@ -150,6 +165,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
             }

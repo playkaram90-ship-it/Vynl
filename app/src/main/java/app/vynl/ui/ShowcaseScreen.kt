@@ -461,7 +461,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     // layout values glide instead of jumping
     // while arranging with the fingers everything follows directly, otherwise it glides
     val arranging = panel == Panel.ARRANGE || panel == Panel.LAYOUT
-    val lay: androidx.compose.animation.core.AnimationSpec<Float> = if (arranging) snap() else tween(420, easing = FastOutSlowInEasing)
+    val lay: androidx.compose.animation.core.AnimationSpec<Float> = if (arranging) snap() else spring(dampingRatio = 0.86f, stiffness = 260f)
     val discScale by animateFloatAsState(settings.discScale, lay, label = "ds")
     val coverScale by animateFloatAsState(settings.coverScale, lay, label = "cs")
     val coverTilt by animateFloatAsState(settings.coverTilt, lay, label = "tilt")
@@ -629,7 +629,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         // area used by the record scene (the rest shows lyrics)
         // swiping the lyrics away / back: the record grows into the free space (and shrinks back) smoothly
         val side by androidx.compose.animation.core.animateFloatAsState(if (lyricsOn) 1f else 0f,
-            tween(650, easing = FastOutSlowInEasing), label = "lyricsSide")
+            spring(dampingRatio = 1f, stiffness = 200f), label = "lyricsSide")
         val lyricsVisible = lyricsOn || side > 0.01f
         val areaW = if (landscape) w - w * lyricsWidth * side else w
         val areaH = if (!landscape) h - h * lyricsHeight * side else h
@@ -1090,7 +1090,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         )
         AnimatedVisibility(
             overlayStage && settings.stage == app.vynl.data.LyricsStage.SUBTITLE, Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 3 }, exit = fadeOut(tween(300)),
+            enter = fadeIn(tween(500)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 300f)) { it / 3 }, exit = fadeOut(tween(300)),
         ) {
             WithPosition(nowState, st) { position ->
                 SubtitleLyrics(lyrics, position, lyricsLook, { MediaHub.state.value.currentPosition() },
@@ -1118,7 +1118,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         if (settings.showClock) {
             val pos = settings.clockPos
             // make room for the buttons at the top right while they are shown
-            val clockDrop by animateFloatAsState(if (controls && interactive && pos == app.vynl.data.ClockPos.TOP_RIGHT) 1f else 0f, tween(350), label = "cd")
+            val clockDrop by animateFloatAsState(if (controls && interactive && pos == app.vynl.data.ClockPos.TOP_RIGHT) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "cd")
             val align = when (pos) {
                 app.vynl.data.ClockPos.TOP_LEFT -> Alignment.TopStart
                 app.vynl.data.ClockPos.TOP_CENTER -> Alignment.TopCenter
@@ -1288,7 +1288,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                             AnimatedContent(
                                 panel,
                                 transitionSpec = {
-                                    (fadeIn(tween(260)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 6 }) togetherWith
+                                    (fadeIn(tween(260)) + slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it / 6 }) togetherWith
                                         (fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 8 }) using SizeTransform(clip = false)
                                 },
                                 contentAlignment = Alignment.BottomStart, label = "panel",
