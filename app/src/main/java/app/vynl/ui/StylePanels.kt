@@ -36,7 +36,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.ui.platform.testTag
+import app.vynl.data.ArabicFont
 import app.vynl.data.LyricsAlign
+import app.vynl.data.LyricsStage
 import app.vynl.data.LyricsColorMode
 import app.vynl.data.LyricsFont
 import app.vynl.data.LyricsMode
@@ -63,8 +67,14 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                 onInteract(); Prefs.update { it.copy(lyricsMode = row[i]) }
             }
         }
-        Segmented(listOf("Mit Platte", "Nur Lyrics"), if (settings.lyricsOnly) 1 else 0, g) { i ->
-            onInteract(); Prefs.update { it.copy(lyricsOnly = i == 1) }
+        // where the lyrics stand: next to the record, alone, as film subtitles or as a big quote
+        Segmented(LyricsStage.entries.map { it.label }, settings.stage.ordinal, g, Modifier.testTag("lyricsStage")) { i ->
+            onInteract(); Prefs.update { it.withStage(LyricsStage.entries[i]) }
+        }
+        if (settings.stage == LyricsStage.SUBTITLE || settings.stage == LyricsStage.POSTER) {
+            Text(if (settings.stage == LyricsStage.SUBTITLE) "Untertitel: die Platte bleibt groß, die Zeile läuft unten wie im Kino mit – die nächste Zeile schon klein darunter."
+                else "Poster: die Platte tritt zurück, die gesungene Zeile steht riesig da wie ein Zitat auf einem Plakat.",
+                color = g.subtle, style = MaterialTheme.typography.bodySmall)
         }
         Text(when (settings.lyricsMode) {
                 LyricsMode.FOCUS -> "Fokus: eine große Zeile, die Wörter steigen nacheinander auf, während sie gesungen werden."
@@ -79,6 +89,13 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                 LyricsMode.COLLAGE -> "Collage: jede Zeile knallt wie ein Sticker irgendwo auf den Bildschirm, schräg und mal groß, mal klein – die alten bleiben blass dahinter."
                 else -> "Liste: der ganze Songtext läuft mit, die aktuelle Zeile füllt sich."
             }, color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        if (settings.lyricsMode == LyricsMode.LIST && settings.stage != LyricsStage.SUBTITLE && settings.stage != LyricsStage.POSTER) {
+            IconChip(Icons.Rounded.BlurOn, if (settings.lyricsDepth) "Tiefenschärfe  ·  An" else "Tiefenschärfe  ·  Aus", settings.lyricsDepth, g,
+                Modifier.fillMaxWidth().testTag("lyricsDepth")) { onInteract(); Prefs.update { it.copy(lyricsDepth = !it.lyricsDepth) } }
+            Text(if (android.os.Build.VERSION.SDK_INT >= 31) "Wie bei einer Kamera: nur die gesungene Zeile ist scharf, die anderen verschwimmen. Beim Scrollen wird alles scharf."
+                else "Nur die gesungene Zeile leuchtet, die anderen treten zurück. (Weichzeichnen geht erst ab Android 12.)",
+                color = g.subtle, style = MaterialTheme.typography.bodySmall)
+        }
         SliderRow("Größe", "${(settings.lyricsScale * 100).toInt()} %", g) { m -> GlassSlider(settings.lyricsScale, { v -> onInteract(); Prefs.update { it.copy(lyricsScale = v) } }, 0.7f..1.7f, g, m) }
         Text("Füllung beim Singen", color = g.subtle, style = MaterialTheme.typography.labelMedium)
         Segmented(app.vynl.data.LyricsFill.entries.map { it.label }, settings.lyricsFill.ordinal, g) { i ->
@@ -127,6 +144,27 @@ fun LyricsStylePanel(settings: Settings, art: Bitmap?, look: LyricsLook, g: Glas
                         }
                         Text(f.label, color = tc, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
+                }
+            }
+        }
+
+        // Arabic / Persian lyrics get their own font (Latin songs keep the one above)
+        Text("Arabisch / Persisch", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ArabicFont.entries.forEach { a ->
+                val sel = settings.arabicFont == a
+                val spec = LyricsFontSpec.of(settings.lyricsFont, a)
+                Column(
+                    Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (sel) g.content else g.content.copy(alpha = 0.08f))
+                        .tap { onInteract(); Prefs.update { it.copy(arabicFont = a) } }
+                        .testTag("arFont_${a.name}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    val tc = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
+                    Text("سلام", color = tc, maxLines = 1, style = TextStyle(fontFamily = spec.arabic, fontWeight = spec.arabicWeight, fontSize = 17.sp))
+                    Text(a.label, color = tc, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

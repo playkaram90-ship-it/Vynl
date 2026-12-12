@@ -566,6 +566,190 @@ class ScreenshotTest {
         shootRaw("lyrics_panel")
     }
 
+    // ---- Phase 4: lyrics stages, depth of field, Arabic font, timing, share editor ----
+
+    private fun stageShot(name: String, stage: app.vynl.data.LyricsStage, arabic: Boolean = false, ar: app.vynl.data.ArabicFont = app.vynl.data.ArabicFont.AUTO) {
+        if (arabic) {
+            playingAt(blueArt(), "قصاد عيني", "عمرو دياب", 10_400)
+            app.vynl.lyrics.LyricsRepo.setForTest("عمرو دياب|قصاد عيني", amrLyrics())
+        } else {
+            playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+            app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        }
+        Prefs.update { Settings().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, arabicFont = ar).withStage(stage) }
+        shoot(name) { app.vynl.ui.ShowcaseScreen() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsStageSubtitle() {
+        stageShot("lyrics_stage_subtitle", app.vynl.data.LyricsStage.SUBTITLE)
+        compose.onNodeWithTag("subtitleLyrics").assertExists()
+        Prefs.update { Settings() }
+    }
+
+    @Test fun lyricsStageSubtitlePhone() {
+        stageShot("lyrics_stage_subtitle_phone", app.vynl.data.LyricsStage.SUBTITLE)
+        compose.onNodeWithTag("subtitleLyrics").assertExists()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsStagePoster() {
+        stageShot("lyrics_stage_poster", app.vynl.data.LyricsStage.POSTER)
+        compose.onNodeWithTag("posterLyrics").assertExists()
+        Prefs.update { Settings() }
+    }
+
+    @Test fun lyricsStagePosterPhone() {
+        stageShot("lyrics_stage_poster_phone", app.vynl.data.LyricsStage.POSTER)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w1280dp-h800dp-land-mdpi")
+    fun lyricsStagePosterArabic() {
+        stageShot("lyrics_stage_poster_arabic", app.vynl.data.LyricsStage.POSTER, arabic = true, ar = app.vynl.data.ArabicFont.RUQAA)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun lyricsStageSubtitleTv() {
+        stageShot("tv_lyrics_subtitle", app.vynl.data.LyricsStage.SUBTITLE)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsArabicLalezar() {
+        stageShot("lyrics_arabic_lalezar", app.vynl.data.LyricsStage.SIDE, arabic = true, ar = app.vynl.data.ArabicFont.LALEZAR)
+        assertTrue(Prefs.settings.value.stage == app.vynl.data.LyricsStage.SIDE)
+        Prefs.update { Settings() }
+    }
+
+    /** The stage switch keeps "Nur Lyrics" in step. */
+    @Test fun lyricsStageSettings() {
+        var s = Settings().withStage(app.vynl.data.LyricsStage.FULL)
+        assertTrue(s.lyricsOnly && s.stage == app.vynl.data.LyricsStage.FULL)
+        s = s.withStage(app.vynl.data.LyricsStage.POSTER)
+        assertTrue(!s.lyricsOnly && s.stage == app.vynl.data.LyricsStage.POSTER)
+        s = s.copy(lyricsOnly = true)
+        assertTrue(s.stage == app.vynl.data.LyricsStage.FULL)
+        s = s.copy(lyricsOnly = false)
+        assertTrue(s.stage == app.vynl.data.LyricsStage.POSTER)
+        Prefs.update { it.withStage(app.vynl.data.LyricsStage.SUBTITLE).copy(arabicFont = app.vynl.data.ArabicFont.AMIRI, lyricsDepth = false) }
+        Prefs.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val back = Prefs.settings.value
+        assertTrue("stage kept", back.lyricsStage == app.vynl.data.LyricsStage.SUBTITLE)
+        assertTrue("arabic font kept", back.arabicFont == app.vynl.data.ArabicFont.AMIRI)
+        assertTrue("depth kept", !back.lyricsDepth)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsDepthOfField() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { Settings().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK, lyricsDepth = true) }
+        shoot("lyrics_depth") { app.vynl.ui.ShowcaseScreen() }
+        // scrolling by hand: everything sharp and readable
+        compose.onRoot().performTouchInput { down(Offset(1000f, 500f)); moveBy(Offset(0f, -60f)); moveBy(Offset(0f, -60f)) }
+        compose.mainClock.advanceTimeBy(400)
+        shootNow("lyrics_depth_scrolling")
+        compose.onRoot().performTouchInput { up() }
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsTimingPill() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { Settings().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("lyricsTiming").assertExists()
+        val before = app.vynl.lyrics.LyricsRepo.offset
+        compose.onNodeWithTag("timingLater").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        assertTrue("later by half a second", app.vynl.lyrics.LyricsRepo.offset == before + 500)
+        compose.onNodeWithText("+0,5 s", substring = true).assertExists()
+        shootRaw("lyrics_timing_pill")
+        compose.onNodeWithTag("timingEarlier").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        assertTrue("back", app.vynl.lyrics.LyricsRepo.offset == before)
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun lyricsPanelStages() {
+        playingAt(blueArt(), "Get Lucky", "Daft Punk", 52_500)
+        app.vynl.lyrics.LyricsRepo.setForTest("daft punk|get lucky", lyricsSample())
+        Prefs.update { Settings().copy(showLyrics = true, bgMode = app.vynl.data.BgMode.COVER_DARK) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        openCat("Lyrics")
+        compose.onNodeWithText("Untertitel").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        assertTrue(Prefs.settings.value.stage == app.vynl.data.LyricsStage.SUBTITLE)
+        shootRaw("lyrics_panel_subtitle")
+        compose.onNodeWithText("Schrift").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithTag("arFont_RAKKAS").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(Prefs.settings.value.arabicFont == app.vynl.data.ArabicFont.RAKKAS)
+        shootRaw("lyrics_panel_arabic_font")
+        Prefs.update { Settings() }
+    }
+
+    private fun grabDialog(name: String) {
+        Thread.sleep(300); compose.mainClock.advanceTimeBy(400)
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: error("no dialog")
+        val v = d.window!!.decorView
+        val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b)); save(b, name)
+    }
+
+    @Test fun lyricsShareEditor() {
+        val lines = (lyricsSample() as app.vynl.lyrics.LyricsState.Synced).lines.map { it.text }.filter { it.isNotBlank() }.take(14)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            VynlTheme {
+                app.vynl.ui.LyricsShareDialog(lines, 2, "Get Lucky", "Daft Punk", blueArt(), null) {}
+            }
+        }
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithTag("pick_3").performClick()
+        compose.onNodeWithTag("pick_4").performClick()
+        compose.mainClock.advanceTimeBy(400)
+        grabDialog("share_pick")
+        compose.onNodeWithTag("pickNext").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithTag("cardPreview").assertExists()
+        grabDialog("share_design")
+        compose.onNodeWithTag("font_POSTER").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        grabDialog("share_design_poster")
+    }
+
+    @Test fun lyricsCardRender() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val base = app.vynl.ui.LyricsCard.Spec(
+            lines = listOf("Like the legend of the phoenix", "All ends with beginnings", "What keeps the planet spinning"),
+            title = "Get Lucky", artist = "Daft Punk", font = app.vynl.data.LyricsFont.POSTER,
+        )
+        app.vynl.ui.LyricsCard.Look.entries.forEach { look ->
+            save(app.vynl.ui.LyricsCard.render(ctx, base.copy(look = look), blueArt(), null, 1080), "card_${look.name.lowercase()}")
+        }
+        val ar = base.copy(lines = listOf("وبينا معاد لو إحنا بعاد", "قصاد عيني في كل مكان"), title = "قصاد عيني", artist = "عمرو دياب",
+            font = app.vynl.data.LyricsFont.HAND, bg = app.vynl.ui.LyricsCard.Backdrop.GRADIENT)
+        val b = app.vynl.ui.LyricsCard.render(ctx, ar, blueArt(), null, 1080)
+        assertTrue("9:16", b.width == 1080 && b.height == 1920)
+        save(b, "card_arabic")
+    }
+
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tonearms() {
         compose.setContent {

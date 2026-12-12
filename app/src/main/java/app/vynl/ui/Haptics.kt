@@ -35,6 +35,9 @@ class HapticsHelper(private val view: View) {
         },
     )
 
+    /** Something isn't allowed (e.g. too many lines picked). */
+    fun reject() = perform(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
+
     /** Snapped into place (segmented control, console grid, sheet detent). */
     fun snap() = perform(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
 

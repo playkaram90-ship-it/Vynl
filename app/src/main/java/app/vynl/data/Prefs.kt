@@ -77,6 +77,15 @@ enum class LyricsMode(val label: String) { LIST("Liste"), FOCUS("Fokus"), POP("W
 
 enum class LyricsAlign(val label: String) { AUTO("Auto"), START("Seite"), CENTER("Mitte") }
 
+/**
+ * Where the lyrics stand: next to the record, alone over the whole screen, as film subtitles at the bottom
+ * (the record keeps its full size) or as one big editorial quote.
+ */
+enum class LyricsStage(val label: String) { SIDE("Mit Platte"), FULL("Nur Lyrics"), SUBTITLE("Untertitel"), POSTER("Poster") }
+
+/** Font for Arabic / Persian lyrics. "Passend" = the partner of the chosen Latin font. */
+enum class ArabicFont(val label: String) { AUTO("Passend"), AMIRI("Amiri"), RUQAA("Ruqaa"), LALEZAR("Lalezar"), RAKKAS("Rakkas") }
+
 /** Frame around the album cover. */
 enum class CoverFrame(val label: String) {
     NONE("Ohne"), WOOD("Holz"), METAL("Metall"), GOLD("Gold"), MOSAIC("Mosaik"), GALLERY("Galerie"), COLOR("Farbig"),
@@ -212,7 +221,18 @@ data class Settings(
     val videoDim: Float = 0.25f,
     val videoBlur: Float = 0f,
     val vignette: Float = 0.35f,
+    /** Lyrics list: lines around the sung one go soft and blurry (depth of field), sharp again while scrolling. */
+    val lyricsDepth: Boolean = true,
+    val arabicFont: ArabicFont = ArabicFont.AUTO,
+    /** Untertitel / Poster (Neben Platte and Nur Lyrics still come from [lyricsOnly]). */
+    val lyricsStage: LyricsStage = LyricsStage.SIDE,
 ) {
+    /** Where the lyrics stand right now. */
+    val stage: LyricsStage get() = if (lyricsOnly) LyricsStage.FULL else if (lyricsStage == LyricsStage.FULL) LyricsStage.SIDE else lyricsStage
+
+    /** Choose where the lyrics stand (keeps [lyricsOnly] in step). */
+    fun withStage(st: LyricsStage): Settings = copy(lyricsOnly = st == LyricsStage.FULL, lyricsStage = st)
+
     /** Reset only the scene layout. */
     fun withDefaultLayout(): Settings {
         val d = Settings()
@@ -310,6 +330,9 @@ object Prefs {
             videoDim = sp.getFloat("videoDim", d.videoDim),
             videoBlur = sp.getFloat("videoBlur", d.videoBlur),
             vignette = sp.getFloat("vignette", d.vignette),
+            lyricsDepth = sp.getBoolean("lyDepth", d.lyricsDepth),
+            arabicFont = enumOr(sp.getString("arFont", null), d.arabicFont),
+            lyricsStage = enumOr(sp.getString("lyStage", null), d.lyricsStage),
         )
     }
 
@@ -437,6 +460,9 @@ object Prefs {
             .putFloat("videoDim", n.videoDim)
             .putFloat("videoBlur", n.videoBlur)
             .putFloat("vignette", n.vignette)
+            .putBoolean("lyDepth", n.lyricsDepth)
+            .putString("arFont", n.arabicFont.name)
+            .putString("lyStage", n.lyricsStage.name)
             .apply()
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -433,6 +434,12 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     var playOpen by remember { mutableStateOf(false) }
     if (playOpen) CrateDialog { playOpen = false }
     if (searchOpen) LyricsSearchDialog(st.track?.title, st.track?.artist, { searchOpen = false }, duration)
+    // lyrics as a picture for friends: null = closed, -1 = open without a chosen line
+    var lyricsShareAt by remember { mutableStateOf<Int?>(null) }
+    val shareLines = lyricsLines(lyrics)
+    lyricsShareAt?.let { at ->
+        LyricsShareDialog(shareLines, at.takeIf { it >= 0 }, st.track?.title ?: "", st.track?.artist ?: "", st.track?.art, design) { lyricsShareAt = null }
+    }
     // comes by itself on the charger when nobody touches the screen for 1½ minutes (in the screensaver after 20 s)
     val (charging, _) = rememberCharging()
     val landscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -593,7 +600,9 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val landscape = w >= h
-        val lyricsOn = settings.showLyrics
+        // "Untertitel" / "Poster": the lyrics lie over the full record scene (the scene itself acts as if lyrics were off)
+        val overlayStage = settings.showLyrics && (settings.stage == app.vynl.data.LyricsStage.SUBTITLE || settings.stage == app.vynl.data.LyricsStage.POSTER)
+        val lyricsOn = settings.showLyrics && !overlayStage
         // "Nur Lyrics": lyrics over the whole screen, small spinning record in the corner
         val onlyTarget = lyricsOn && settings.lyricsOnly
         // morph between the two: the record flies (in a soft arc) and shrinks into the corner or grows back,
@@ -930,7 +939,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         }
 
         // small title + artist under the cover (in portrait under the record), plain or in the cover's colours
-        if (settings.songInfo != app.vynl.data.SongInfo.OFF && !only && track != null && !(settings.showTitle && !lyricsOn)) {
+        if (settings.songInfo != app.vynl.data.SongInfo.OFF && !only && !overlayStage && track != null && !(settings.showTitle && !lyricsOn)) {
             val gap = with(density) { 12.dp.toPx() }
             val sw = base.sleeve.width()
             val (x0, y0, boxW) = if (base.vertical) Triple(base.cx + ox - base.r, base.cy + oy + base.r + gap, base.r * 2)
@@ -980,9 +989,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                         else translationY = (1f - side) * h * 0.25f
                     }
                 },
-                mode = settings.lyricsMode, big = only, scale = settings.lyricsScale, fill = settings.lyricsFill,
+                mode = settings.lyricsMode, big = only, scale = settings.lyricsScale, fill = settings.lyricsFill, depth = settings.lyricsDepth,
                 onSeek = if (interactive && st.canSeek) { t -> MediaHub.seekTo(t); if (!st.isPlaying) MediaHub.play() } else null,
                 onSearch = if (interactive) { { searchOpen = true } } else null,
+                onShareLine = if (interactive && !isTv) { i -> poke++; lyricsShareAt = i } else null,
                 livePosition = { MediaHub.state.value.currentPosition() },
             ) }
             if (arranging && interactive) {
@@ -1068,7 +1078,36 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
             }
         }
 
-        if (settings.showTitle && !lyricsOn && track != null) {
+        // Untertitel: the sung line at the bottom like in the cinema; Poster: the line huge, the record dimmed behind
+        val bigScreen = with(density) { minOf(w, h).toDp() } >= 600.dp
+        AnimatedVisibility(
+            overlayStage && settings.stage == app.vynl.data.LyricsStage.POSTER, Modifier.fillMaxSize(),
+            enter = fadeIn(tween(600)), exit = fadeOut(tween(350)),
+        ) {
+            WithPosition(nowState, st) { position ->
+                PosterLyrics(lyrics, position, lyricsLook, track?.title ?: "", track?.artist ?: "", big = bigScreen, scale = settings.lyricsScale)
+            }
+        }
+        // the subtitles move up out of the way of the buttons (and the mini pill)
+        val subLift by animateDpAsState(
+            when {
+                controls && interactive -> if (with(density) { w.toDp() } < 600.dp) 210.dp else 120.dp
+                consoleMode == app.vynl.data.DecoConsole.PILL -> 72.dp
+                else -> 8.dp
+            }, spring(dampingRatio = 0.85f, stiffness = 300f), label = "subLift",
+        )
+        AnimatedVisibility(
+            overlayStage && settings.stage == app.vynl.data.LyricsStage.SUBTITLE, Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 3 }, exit = fadeOut(tween(300)),
+        ) {
+            WithPosition(nowState, st) { position ->
+                SubtitleLyrics(lyrics, position, lyricsLook, { MediaHub.state.value.currentPosition() },
+                    Modifier.padding(bottom = subLift), big = bigScreen, scale = settings.lyricsScale,
+                    clean = settings.lyricsFill == app.vynl.data.LyricsFill.CLEAN)
+            }
+        }
+
+        if (settings.showTitle && !lyricsOn && !overlayStage && track != null) {
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).widthIn(max = 600.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1238,7 +1277,12 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 Icon(Icons.Rounded.Link, "Mit YouTube verbinden", tint = if (ytStatus.linked) MaterialTheme.colorScheme.primary else onBg)
                             }
                             if (settings.showLyrics) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; searchOpen = true }) { Icon(Icons.AutoMirrored.Rounded.ManageSearch, "Lyrics suchen") }
-                            if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) }) { Icon(Icons.Rounded.Share, "Teilen") }
+                            if (!isTv) ShareMenuButton(
+                                hasLyrics = shareLines.isNotEmpty(),
+                                onRecord = { ShareUtil.shareNowPlaying(context, design, track, settings.bgMode) },
+                                onLyrics = { poke++; lyricsShareAt = -1 },
+                                modifier = Modifier.focusRing(),
+                            )
                             IconButton(modifier = Modifier.focusRing(), onClick = onOpenMenu) { Icon(Icons.Rounded.GridView, "Menü") }
                         }
 
@@ -1278,6 +1322,10 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                             // the studio: every design setting is one tap away in the tab bar under the open panel
                             if (panel in studioCats.map { it.panel }) StudioNav(studioCats.filter { !(only && it.panel == Panel.LAYOUT) }, panel, g) { p ->
                                 poke++; if (p != Panel.NONE) lastCat = p; panel = p
+                            }
+                            // lyrics too early / too late: right there while the buttons are shown
+                            if (panel == Panel.NONE && settings.showLyrics && interactive && lyrics is app.vynl.lyrics.LyricsState.Synced) {
+                                LyricsTimingPill(g, Modifier.align(if (narrow) Alignment.CenterHorizontally else Alignment.Start)) { poke++ }
                             }
                             // song progress + back / play / next (the free console is already on screen in "Frei")
                             if (narrow && panel == Panel.NONE && consoleMode != app.vynl.data.DecoConsole.FREE) app.vynl.ui.glass.DecoTransport(

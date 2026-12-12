@@ -3,6 +3,7 @@ package app.vynl.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,8 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -85,6 +88,10 @@ fun LyricsView(
     /** User size factor for the text. */
     scale: Float = 1f,
     fill: app.vynl.data.LyricsFill = app.vynl.data.LyricsFill.CLEAN,
+    /** Long press on a line: share lyrics as a picture, starting with that line. */
+    onShareLine: ((Int) -> Unit)? = null,
+    /** Depth of field: lines away from the sung one go soft (Android 12+), all sharp again while scrolling. */
+    depth: Boolean = false,
 ) {
     val color = look.base
     val clean = fill == app.vynl.data.LyricsFill.CLEAN
@@ -103,6 +110,7 @@ fun LyricsView(
             }
             val idx = lines.indexOfLast { it.timeMs <= positionMs + 250 }.coerceAtLeast(0)
             val list = rememberLazyListState()
+            val haptics = rememberHaptics()
             // follow the song, except while / shortly after the user scrolls by hand
             var userAt by remember { mutableLongStateOf(0L) }
             var dragging by remember { mutableStateOf(false) }
@@ -117,6 +125,8 @@ fun LyricsView(
             var resume by remember { mutableStateOf(0) }
             LaunchedEffect(userAt) { if (userAt != 0L) { kotlinx.coroutines.delay(4000); resume++ } }
             val following = !dragging && System.currentTimeMillis() - userAt >= 4000
+            // 1 = focused on the sung line (others blurred), 0 = reading freely (everything sharp and brighter)
+            val focus by animateFloatAsState(if (following && depth) 1f else 0f, tween(if (following) 900 else 250), label = "focus")
             LaunchedEffect(idx, following, resume) {
                 if (!following) return@LaunchedEffect
                 // glide the current line into the middle (instead of jumping item by item)
@@ -144,6 +154,10 @@ fun LyricsView(
                         val alpha by animateFloatAsState(
                             when { current -> 1f; dist == 1 -> 0.5f; dist == 2 -> 0.3f; else -> 0.16f }, tween(650, easing = FastOutSlowInEasing), label = "a",
                         )
+                        // blur in dp: the further from the sung line, the softer
+                        val blur by animateFloatAsState(
+                            if (!depth || current || !BlurOk) 0f else when (dist) { 1 -> 2f; 2 -> 3f; else -> 4f }, tween(650, easing = FastOutSlowInEasing), label = "b",
+                        )
                         val text = line.text.ifBlank { "♪ ♪ ♪" }
                         val rtl = remember(text) { isRtl(text) }
                         val origin = when {
@@ -157,20 +171,29 @@ fun LyricsView(
                             fontFamily = look.font.family(rtl),
                             fontWeight = look.font.weight(rtl),
                             fontSize = (if (big) 44.sp else if (centered) 30.sp else 36.sp) * k,
-                            lineHeight = (if (big) 54.sp else if (centered) 38.sp else 46.sp) * k,
+                            // Arabic letters reach far up and down: a bit more room between wrapped lines
+                            lineHeight = (if (big) 54.sp else if (centered) 38.sp else 46.sp) * k * (if (rtl) RtlLineHeight else 1f),
                             textAlign = if (center) TextAlign.Center else TextAlign.Start,
                             textDirection = TextDirection.Content,
                             color = color,
                         )
                         Box(
                             Modifier.fillMaxWidth()
-                                .clickable(
-                                    enabled = onSeek != null,
+                                .combinedClickable(
+                                    enabled = onSeek != null || onShareLine != null,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
+                                    onLongClick = onShareLine?.let { share -> { haptics.grab(); share(i) } },
                                 ) { userAt = 0L; onSeek?.invoke(line.timeMs) }
                                 .padding(vertical = 1.dp)
-                                .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha; transformOrigin = origin },
+                                .graphicsLayer {
+                                    scaleX = scale; scaleY = scale; transformOrigin = origin
+                                    // while reading freely the far lines come up a bit, so the whole text is readable
+                                    val free = if (depth) 1f - focus else 0f
+                                    this.alpha = alpha + (0.7f - alpha).coerceAtLeast(0f) * free
+                                    val r = (blur * focus).dp.toPx()
+                                    renderEffect = if (r > 0.3f) BlurEffect(r, r, TileMode.Decal) else null
+                                },
                         ) {
                             if (current) KaraokeText(text, style, look, glow, line.timeMs, end, livePosition ?: { positionMs }, rtl, clean)
                             else Text(text, Modifier.fillMaxWidth().padding(LinePad), style = style)
@@ -182,11 +205,13 @@ fun LyricsView(
         is LyricsState.Plain -> {
             Box(modifier) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 40.dp)) {
-                    itemsIndexed(state.lines) { _, l ->
+                    itemsIndexed(state.lines) { i, l ->
                         Text(l, color = color.copy(alpha = 0.85f), fontFamily = FontFamily.Serif, fontSize = 20.sp, lineHeight = 28.sp,
                             style = TextStyle(textDirection = TextDirection.Content),
                             textAlign = if (centered || look.align == app.vynl.data.LyricsAlign.CENTER || isRtl(l)) TextAlign.Center else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth())
+                            modifier = Modifier.fillMaxWidth().then(
+                                if (onShareLine != null) Modifier.combinedClickable(onLongClick = { onShareLine(i) }, onClick = {}) else Modifier,
+                            ))
                     }
                 }
             }
@@ -219,13 +244,19 @@ fun LyricsView(
 
 private val LinePad = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
 
+/** Blur needs RenderEffect (Android 12+); older phones just keep the soft fading. */
+private val BlurOk = android.os.Build.VERSION.SDK_INT >= 31
+
+/** Extra line height for Arabic / Persian lines (tall letters and dots above and below). */
+internal const val RtlLineHeight = 1.14f
+
 /**
  * The sung part of the line is drawn in full colour on top of a dimmed copy. It is revealed every frame
  * through a soft-edged mask, so the fill glides through the words (also through connected Arabic letters)
  * instead of stepping. The fill runs through wrapped lines one after the other, in reading direction.
  */
 @Composable
-private fun KaraokeText(
+internal fun KaraokeText(
     text: String, style: TextStyle, look: LyricsLook, glow: Shadow,
     start: Long, end: Long, position: () -> Long, rtl: Boolean, clean: Boolean = true,
 ) {

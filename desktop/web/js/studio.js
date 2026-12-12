@@ -2,7 +2,7 @@
 import * as C from './color.js';
 import { PRESETS, FEATURED, STYLES, LABELS, FRAMES, ARM_NAMES, renderDisc, design as mkDesign, resolve } from './vinyl.js';
 import { BG, renderBackdrop } from './backdrops.js';
-import { MODES, MODE_INFO, FONTS } from './lyricsview.js';
+import { MODES, MODE_INFO, FONTS, AR_FONTS } from './lyricsview.js';
 import { CLOCK_FONTS, CLOCK_FX, CLOCK_POS, CLOCK_COLORS } from './clock.js';
 import * as St from './store.js';
 import * as Ly from './lyrics.js';
@@ -138,16 +138,29 @@ export function initStudio(app) {
     },
     lyrics() {
       toggle('Lyrics anzeigen', 'lyrics', 'Taste L');
-      toggle('Nur Lyrics', 'lyOnly', 'Lyrics groß über den ganzen Bildschirm, kleine Platte in der Ecke');
-      const m = chips('Stil', MODES, 'lyMode');
-      hint(m, MODE_INFO[S.lyMode] || '');
+      // where the lyrics stand (Nur Lyrics keeps working as before)
+      const stage = S.lyOnly ? 'FULL' : (S.lyStage === 'FULL' ? 'SIDE' : S.lyStage);
+      const sv = sec('Ansicht'), sc = h('div', 'chips');
+      for (const [v, name] of Object.entries({ SIDE: 'Mit Platte', FULL: 'Nur Lyrics', SUBTITLE: 'Untertitel', POSTER: 'Poster' })) {
+        const b = h('button', 'chip' + (stage === v ? ' on' : ''), name);
+        b.onclick = () => app.setMany({ lyStage: v, lyOnly: v === 'FULL' });
+        sc.append(b);
+      }
+      sv.append(sc);
+      hint(sv, { SIDE: 'Lyrics neben der Platte.', FULL: 'Lyrics groß über den ganzen Bildschirm, kleine Platte in der Ecke.',
+        SUBTITLE: 'Die Platte bleibt groß, die Zeile läuft unten wie ein Kino-Untertitel mit.',
+        POSTER: 'Die Platte tritt zurück, die Zeile steht riesig da wie ein Zitat auf einem Plakat.' }[stage]);
+      const overlay = stage === 'SUBTITLE' || stage === 'POSTER';
+      if (!overlay) { const m = chips('Stil', MODES, 'lyMode'); hint(m, MODE_INFO[S.lyMode] || ''); }
+      if (!overlay && S.lyMode === 'LIST') toggle('Tiefenschärfe', 'lyDepth', 'Nur die gesungene Zeile ist scharf, die anderen verschwimmen');
       chips('Schrift', Object.fromEntries(Object.entries(FONTS).map(([k, v]) => [k, v.label])), 'lyFont');
+      chips('Arabisch / Persisch', Object.fromEntries(Object.entries(AR_FONTS).map(([k, v]) => [k, v.label])), 'arFont');
       const col = chips('Farben', { AUTO: 'Passend', WHITE: 'Schlicht', CUSTOM: 'Eigene' }, 'lyColorMode');
       if (S.lyColorMode === 'CUSTOM') colorPick(col, 'lyColor');
       chips('Füllung', { CLEAN: 'Klar', SOFT: 'Weich' }, 'lyFill');
       chips('Ausrichtung', { AUTO: 'Auto', START: 'Seite', CENTER: 'Mitte' }, 'lyAlign');
       slider('Schriftgröße', 'lyScale', 0.6, 1.7, 0.01);
-      if (!S.lyOnly) { slider('Breite der Lyrics', 'lyWidth', 0.28, 0.62, 0.01); toggle('Lyrics links', 'lyLeft', 'Platte rechts, Lyrics links'); }
+      if (stage === 'SIDE') { slider('Breite der Lyrics', 'lyWidth', 0.28, 0.62, 0.01); toggle('Lyrics links', 'lyLeft', 'Platte rechts, Lyrics links'); }
       const t = app.track, st = app.lyrics;
       const s = sec('Dieses Lied', t ? Ly.clean(t.title, t.artist).join(' – ') : '');
       if (!t) { hint(s, 'Gerade läuft nichts.'); return; }
@@ -156,6 +169,8 @@ export function initStudio(app) {
       const b = h('div', 'btns'); b.style.marginTop = '10px'; s.append(b);
       button(b, '🔎 Lyrics selbst suchen', () => app.openSearch(), 'btn pri');
       button(b, '↻ Neu suchen', () => app.reloadLyrics());
+      if (st.kind === 'synced' || st.kind === 'plain') button(b, '🖼 Lyrics als Bild teilen', () => app.shareLyrics(), 'btn');
+      if (st.kind === 'synced' || st.kind === 'plain') hint(s, 'Zeilen aussuchen, Schrift und Farben wählen, als Bild speichern oder kopieren (Taste T).');
       if (st.kind === 'synced') {
         const o = sec('Timing', ((st.offset || 0) / 1000).toFixed(1).replace('.', ',') + ' s');
         const ob = h('div', 'btns'); o.append(ob);

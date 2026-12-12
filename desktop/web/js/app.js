@@ -8,6 +8,7 @@ import { LyricsView } from './lyricsview.js';
 import { styleClock, timeText, dateText, autoClockStyle } from './clock.js';
 import * as St from './store.js';
 import { initStudio } from './studio.js';
+import { openLyricsShare } from './share.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -254,6 +255,18 @@ function openSearch() {
   runSearch();
 }
 app.openSearch = openSearch;
+// lyrics as a picture: pick lines, style it, save or copy (start = line to begin with, -1 = none)
+app.shareLyrics = (start = -1) => {
+  const st = app.lyrics, t = app.track;
+  const lines = st.kind === 'synced' ? st.lines.map((l) => l.text) : st.kind === 'plain' ? st.lines : [];
+  if (start < 0 && st.kind === 'synced') {
+    // begin with the line that is sung right now
+    const p = pos(); st.lines.forEach((l, i) => { if (l.t <= p + 250) start = i; });
+  }
+  const th = computeTheme();
+  const [title, artist] = t ? Ly.clean(t.title, t.artist) : ['', ''];
+  openLyricsShare({ lines, start, title, artist, art: app.art, colors: { a: C.css(th.a), b: C.css(th.b) }, font: E.lyFont, ar: E.arFont, toast: app.toast });
+};
 async function runSearch() {
   const t = app.track, res = dlg.querySelector('.res'), q = dlg.querySelector('input').value.trim();
   if (!t || !q) return;
@@ -328,7 +341,14 @@ function layout() {
   const portrait = H > W * 1.15;
   const UW = app.studio?.isOpen() && W > 980 ? W - 404 : W;
   let scene = { x: 0, y: 0, w: UW, h: H }, ly = null;
-  if (showLy && E.lyOnly && app.track) {
+  // Untertitel / Poster: the record keeps the whole stage, the lyrics lie over it
+  const stage = E.lyOnly ? 'FULL' : (E.lyStage === 'FULL' ? 'SIDE' : E.lyStage);
+  lyRoot.dataset.stage = showLy && app.track ? stage : '';
+  if (showLy && app.track && stage === 'SUBTITLE') {
+    ly = { x: UW * 0.06, y: H * 0.74, w: UW * 0.88, h: H * 0.2 };
+  } else if (showLy && app.track && stage === 'POSTER') {
+    ly = { x: UW * 0.08, y: H * 0.14, w: UW * 0.84, h: H * 0.7 };
+  } else if (showLy && E.lyOnly && app.track) {
     ly = { x: UW * 0.08, y: H * 0.1, w: UW * 0.84, h: H * 0.72 };
     scene = null;
   } else if (showLy && portrait) {
@@ -394,13 +414,14 @@ function placeDom() {
     Object.assign(lyRoot.style, { left: L.ly.x + 'px', top: L.ly.y + 'px', width: L.ly.w + 'px', height: L.ly.h + 'px', display: '' });
   } else lyRoot.style.display = 'none';
   lyRoot.classList.toggle('light', !th.dark);
-  const align = E.lyAlign === 'CENTER' ? 'center' : E.lyAlign === 'START' ? 'start' : (E.lyMode === 'LIST' && !E.lyOnly && !L.portrait ? 'start' : 'center');
+  const st = lyRoot.dataset.stage;
+  const align = st === 'SUBTITLE' ? 'center' : st === 'POSTER' ? 'start' : E.lyAlign === 'CENTER' ? 'center' : E.lyAlign === 'START' ? 'start' : (E.lyMode === 'LIST' && !E.lyOnly && !L.portrait ? 'start' : 'center');
   lyRoot.dataset.align = align;
   lyRoot.style.textShadow = th.dark ? '0 2px 14px rgba(0,0,0,0.25)' : 'none';
 
   // song info under the cover
   const t = app.track;
-  if (t && E.songInfo !== 'OFF' && g.sleeve && !g.vertical) {
+  if (t && E.songInfo !== 'OFF' && g.sleeve && !g.vertical && !['SUBTITLE', 'POSTER'].includes(lyRoot.dataset.stage)) {
     const [title, artist] = Ly.clean(t.title, t.artist);
     info.style.display = '';
     info.className = E.songInfo === 'GRADIENT' ? 'grad' : '';
@@ -514,8 +535,13 @@ function frame(now) {
   // lyrics
   if (L.ly && app.track) {
     const base = th.text;
-    const size = (E.lyOnly ? clamp(Math.min(W * 0.052, H * 0.1), 26, 96) : clamp(Math.min(L.ly.w * 0.075, H * 0.075), 20, 70)) * E.lyScale;
-    lyv.setLook({ a: th.a, b: th.b, base, font: E.lyFont, align: lyRoot.dataset.align }, E.lyMode, size, E.lyFill);
+    const stg = lyRoot.dataset.stage;
+    // subtitles and poster: one line with the karaoke fill, sized for the stage
+    const size = (stg === 'SUBTITLE' ? clamp(Math.min(W * 0.03, H * 0.055), 20, 52)
+      : stg === 'POSTER' ? clamp(Math.min(W * 0.06, H * 0.11), 30, 120)
+      : E.lyOnly ? clamp(Math.min(W * 0.052, H * 0.1), 26, 96) : clamp(Math.min(L.ly.w * 0.075, H * 0.075), 20, 70)) * E.lyScale;
+    const mode = stg === 'SUBTITLE' || stg === 'POSTER' ? 'KARAOKE' : E.lyMode;
+    lyv.setLook({ a: th.a, b: th.b, base, font: E.lyFont, ar: E.arFont, depth: !!E.lyDepth, align: lyRoot.dataset.align }, mode, size, E.lyFill);
     lyv.update(p, dur, now);
   }
   // control bar progress
@@ -793,6 +819,8 @@ function nightTick(now, dt) {
 addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (nightOn) { hideNight(); e.preventDefault(); return; }
+  const shareDlg = document.querySelector('.dlg.share');
+  if (shareDlg) { if (e.key === 'Escape') { shareDlg.remove(); e.preventDefault(); } return; }
   const t = app.track;
   switch (e.key) {
     case ' ': action('toggle'); break;
@@ -804,6 +832,7 @@ addEventListener('keydown', (e) => {
     case 'n': case 'N': showNight(); break;
     case 's': case 'S': app.studio.toggle(); break;
     case 'u': case 'U': app.surprise(false); break;
+    case 't': case 'T': app.shareLyrics(); break;
     case 'Escape':
       if (dlg.classList.contains('show')) dlg.classList.remove('show');
       else if (app.studio.isOpen()) app.studio.close();

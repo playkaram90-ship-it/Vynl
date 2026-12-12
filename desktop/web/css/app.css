@@ -33,6 +33,19 @@ button { font-family: inherit; color: inherit; }
 #clock.dragging { cursor: grabbing; }
 
 /* ---------- lyrics (all styles) ---------- */
+/* Untertitel: soft shade behind the line at the bottom; Poster: the record dimmed far down, big quote mark */
+.lyrics[data-stage='SUBTITLE'] { overflow: visible; }
+.lyrics[data-stage='SUBTITLE']::before { content: ''; position: absolute; left: -10vw; right: -10vw; top: -40%; bottom: -30%; z-index: -1;
+  background: linear-gradient(transparent, rgba(0,0,0,0.28) 45%, rgba(0,0,0,0.55)); }
+.lyrics.light[data-stage='SUBTITLE']::before { background: linear-gradient(transparent, rgba(255,255,255,0.3) 45%, rgba(255,255,255,0.6)); }
+.lyrics[data-stage='SUBTITLE'] .stage { inset: 0 0 34% 0; }
+.lyrics[data-stage='SUBTITLE'] .next { bottom: 4%; }
+.lyrics[data-stage='POSTER'] { overflow: visible; box-shadow: 0 0 0 200vmax rgba(0,0,0,0.62); background: rgba(0,0,0,0.62); }
+.lyrics.light[data-stage='POSTER'] { box-shadow: 0 0 0 200vmax rgba(255,255,255,0.66); background: rgba(255,255,255,0.66); }
+.lyrics[data-stage='POSTER']::before { content: '\201C'; position: absolute; left: 1%; top: 4%; font: 700 clamp(80px, 12vw, 180px)/1 Georgia, serif;
+  background: linear-gradient(135deg, var(--a), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lyrics[data-stage='POSTER'] .stage { inset: 14% 0 22% 0; }
+.lyrics[data-stage='POSTER'] .next { display: none; }
 .lyrics { position: fixed; overflow: hidden; color: var(--base); pointer-events: none; }
 .lyrics[data-align='center'] { text-align: center; }
 .lyrics[data-align='start'] { text-align: start; }
@@ -234,6 +247,21 @@ textarea { resize: vertical; min-height: 70px; }
 .dlg .r:hover { background: rgba(255, 255, 255, 0.13); }
 .dlg .r b { display: block; }
 .dlg .r small { opacity: 0.65; }
+/* lyrics as a picture */
+.dlg.share .card { width: min(1100px, calc(100vw - 30px)); }
+.dlg.share .sub { opacity: 0.6; margin-top: -6px; }
+.dlg.share .cols { display: grid; grid-template-columns: 1fr auto 250px; gap: 18px; min-height: 0; flex: 1; }
+.dlg.share .ctl { overflow-y: auto; max-height: calc(100vh - 220px); padding-right: 4px; }
+.dlg.share .pick { overflow-y: auto; max-height: calc(100vh - 220px); display: flex; flex-direction: column; gap: 4px; padding-right: 6px; }
+.dlg.share .ln { padding: 8px 12px; border-radius: 12px; cursor: pointer; font: 600 15px var(--ui); background: rgba(255, 255, 255, 0.04); transition: background 0.15s; }
+.dlg.share .ln:hover { background: rgba(255, 255, 255, 0.11); }
+.dlg.share .ln.on { background: #fff; color: #111; }
+.dlg.share .ln.gap { opacity: 0.25; cursor: default; background: none; padding: 2px 12px; }
+.dlg.share .prev canvas { height: min(560px, calc(100vh - 230px)); width: auto; aspect-ratio: 9 / 16; border-radius: 16px; display: block; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); }
+.dlg.share .sec .lab { font-size: 12px; opacity: 0.6; margin: 4px 0 6px; }
+.dlg.share .sec input[type=range] { width: 100%; }
+.dlg.share .count { opacity: 0.6; }
+.dlg.share .btn:disabled { opacity: 0.4; cursor: default; }
 .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); margin-left: 6px; vertical-align: 1px; }
 .badge.g { background: #2fbf71; color: #062; color: #fff; }
 #toast { position: fixed; left: 50%; top: 22px; transform: translate(-50%, -20px); background: rgba(20, 20, 24, 0.92); border: 1px solid var(--line); padding: 11px 18px; border-radius: 14px;

@@ -14,6 +14,8 @@ export const SCHEMA = {
   standAuto: ['b', false],
   // moving background: how the video follows the music, darker, softer, darker edges
   videoSync: ['s', 'MUSIC'], videoDim: ['f', 0.25], videoBlur: ['f', 0], vignette: ['f', 0.35],
+  // lyrics: depth of field, font for Arabic / Persian, where they stand (SIDE, FULL = lyOnly, SUBTITLE, POSTER)
+  lyDepth: ['b', true], arFont: ['s', 'AUTO'], lyStage: ['s', 'SIDE'],
   // only on the PC
   'pc.awake': ['b', true], 'pc.idleClock': ['i', 0], 'pc.startFull': ['b', false], 'pc.topmost': ['b', false], 'pc.hint': ['b', true],
   // the control bar: AUTO = hides when the mouse rests, PILL = stays faintly, FREE = stays and can be dragged anywhere

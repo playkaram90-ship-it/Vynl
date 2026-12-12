@@ -26,6 +26,19 @@ export const FONTS = {
   MARKER: { label: 'Marker', latin: "'Permanent Marker', cursive", lw: 400, arabic: "'Rakkas', serif", aw: 400, ls: 1, as: 1.08 },
 };
 
+// own font for Arabic / Persian lines (AUTO = the partner of the chosen font)
+export const AR_FONTS = {
+  AUTO: { label: 'Passend' },
+  AMIRI: { label: 'Amiri', arabic: "'Amiri', serif", aw: 700, as: 1.1 },
+  RUQAA: { label: 'Ruqaa', arabic: "'Aref Ruqaa', serif", aw: 700, as: 1.15 },
+  LALEZAR: { label: 'Lalezar', arabic: "'Lalezar', sans-serif", aw: 400, as: 1.12 },
+  RAKKAS: { label: 'Rakkas', arabic: "'Rakkas', serif", aw: 400, as: 1.08 },
+};
+export function fontSpec(font, ar) {
+  const f = FONTS[font] || FONTS.CLASSIC, a = AR_FONTS[ar];
+  return a && a.arabic ? { ...f, arabic: a.arabic, aw: a.aw, as: a.as } : f;
+}
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const backOut = (t) => { const x = t - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
 function bounceOut(t) {
@@ -59,14 +72,14 @@ export class LyricsView {
 
   setState(st) { this.state = st || { kind: 'idle' }; this.idx = -2; this.rebuild(); }
   setLook(look, mode, sizePx, fill) {
-    const key = JSON.stringify([look.a, look.b, look.base, look.font, mode, Math.round(sizePx), fill, look.align]);
+    const key = JSON.stringify([look.a, look.b, look.base, look.font, look.ar, look.depth, mode, Math.round(sizePx), fill, look.align]);
     if (key === this.lookKey) return;
     this.lookKey = key; this.look = look; this.mode = mode; this.size = sizePx; this.fill = fill;
     this.idx = -2; this.rebuild();
   }
 
   fontFor(text) {
-    const f = FONTS[this.look.font] || FONTS.CLASSIC, rtl = isRtl(text);
+    const f = fontSpec(this.look.font, this.look.ar), rtl = isRtl(text);
     return { family: rtl ? f.arabic : f.latin, weight: rtl ? f.aw : f.lw, scale: rtl ? f.as : f.ls, rtl };
   }
   styleText(el, text, k = 1) {
@@ -103,7 +116,9 @@ export class LyricsView {
       this.listEls = st.lines.map((l) => {
         const e = h('div', 'll');
         const t = l.text || '♪';
-        this.styleText(e, t, 0.62);
+        const fs = this.styleText(e, t, 0.62);
+        // Arabic letters reach far up and down: a bit more room between wrapped lines
+        if (fs.rtl) e.style.lineHeight = '1.4';
         const dim = h('span', 'dimtxt', t), fill = h('span', 'filltxt', t);
         e.append(dim, fill);
         box.appendChild(e);
@@ -148,6 +163,9 @@ export class LyricsView {
     if (idx !== this.idx) {
       els.forEach((e, i) => e.classList.toggle('on', i === idx));
       els.forEach((e, i) => e.classList.toggle('past', i < idx));
+      // depth of field: the further from the sung line, the softer
+      const depth = this.look.depth;
+      els.forEach((e, i) => { const d = Math.abs(i - idx); e.style.filter = !depth || i === idx ? '' : `blur(${d === 1 ? 1 : d === 2 ? 1.8 : 2.6}px)`; });
       this.idx = idx;
     }
     const e = els[Math.max(0, idx)];

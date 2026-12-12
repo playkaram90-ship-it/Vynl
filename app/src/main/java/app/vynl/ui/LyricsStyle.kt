@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import app.vynl.R
+import app.vynl.data.ArabicFont
 import app.vynl.data.LyricsAlign
 import app.vynl.data.LyricsColorMode
 import app.vynl.data.LyricsFont
@@ -47,6 +48,18 @@ data class LyricsFontSpec(
         private val amiri = FontFamily(Font(R.font.amiri_bold, FontWeight.Bold))
         private val marker = FontFamily(Font(R.font.permanent_marker))
         private val rakkas = FontFamily(Font(R.font.rakkas))
+
+        /** [f] with the Arabic / Persian font the user picked ("Passend" keeps the partner of [f]). */
+        fun of(f: LyricsFont, ar: ArabicFont): LyricsFontSpec {
+            val spec = of(f)
+            return when (ar) {
+                ArabicFont.AUTO -> spec
+                ArabicFont.AMIRI -> spec.copy(arabic = amiri, arabicWeight = FontWeight.Bold, arabicScale = 1.1f)
+                ArabicFont.RUQAA -> spec.copy(arabic = ruqaa, arabicWeight = FontWeight.Bold, arabicScale = 1.15f)
+                ArabicFont.LALEZAR -> spec.copy(arabic = lalezar, arabicWeight = FontWeight.Normal, arabicScale = 1.12f)
+                ArabicFont.RAKKAS -> spec.copy(arabic = rakkas, arabicWeight = FontWeight.Normal, arabicScale = 1.08f)
+            }
+        }
 
         fun of(f: LyricsFont): LyricsFontSpec = when (f) {
             LyricsFont.CLASSIC -> LyricsFontSpec(FontFamily.Serif, FontWeight.Bold, FontFamily.Serif, FontWeight.Bold)
@@ -91,8 +104,8 @@ private fun hueDistance(a: Int, b: Int): Float {
 @Composable
 fun rememberLyricsLook(settings: Settings, art: Bitmap?, onBg: Color): LyricsLook {
     val dark = onBg.red > 0.5f
-    return remember(settings.lyricsColorMode, settings.lyricsColor, settings.lyricsFont, settings.lyricsAlign, art, dark) {
-        val font = LyricsFontSpec.of(settings.lyricsFont)
+    return remember(settings.lyricsColorMode, settings.lyricsColor, settings.lyricsFont, settings.lyricsAlign, settings.arabicFont, art, dark) {
+        val font = LyricsFontSpec.of(settings.lyricsFont, settings.arabicFont)
         val (a, b) = when (settings.lyricsColorMode) {
             LyricsColorMode.WHITE -> onBg.toArgbInt() to onBg.toArgbInt()
             LyricsColorMode.AUTO -> autoLyricsColors(art, dark)
