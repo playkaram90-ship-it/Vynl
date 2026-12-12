@@ -2063,10 +2063,10 @@ class ScreenshotTest {
         compose.onNodeWithTag("settingsPreview").assertExists()
         // the whole row switches (capsule switch), the preview follows at once
         val before = Prefs.settings.value.showTonearm
-        compose.onNodeWithText("Tonarm").performClick()
+        compose.onNodeWithText("Tonarm").performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(600)
         assertTrue("tonearm toggled", Prefs.settings.value.showTonearm != before)
-        compose.onNodeWithText("Chill").performClick()
+        compose.onNodeWithText("Chill").performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(600)
         shootRaw("screen_settings_platte")
         Prefs.update { Settings() }
