@@ -126,6 +126,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -279,7 +280,11 @@ fun ShowcaseScreen(interactive: Boolean = true, onOpenMenu: () -> Unit = {}) {
     // Arabic or another right-to-left language Android would mirror only parts of it - the lyrics then landed on
     // the cover. So the scene always uses left-to-right; Arabic lyrics themselves still read right to left.
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-        ShowcaseContent(interactive, onOpenMenu)
+        Box(Modifier.fillMaxSize()) {
+            ShowcaseContent(interactive, onOpenMenu)
+            // another Vinyla just connected: short glow along the edges
+            ConnectGlow()
+        }
     }
 }
 
@@ -290,6 +295,7 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
     var castOpen by remember { mutableStateOf(false) }
     if (castOpen) PhoneTvDialog { castOpen = false }
     val castLive by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
+    val castFollow by app.vynl.data.TvLink.follow.collectAsStateWithLifecycle()
     val ytStatus by app.vynl.music.YtLounge.status.collectAsStateWithLifecycle()
     val st by MediaHub.state.collectAsStateWithLifecycle()
     val settings by Prefs.settings.collectAsStateWithLifecycle()
@@ -1253,9 +1259,9 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                                 Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (settings.showLyrics) MaterialTheme.colorScheme.primary else onBg)
                             }
                             if (!isTv) IconButton(modifier = Modifier.focusRing(), onClick = { poke++; playOpen = true }) { Icon(Icons.Rounded.LibraryMusic, "Plattenkiste") }
-                            // phone: to the TV - find it, remote, style live (lit up while the style goes along live)
-                            if (!isTv) IconButton(modifier = Modifier.focusRing().testTag("castButton"), onClick = { poke++; castOpen = true }) {
-                                Icon(Icons.Rounded.Cast, "Auf den Fernseher", tint = if (castLive) MaterialTheme.colorScheme.primary else onBg)
+                            // "Geräte": every Vinyla in the Wi-Fi - remote, style live, Musik überall (lit up while live / following)
+                            IconButton(modifier = Modifier.focusRing().testTag("castButton"), onClick = { poke++; castOpen = true }) {
+                                Icon(if (isTv) Icons.Rounded.Devices else Icons.Rounded.Cast, "Geräte", tint = if (castLive || castFollow) MaterialTheme.colorScheme.primary else onBg)
                             }
                             // TV: open YouTube, Vinyla lies on top as soon as a song plays there
                             if (isTv && TvOverlay.youtubeInstalled(context)) IconButton(modifier = Modifier.focusRing(), onClick = {

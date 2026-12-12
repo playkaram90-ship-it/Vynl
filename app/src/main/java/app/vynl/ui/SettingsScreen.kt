@@ -241,9 +241,9 @@ fun SettingsScreen() {
                     }
                 }
             }
-        } else {
-            IosGroup("Fernseher") { PhoneTvCard() }
         }
+        // every Vinyla in the Wi-Fi: phone, tablet, TV, PC - connect, remote, style, "Musik überall"
+        DevicesCard(Modifier.padding(top = 22.dp))
 
         IosGroup("Widgets & mehr") {
             IosRow(Icons.Rounded.Widgets, Ios.Blue, "Widget auf den Startbildschirm", "6 Widgets: Lyrics, Cover, Plattenhülle, Player …",
@@ -549,80 +549,6 @@ internal fun YoutubeLinkCard() {
     }
 }
 
-/**
- * Phone: find Vinyla on the TV in the same Wi-Fi, send the style there (once or live) and use the phone as a remote.
- */
-@Composable
-internal fun PhoneTvCard() {
-    val screens by app.vynl.data.TvLink.screens.collectAsStateWithLifecycle()
-    val live by app.vynl.data.TvLink.live.collectAsStateWithLifecycle()
-    val tv by app.vynl.data.TvLink.tvState.collectAsStateWithLifecycle()
-    var chosen by remember { mutableStateOf(app.vynl.data.TvLink.chosen) }
-    var sent by remember { mutableStateOf<String?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        app.vynl.data.TvLink.startSearch()
-        onDispose { app.vynl.data.TvLink.stopSearch() }
-    }
-    androidx.compose.runtime.LaunchedEffect(screens.isNotEmpty()) {
-        // ask the TV what it plays, now and then
-        while (screens.isNotEmpty()) { app.vynl.data.TvLink.send(org.json.JSONObject().put("type", "hello")); kotlinx.coroutines.delay(3000) }
-    }
-    Card(Modifier.fillMaxWidth().testTag("phoneTv"), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Ios.GroupBg)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(androidx.compose.material.icons.Icons.Rounded.Cast, null, tint = MaterialTheme.colorScheme.primary)
-                Text("  Auf den Fernseher", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            if (screens.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Suche Vinyla auf dem Fernseher …\nFernseher an, Vinyla dort einmal geöffnet und beide im selben WLAN?",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                return@Column
-            }
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                screens.forEach { s ->
-                    FilterChip(selected = (chosen ?: screens.first().name) == s.name,
-                        onClick = { app.vynl.data.TvLink.choose(s.name); chosen = s.name }, label = { Text(s.name.removePrefix("Vinyla – ")) })
-                }
-            }
-            tv?.let { t ->
-                Text((if (t.playing) "▶ " else "❚❚ ") + (t.title?.let { "$it" + (t.artist?.let { a -> " · $a" } ?: "") } ?: "Auf dem Fernseher läuft nichts") +
-                    (t.app?.let { "  ($it)" } ?: ""), style = MaterialTheme.typography.bodyMedium)
-            }
-            // remote
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { app.vynl.data.TvLink.command("seek", -10_000) }) { Text("−10 s") }
-                OutlinedButton(onClick = { app.vynl.data.TvLink.command("previous") }) { Text("⏮") }
-                Button(onClick = { app.vynl.data.TvLink.command("playPause") }) { Text(if (tv?.playing == true) "❚❚" else "▶") }
-                OutlinedButton(onClick = { app.vynl.data.TvLink.command("next") }) { Text("⏭") }
-                OutlinedButton(onClick = { app.vynl.data.TvLink.command("seek", 10_000) }) { Text("+10 s") }
-            }
-            // Vinyla over YouTube on the TV (YouTube must stay in front there, so it is called from here)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { app.vynl.data.TvLink.command("show") }) { Text("Vinyla am TV zeigen") }
-                OutlinedButton(onClick = { app.vynl.data.TvLink.command("hide") }) { Text("Ausblenden") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Stil live mitschicken", style = MaterialTheme.typography.bodyLarge)
-                    Text("Was du hier an Platte, Farben, Lyrics, Uhr oder Hintergrund änderst, ändert sich sofort auch auf dem Fernseher.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(live, { app.vynl.data.TvLink.setLive(it) })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { sent = "…"; app.vynl.data.TvLink.sendStyle(toast = true) { ok -> sent = if (ok) "✓ Auf dem Fernseher" else "Fernseher nicht erreicht" } }) {
-                    Text("Meinen Stil jetzt senden")
-                }
-                sent?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
-    }
-}
-
 /** The YouTube link as a window - reachable straight from the record screen and the player, without the settings. */
 @Composable
 internal fun YoutubeLinkDialog(onDismiss: () -> Unit) {
@@ -638,15 +564,6 @@ internal fun YoutubeLinkDialog(onDismiss: () -> Unit) {
     }
 }
 
-/** Phone: the "cast" window - find the TV, remote, send the style - right from the player, without the settings. */
+/** The "cast" window - now the "Geräte" window for every Vinyla in the Wi-Fi. */
 @Composable
-internal fun PhoneTvDialog(onDismiss: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), tonalElevation = 6.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
-                PhoneTvCard()
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fertig") }
-            }
-        }
-    }
-}
+internal fun PhoneTvDialog(onDismiss: () -> Unit) = DevicesDialog(onDismiss)

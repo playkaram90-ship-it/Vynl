@@ -1,6 +1,11 @@
 package app.vynl
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -2011,6 +2016,78 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     fun settingsTv() { playing(); shoot("screen_settings_tv") { SettingsScreen() } }
+
+    // ---------------------------------------------------------------- "Geräte verbinden"
+
+    private fun fakeDevices(chosen: String = "Vinyla – Laptop") {
+        val t = app.vynl.data.TvLink
+        t.resetForTest()
+        t.found("Vinyla – Wohnzimmer", "10.0.0.7", 4002, "tv", "tv1")
+        t.found("Vinyla – Laptop", "10.0.0.8", 4003, "pc", "pc1")
+        t.found("Vinyla – Galaxy Tab S9", "10.0.0.6", 4004, "tablet", "tab1")
+        t.found("Vinyla – Saras Handy", "10.0.0.5", 4001, "phone", "ph1")
+        t.choose(chosen)
+        val jpeg = java.io.ByteArrayOutputStream().also { pinkArt().compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        t.take(org.json.JSONObject().put("playing", true).put("title", "Blossom").put("artist", "Lena Rose").put("app", "Spotify")
+            .put("pos", 83_000).put("dur", 214_000).put("artKey", "lena rose|blossom").put("kind", "pc").put("name", "Laptop")
+            .put("art", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP)))
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun DevicesPage(wide: Boolean = false) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .align(androidx.compose.ui.Alignment.TopCenter).widthIn(max = if (wide) 1000.dp else 640.dp).padding(14.dp)) { app.vynl.ui.DevicesCard() }
+        }
+    }
+
+    /** Phone: list of every Vinyla in the Wi-Fi, the connected PC with its song and cover, swipe remote, style, "Musik überall". */
+    @Test fun devicesPhone() {
+        fakeDevices()
+        shoot("devices_phone") { DevicesPage() }
+        compose.onNodeWithTag("remoteSwipe").assertExists()
+        compose.onNodeWithTag("followDevice").assertExists()
+        compose.onNodeWithText("Laptop").assertExists()
+        compose.onNodeWithText("Blossom").assertExists()
+        app.vynl.data.TvLink.resetForTest()
+    }
+
+    /** Tablet: the "Geräte" window from the cast button. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun devicesDialogTablet() {
+        fakeDevices("Vinyla – Wohnzimmer")
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.DevicesDialog {} } }
+        compose.mainClock.advanceTimeBy(1500)
+        grabDialog("devices_dialog_tablet")
+        app.vynl.data.TvLink.resetForTest()
+    }
+
+    /** TV: the same page with the remote - the play key has the focus ring. */
+    @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun devicesTv() {
+        fakeDevices()
+        shoot("devices_tv") { DevicesPage(wide = true) }
+        compose.onNodeWithTag("remotePlay").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        compose.mainClock.advanceTimeBy(400)
+        shootRaw("devices_tv_focus")
+        app.vynl.data.TvLink.resetForTest()
+    }
+
+    /** Someone connects: a short glow along the edges and "Laptop ist verbunden". */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun devicesConnectGlow() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { it.withDefaultLayout().copy(showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_DARK) }
+        app.vynl.data.TvLink.handle(org.json.JSONObject().put("type", "hello").put("glow", true).put("from", "Laptop").put("kind", "pc"))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(1100)
+        Thread.sleep(400); compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag("connectGlow").assertExists()
+        shootNow("devices_connect_glow")
+        app.vynl.data.TvLink.resetForTest()
+    }
 
     /** TV: the link window from the main screens; the code can be pasted into the field (spaces are dropped). */
     @Test @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")

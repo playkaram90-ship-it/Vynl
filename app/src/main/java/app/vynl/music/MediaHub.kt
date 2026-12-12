@@ -1,5 +1,6 @@
 package app.vynl.music
 
+import app.vynl.data.TvLink
 import android.content.ComponentName
 import android.content.Context
 import app.vynl.data.Award
@@ -130,7 +131,7 @@ object MediaHub {
             if (_state.value.hasPermission || controller != null) {
                 setController(null)
             }
-            if (YtLounge.track() != null) { publish(); return }
+            if (YtLounge.track() != null || TvLink.followedState() != null) { publish(); return }
             _state.value = PlayerState(hasPermission = false)
             return
         }
@@ -217,7 +218,28 @@ object MediaHub {
         )
     }
 
+    /** True while the song shown comes from another Vinyla in the Wi-Fi ("Musik überall"). */
+    @Volatile var fromDevice = false
+        private set
+
+    /** The followed device sent news (main thread). */
+    fun remoteChanged() { if (::app.isInitialized) publish() }
+
+    /** Commands go to the followed device - unless they came from another device themselves (no ping-pong). */
+    private fun toDevice(c: String, by: Long = 0): Boolean {
+        if (!fromDevice || TvLink.inbound) return false
+        TvLink.command(c, by); return true
+    }
+
     private fun publish() {
+        TvLink.followedState()?.let { rs ->
+            fromDevice = true; fromYoutubeLink = false
+            if (rs.isPlaying) lastPlayingAt = SystemClock.elapsedRealtime()
+            _state.value = rs
+            onChanged()
+            return
+        }
+        fromDevice = false
         val now = SystemClock.elapsedRealtime()
         if (controller?.isPlayingNow() == true) sessionPlayedAt = now
         val yt = youtubeState()
@@ -409,6 +431,7 @@ object MediaHub {
 
     // ---- Controls ----
     fun playPause() {
+        if (toDevice("playPause")) return
         if (fromYoutubeLink) { if (_state.value.isPlaying) YtLounge.pause() else play(); return }
         val c = controller ?: run { refresh(); controller } ?: return
         if (c.isPlayingNow()) c.transportControls.pause() else c.transportControls.play()
@@ -419,12 +442,14 @@ object MediaHub {
         if (TvOverlay.youtubeFrozen(app)) TvOverlay.bringBackYoutube(app, cmd) else cmd()
     }
 
-    fun play() { if (fromYoutubeLink) { yt { YtLounge.play() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.play() }
-    fun pause() { if (fromYoutubeLink) { YtLounge.pause(); return }; controller?.transportControls?.pause() }
+    fun play() { if (toDevice("play")) return; if (fromYoutubeLink) { yt { YtLounge.play() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.play() }
+    fun pause() { if (toDevice("pause")) return; if (fromYoutubeLink) { YtLounge.pause(); return }; controller?.transportControls?.pause() }
 
-    fun next() { if (fromYoutubeLink) { yt { YtLounge.next() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
-    fun previous() { if (fromYoutubeLink) { yt { YtLounge.previous() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
-    fun seekTo(ms: Long) { if (fromYoutubeLink) { yt { YtLounge.seekTo(ms) }; return }; controller?.transportControls?.seekTo(ms) }
+    fun next() { if (toDevice("next")) return; if (fromYoutubeLink) { yt { YtLounge.next() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
+    fun previous() { if (toDevice("previous")) return; if (fromYoutubeLink) { yt { YtLounge.previous() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
+    fun seekTo(ms: Long) {
+        if (fromDevice && !TvLink.inbound) { TvLink.seekTo(ms); return }
+        if (fromYoutubeLink) { yt { YtLounge.seekTo(ms) }; return }; controller?.transportControls?.seekTo(ms) }
 
     const val YT_MUSIC = "com.google.android.apps.youtube.music"
     const val SPOTIFY = "com.spotify.music"
