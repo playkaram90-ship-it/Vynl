@@ -152,36 +152,90 @@ object TvOverlay {
         return true
     }
 
-    @Volatile private var dismissedFor: String? = null
+    /** Songs Vinyla was sent away from with Back (by link id and by app+title - both ways of noticing must agree). */
+    private val dismissed = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    private fun sessionKey(): String? = MediaHub.state.value.let { st -> st.packageName?.let { "$it|${st.track?.title ?: ""}" } }
     @Volatile private var pendingFor: String? = null
 
     /**
      * Called on every change from the YouTube link. The heart of the TV mode: YouTube may never be left (it stops),
      * so Vinyla comes to YouTube - as soon as a song has played for 2 s, Vinyla lies on top of it by itself.
-     * Back takes it away for this song; with the next song it comes again. Switch: "Über YouTube legen".
+     * Back takes it away for this song; with the next song it comes again. Switch: "Von selbst über YouTube legen".
      */
     fun onYoutubeChanged(context: Context) {
-        val id = YtLounge.videoId
-        if (isShowing || appInFront || !YtLounge.isPlaying || id == null || id == dismissedFor || pendingFor == id) return
-        if (!Prefs.settings.value.tvOverlay || !Tv.isTv(context) || !canShow(context)) return
-        pendingFor = id
+        val id = YtLounge.videoId ?: return
+        if (YtLounge.isPlaying) autoShow(context, id, "YouTube-Verbindung") { YtLounge.isPlaying && YtLounge.videoId == id }
+    }
+
+    /**
+     * Second way to notice it, without the link: the YouTube app itself reports a playing song to the system
+     * (many TVs do this while YouTube is in front).
+     */
+    fun onSessionPlaying(context: Context, pkg: String, title: String?) {
+        if (pkg !in stopsInBackground) return
+        val key = "$pkg|${title ?: ""}"
+        autoShow(context, key, appName(pkg)) { MediaHub.state.value.isPlaying && MediaHub.state.value.packageName == pkg }
+    }
+
+    private var lastSkipNote = ""
+
+    private fun autoShow(context: Context, key: String, via: String, stillPlaying: () -> Boolean) {
+        if (isShowing || key in dismissed || key == pendingFor) return
+        val why = when {
+            appInFront -> null // Vinyla itself is in front: nothing to do
+            !Tv.isTv(context) -> null
+            !Prefs.settings.value.tvOverlay -> "Schalter „Von selbst über YouTube legen“ ist aus"
+            !canShow(context) -> "Erlaubnis „Über anderen Apps einblenden“ fehlt"
+            else -> ""
+        } ?: return
+        if (why.isNotEmpty()) {
+            if (lastSkipNote != key + why) { lastSkipNote = key + why; note("Lied erkannt ($via), aber: $why") }
+            return
+        }
+        pendingFor = key
+        note("Lied erkannt ($via) – Vinyla kommt in 2 s")
         main.postDelayed({
             pendingFor = null
-            if (isShowing || appInFront || !YtLounge.isPlaying || YtLounge.videoId != id || id == dismissedFor) return@postDelayed
-            note("YouTube spielt – Vinyla legt sich darüber")
+            if (isShowing || appInFront || key in dismissed) return@postDelayed
+            if (!stillPlaying()) { note("Lied spielt nicht mehr – Vinyla bleibt weg"); return@postDelayed }
             show(context)
+            note(if (isShowing) "Vinyla liegt über YouTube ✓" else "Vinyla konnte sich nicht darüberlegen (Fenster abgelehnt)")
+            if (!isShowing) return@postDelayed
+            currentKey = key
             // some TVs pause YouTube when a window lies on top - then simply press play again over the link
             val since = SystemClock.elapsedRealtime()
             for (d in listOf(1_500L, 4_000L)) main.postDelayed({
-                if (isShowing && !YtLounge.isPlaying && YtLounge.videoId == id && lastKeyAt < since) { note("YouTube hielt an – Play gesendet"); YtLounge.play() }
+                if (isShowing && !stillPlaying() && lastKeyAt < since) {
+                    note("YouTube hielt unter Vinyla an – Play gesendet")
+                    if (YtLounge.status.value.connected) YtLounge.play() else MediaHub.play()
+                }
             }, d)
         }, 2_000)
     }
 
+    @Volatile private var currentKey: String? = null
+
+    private fun dismissCurrent() {
+        if (dismissed.size > 30) dismissed.clear()
+        listOfNotNull(currentKey, YtLounge.videoId, sessionKey()).forEach { dismissed.add(it) }
+    }
+
+    /** Settings → "Probe": lies on top of whatever is in front after 10 s - shows whether the TV allows it and whether YouTube keeps playing. */
+    fun probe(context: Context) {
+        val app = context.applicationContext
+        note("Probe: in 10 s legt sich Vinyla über die App, die dann vorne ist")
+        android.widget.Toast.makeText(app, "Jetzt schnell zu YouTube wechseln und ein Lied starten – in 10 Sekunden kommt Vinyla", android.widget.Toast.LENGTH_LONG).show()
+        main.postDelayed({
+            if (appInFront) { note("Probe: Vinyla war selbst vorne – nichts gemacht"); return@postDelayed }
+            show(app)
+            note(if (isShowing) "Probe: Vinyla liegt darüber ✓ – läuft der Ton weiter?" else "Probe: Fenster wurde vom Fernseher abgelehnt")
+        }, 10_000)
+    }
+
     /** From the phone: Vinyla on top of YouTube now (also after Back), or away again. */
     fun showFromRemote(context: Context, on: Boolean) {
-        if (!on) { dismissedFor = YtLounge.videoId; hide(); return }
-        dismissedFor = null
+        if (!on) { dismissCurrent(); hide(); return }
+        dismissed.clear()
         if (!isShowing && !appInFront && canShow(context)) show(context)
     }
 
@@ -315,7 +369,7 @@ object TvOverlay {
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.OPAQUE,
         ).apply { title = "Vinyla" }
-        try { wm.addView(frame, params) } catch (_: Exception) { owner = null; return }
+        try { wm.addView(frame, params) } catch (e: Exception) { owner = null; note("Fenster abgelehnt: ${e.javaClass.simpleName}"); return }
         root = frame
         o.start()
         frame.requestFocus()
@@ -348,7 +402,7 @@ object TvOverlay {
         lastKeyAt = SystemClock.elapsedRealtime()
         val s = Prefs.settings.value
         when (code) {
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { dismissedFor = YtLounge.videoId; hide() }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { dismissCurrent(); hide() }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> MediaHub.playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> MediaHub.play()

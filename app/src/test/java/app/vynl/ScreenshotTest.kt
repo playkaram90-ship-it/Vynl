@@ -231,6 +231,24 @@ class ScreenshotTest {
         // the link that reopens YouTube on the song (when it was left after all)
         org.junit.Assert.assertEquals("https://www.youtube.com/watch?v=song2&t=95s&list=RDabc", app.vynl.music.YtLounge.watchUrl("song2", 95_400))
         ov.hide()
+        // second way: the YouTube app itself reports the song to the system
+        // (the test has no real music app, so the hub's own refresh would clear the state - keep setting it)
+        fun ytSession() = MediaHub.setStateForTest(PlayerState(track = Track("Ya Habibi", "Amr Diab", "", 200_000, null), isPlaying = true, positionMs = 0,
+            updateTime = SystemClock.elapsedRealtime(), packageName = "com.google.android.youtube.tv", appLabel = "YouTube", hasPermission = true))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.SECONDS)
+        feed("""[[3,["onStateChange",{"state":"2","currentTime":"5"}]]]""") // the link says paused - the system report still counts
+        ytSession()
+        ov.onSessionPlaying(ctx, "com.google.android.youtube.tv", "Ya Habibi")
+        repeat(5) { ytSession(); org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
+        org.junit.Assert.assertTrue("seen via the system: " + ov.log.value.take(4) + " state=" + MediaHub.state.value.packageName + "/" + MediaHub.state.value.isPlaying, ov.isShowing)
+        ov.viewForTest!!.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+        ov.onSessionPlaying(ctx, "com.google.android.youtube.tv", "Ya Habibi")
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertFalse(ov.isShowing)
+        // Spotify keeps playing in the background anyway - never covered
+        ov.onSessionPlaying(ctx, "com.spotify.tv.android", "x")
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        org.junit.Assert.assertFalse(ov.isShowing)
     }
 
     /** Remote: once = next song (after a short wait), twice quickly = +5 s, a third press = +10 s. */

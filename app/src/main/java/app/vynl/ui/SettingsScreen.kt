@@ -191,6 +191,11 @@ fun SettingsScreen() {
                     "Fernbedienung dann: OK = Pause, ←/→ = Lied (2× = spulen), ↓/↑ = Lyrics, OK lange drücken = Vinyla-Menü, Zurück = Vinyla weg.") {
                 Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
             }
+            Item(Icons.Rounded.MusicNote, "Probe: Vinyla über YouTube",
+                "Drücken, dann innerhalb von 10 Sekunden zu YouTube wechseln und ein Lied starten. Vinyla legt sich darüber – " +
+                    "so siehst du, ob der Fernseher das erlaubt und ob der Ton weiterläuft. Zurück = Vinyla weg.") {
+                OutlinedButton(onClick = { TvOverlay.probe(context) }, enabled = overlayOk, modifier = Modifier.focusRing()) { Text("Probe") }
+            }
             if (TvOverlay.youtubeInstalled(context)) Item(Icons.Rounded.MusicNote, "YouTube mit Vinyla starten",
                 "Öffnet YouTube. Such dein Lied aus – sobald es spielt, legt sich Vinyla von selbst darüber. YouTube nicht verlassen.") {
                 Button(onClick = { TvOverlay.startYoutube(context) }, enabled = overlayOk) { Text("Starten") }

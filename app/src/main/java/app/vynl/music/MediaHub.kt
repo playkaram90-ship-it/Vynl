@@ -255,6 +255,7 @@ object MediaHub {
             canSeek = (ps?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L,
         )
         onChanged()
+        if (c.isPlayingNow()) TvOverlay.onSessionPlaying(app, c.packageName, track?.title)
     }
 
     /** When music was last seen playing, and in which app (the TV uses it to notice "it stopped because Vinyla came to the front"). */

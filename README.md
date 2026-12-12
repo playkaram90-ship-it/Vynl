@@ -4,9 +4,9 @@ Dein Musik-Player als **Plattenspieler**: Vinyla erkennt den Song, der gerade in
 (Spotify, YouTube Music, Deezer, Apple Music, SoundCloud, lokale Player …) und zeigt ihn als drehende Schallplatte –
 in der App und als Widget auf dem Startbildschirm.
 
-**APK herunterladen:** [`apk/Vinyla-v2.30.0.apk`](apk/Vinyla-v2.30.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
+**APK herunterladen:** [`apk/Vinyla-v2.31.0.apk`](apk/Vinyla-v2.31.0.apk) (Android 8.0+ – Handy, Tablet und **Fernseher mit Google TV / Android TV**)
 
-**Handy/Tablet:** [`apk/Vinyla-Handy-v2.30.0.apk`](apk/Vinyla-Handy-v2.30.0.apk) – mit dem neuen festen Vinyla-Schlüssel.
+**Handy/Tablet:** [`apk/Vinyla-Handy-v2.31.0.apk`](apk/Vinyla-Handy-v2.31.0.apk) – mit dem neuen festen Vinyla-Schlüssel.
 Einmalig: alte Vinyla vom Handy löschen, dann installieren (danach gehen Updates wieder ganz normal drüber).
 
 > Hinweis: 2.19 und neuer sind mit einem anderen Schlüssel signiert als 2.18.1. Auf einem Gerät, auf dem 2.18.1 schon installiert ist, geht sie nicht als Update drüber,
@@ -220,6 +220,9 @@ Der Ton kommt wie immer vom Fernseher.
   *Einstellungen → Mit TV-Code verknüpfen* öffnen, den Code merken und in Vinyla mit den Zahlen-Knöpfen (oder den Zahlen der
   Fernbedienung) eintippen → **Verbinden**. Danach sieht Vinyla jedes Lied aus YouTube (auch mit Premium, Name + Cover), und
   Pause, Lied weiter/zurück und Spulen gehen direkt an YouTube. Musik am besten in der normalen YouTube-App abspielen.
+- **Probe und zwei Wege, YouTube zu bemerken (neu in 2.31):** Vinyla merkt ein YouTube-Lied jetzt über die YouTube-Verbindung
+  **und** über die Meldung der YouTube-App ans System. *Einstellungen → Fernseher → Probe*: drücken, in 10 Sekunden zu YouTube
+  wechseln – Vinyla legt sich darüber. Unter „Was Vinyla zuletzt gemacht hat“ steht jeder Schritt mit Grund.
 - **YouTube Music mit Ton im Hintergrund – der sichere Weg:** Die YouTube-App für Fernseher hält immer an, sobald sie nicht
   vorne ist. Die **Handy-App „YouTube Music“** dagegen spielt mit Premium im Hintergrund weiter und meldet ihr Lied wie Spotify –
   dann klappt alles wie bei Spotify. Installieren am Fernseher: in *Downloader* `f-droid.org/packages/com.aurora.store` öffnen →
@@ -279,7 +282,7 @@ Regler im Studio: mit ↑/↓ auswählen, mit ←/→ verstellen. Auf dem Fernse
    Dann *Einstellungen → Apps → Sicherheit & Einschränkungen → Unbekannte Quellen* → **Downloader** einschalten.
    (Je nach Hersteller heißen die Menüs etwas anders.)
 3. **APK laden:** Downloader öffnen, ins Adressfeld eingeben:
-   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.30.0.apk`
+   `https://github.com/playkaram90-ship-it/Vynl/raw/ccr-1b46cabf-s2dkql/apk/Vinyla-v2.31.0.apk`
    → Go → nach dem Laden **Installieren**.
 4. **Vinyla öffnen** (steht unter „Apps“ auf dem Startbildschirm) → **Zugriff erlauben** → bei „Benachrichtigungszugriff“ Vinyla einschalten.
    - Gibt es diesen Schalter auf deinem Fernseher nicht (bei Google TV häufig versteckt), einmalig vom PC aus freischalten:
