@@ -9,7 +9,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,6 +151,16 @@ object YtLounge {
     fun pause() = command("pause")
     fun next() = command("next")
     fun previous() = command("previous")
+    /** Start this video again at this second (last resort when YouTube came back without its player). */
+    fun playVideo(id: String, atMs: Long) =
+        command("setPlaylist", mapOf("videoId" to id, "currentTime" to String.format(java.util.Locale.ROOT, "%.1f", atMs / 1000.0)))
+
+    /** Last moment YouTube was playing (now, if it plays). */
+    @Volatile var lastPlayingAt = 0L
+        private set
+
+    fun wasPlayingSince(t: Long) = isPlaying || lastPlayingAt >= t
+
     fun seekTo(ms: Long) {
         // show the jump at once, YouTube confirms a moment later
         curTime = ms / 1000.0; at = SystemClock.elapsedRealtime(); onChange?.invoke()
@@ -156,7 +168,12 @@ object YtLounge {
     }
 
     private fun command(sc: String, params: Map<String, String> = emptyMap()) {
-        if (sid == null) return
+        if (sid == null) {
+            // not connected right now: send it as soon as the link is back
+            synchronized(pending) { pending.addLast(Triple(sc, params, SystemClock.elapsedRealtime())) }
+            if (screenId != null) { start(); wake.trySend(Unit) }
+            return
+        }
         scope.launch {
             try {
                 val o = ofs++
@@ -164,8 +181,12 @@ object YtLounge {
                 params.forEach { (k, v) -> body["req0_$k"] = v }
                 val q = common() + ("RID" to (o + 1).toString())
                 val r = post("$API/bc/bind?" + form(q), body)
-                if (r.first == 400 || r.first == 410) { sid = null }
-                if (r.first == 401) { sid = null; token = null }
+                if (r.first == 400 || r.first == 410 || r.first == 401) {
+                    sid = null
+                    if (r.first == 401) token = null
+                    synchronized(pending) { pending.addLast(Triple(sc, params, SystemClock.elapsedRealtime())) }
+                    wake.trySend(Unit)
+                }
             } catch (_: Exception) {}
         }
     }
@@ -179,12 +200,13 @@ object YtLounge {
             while (isActive && screenId != null) {
                 try {
                     if (token == null && !refreshToken()) {
-                        msg("YouTube antwortet nicht – nächster Versuch gleich"); delay(wait); wait = (wait * 2).coerceAtMost(60_000); continue
+                        msg("YouTube antwortet nicht – nächster Versuch gleich"); nap(wait); wait = (wait * 2).coerceAtMost(60_000); continue
                     }
-                    if (!connect()) { delay(wait); wait = (wait * 2).coerceAtMost(60_000); continue }
+                    if (!connect()) { nap(wait); wait = (wait * 2).coerceAtMost(60_000); continue }
                     wait = 3_000L
                     _status.value = _status.value.copy(connected = true, message = null)
                     command("getNowPlaying")
+                    flushPending()
                     // each listen ends after a few minutes - then just listen again (no new "connected" message on the TV)
                     while (isActive && subscribe()) {}
                 } catch (e: Exception) {
@@ -192,9 +214,21 @@ object YtLounge {
                 }
                 sid = null; gsession = null
                 _status.value = _status.value.copy(connected = false)
-                delay(wait); wait = (wait * 2).coerceAtMost(60_000)
+                nap(wait); wait = (wait * 2).coerceAtMost(60_000)
             }
         }
+    }
+
+    /** Waits, but wakes at once when a command is waiting (YouTube just came back to the front). */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private suspend fun nap(ms: Long) { withTimeoutOrNull(ms) { wake.receive() } }
+
+    private val pending = ArrayDeque<Triple<String, Map<String, String>, Long>>()
+
+    private fun flushPending() {
+        val now = SystemClock.elapsedRealtime()
+        val list = synchronized(pending) { pending.toList().also { pending.clear() } }
+        list.filter { now - it.third < 20_000 }.forEach { command(it.first, it.second) }
     }
 
     private fun msg(m: String) { _status.value = _status.value.copy(message = m) }
@@ -301,7 +335,9 @@ object YtLounge {
     }
 
     private fun playback(o: JSONObject) {
+        val was = isPlaying
         o.optString("state").toIntOrNull()?.let { ytState = it }
+        if (was || isPlaying) lastPlayingAt = SystemClock.elapsedRealtime()
         o.optString("currentTime").toDoubleOrNull()?.let { curTime = it }
         o.optString("duration").toDoubleOrNull()?.let { if (it > 0) duration = it }
         at = SystemClock.elapsedRealtime()

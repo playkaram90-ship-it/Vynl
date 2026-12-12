@@ -21,6 +21,7 @@ import app.vynl.data.StatsStore
 import app.vynl.widget.WidgetUpdater
 import app.vynl.widget.VynlTile
 import app.vynl.lyrics.LyricsRepo
+import app.vynl.ui.Tv
 import app.vynl.ui.TvOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -207,7 +208,9 @@ object MediaHub {
     private fun youtubeState(): PlayerState? {
         val t = YtLounge.track() ?: return null
         return PlayerState(
-            track = t, isPlaying = YtLounge.isPlaying, positionMs = YtLounge.positionMs(), updateTime = YtLounge.updateTime(),
+            // behind Vinyla's own screen YouTube is frozen (silent) even if it still says "playing"
+            track = t, isPlaying = YtLounge.isPlaying && !(TvOverlay.youtubeFrozen(app) && SystemClock.elapsedRealtime() - TvOverlay.appFrontSince > 2_500),
+            positionMs = YtLounge.positionMs(), updateTime = YtLounge.updateTime(),
             packageName = TvOverlay.youtubePackage(app) ?: "com.google.android.youtube.tv", appLabel = "YouTube",
             hasPermission = true, canSeek = true,
         )
@@ -400,17 +403,22 @@ object MediaHub {
 
     // ---- Controls ----
     fun playPause() {
-        if (fromYoutubeLink) { if (YtLounge.isPlaying) YtLounge.pause() else YtLounge.play(); return }
+        if (fromYoutubeLink) { if (_state.value.isPlaying) YtLounge.pause() else play(); return }
         val c = controller ?: run { refresh(); controller } ?: return
         if (c.isPlayingNow()) c.transportControls.pause() else c.transportControls.play()
     }
 
-    fun play() { if (fromYoutubeLink) { YtLounge.play(); return }; (controller ?: run { refresh(); controller })?.transportControls?.play() }
+    /** YouTube on a TV is frozen behind Vinyla: bring it back first, then send the command. */
+    private fun yt(cmd: () -> Unit) {
+        if (TvOverlay.youtubeFrozen(app)) TvOverlay.bringBackYoutube(app, cmd) else cmd()
+    }
+
+    fun play() { if (fromYoutubeLink) { yt { YtLounge.play() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.play() }
     fun pause() { if (fromYoutubeLink) { YtLounge.pause(); return }; controller?.transportControls?.pause() }
 
-    fun next() { if (fromYoutubeLink) { YtLounge.next(); return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
-    fun previous() { if (fromYoutubeLink) { YtLounge.previous(); return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
-    fun seekTo(ms: Long) { if (fromYoutubeLink) { YtLounge.seekTo(ms); return }; controller?.transportControls?.seekTo(ms) }
+    fun next() { if (fromYoutubeLink) { yt { YtLounge.next() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToNext() }
+    fun previous() { if (fromYoutubeLink) { yt { YtLounge.previous() }; return }; (controller ?: run { refresh(); controller })?.transportControls?.skipToPrevious() }
+    fun seekTo(ms: Long) { if (fromYoutubeLink) { yt { YtLounge.seekTo(ms) }; return }; controller?.transportControls?.seekTo(ms) }
 
     const val YT_MUSIC = "com.google.android.apps.youtube.music"
     const val SPOTIFY = "com.spotify.music"
@@ -499,6 +507,7 @@ object MediaHub {
     }
 
     fun openPlayer(context: Context) {
+        if (fromYoutubeLink && Tv.isTv(context)) { TvOverlay.bringBackYoutube(context); return }
         val c = controller
         runCatching {
             val pi = c?.sessionActivity

@@ -54,14 +54,53 @@ object TvOverlay {
     val isShowing get() = root != null
 
     /** YouTube apps for the TV, the first one installed is opened by "YouTube mit Vinyla starten". */
-    private val youtubeApps = listOf("com.google.android.youtube.tvmusic", "com.google.android.youtube.tv", "com.google.android.youtube")
+    // the normal YouTube app first: that is the one Vinyla is linked with ("Mit TV-Code verknüpfen")
+    private val youtubeApps = listOf("com.google.android.youtube.tv", "com.google.android.youtube.tvmusic", "com.google.android.youtube")
 
     fun youtubeInstalled(context: Context) = youtubeApps.any { launchFor(context, it) != null }
 
     fun youtubePackage(context: Context): String? = youtubeApps.firstOrNull { launchFor(context, it) != null }
 
-    /** Vinyla's own screen is in front (then no window on top is needed). */
+    /** Vinyla's own screen is in front (then no window on top is needed - but YouTube is frozen behind it). */
     @Volatile var appInFront = false
+        set(v) { if (v && !field) appFrontSince = SystemClock.elapsedRealtime(); field = v }
+    @Volatile var appFrontSince = 0L
+        private set
+
+    /**
+     * YouTube on a TV freezes (no sound, no reaction to commands) as soon as it is not in front.
+     * True while Vinyla's own screen hides it - then a play / next / seek must first bring YouTube back.
+     */
+    fun youtubeFrozen(context: Context) = appInFront && Tv.isTv(context)
+
+    /**
+     * Bring YouTube back to the front so it plays again, and lie on top of it (if allowed) - looks the same as before,
+     * but now with sound. [then] is the command to send once YouTube is awake (default: play).
+     */
+    fun bringBackYoutube(context: Context, then: (() -> Unit)? = null): Boolean {
+        val app = context.applicationContext
+        val launch = youtubeApps.firstNotNullOfOrNull { launchFor(app, it) } ?: return false
+        val overlay = Prefs.settings.value.tvOverlay && canShow(app)
+        if (overlay) show(app)
+        else android.widget.Toast.makeText(app,
+            "Damit Vinyla über YouTube liegen kann: Einstellungen → Fernseher → „Über anderen Apps einblenden“ erlauben.",
+            android.widget.Toast.LENGTH_LONG).show()
+        try {
+            app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+        } catch (_: Exception) { hide(); return false }
+        keepYoutubeMode()
+        val id = YtLounge.videoId
+        val pos = YtLounge.positionMs()
+        val since = SystemClock.elapsedRealtime()
+        // YouTube needs a moment to wake up; then the command, and play again if it still stands still
+        main.postDelayed({ (then ?: { YtLounge.play() }).invoke() }, 1_800)
+        main.postDelayed({ if (!YtLounge.isPlaying && lastKeyAt < since) YtLounge.play() }, 5_000)
+        // came back without the player (e.g. on its start page): start the song again where it was
+        main.postDelayed({
+            if (!YtLounge.isPlaying && lastKeyAt < since && id != null && then == null) YtLounge.playVideo(id, pos)
+        }, 9_000)
+        return true
+    }
 
     /**
      * "YouTube mode": started with "YouTube mit Vinyla starten" or by opening Vinyla while YouTube played.
@@ -145,7 +184,12 @@ object TvOverlay {
      * (YouTube does), bring it back, let it play on and lie on top of it. Returns true if it did.
      */
     fun takeOverIfMusicStopped(context: Context, cameToFrontAt: Long): Boolean {
-        if (!Prefs.settings.value.tvOverlay || !Tv.isTv(context) || !canShow(context) || isShowing) return false
+        if (!Tv.isTv(context) || isShowing || SystemClock.elapsedRealtime() < noTakeoverUntil) return false
+        // YouTube over the link: it played until Vinyla came to the front (it may still say "playing" - it is frozen now)
+        if (MediaHub.fromYoutubeLink && YtLounge.videoId != null && YtLounge.wasPlayingSince(cameToFrontAt - 15_000)) {
+            return bringBackYoutube(context)
+        }
+        if (!Prefs.settings.value.tvOverlay || !canShow(context)) return false
         val st = MediaHub.state.value
         val pkg = MediaHub.lastPlayingPackage ?: return false
         if (st.isPlaying || pkg == context.packageName || st.packageName != pkg) return false
@@ -178,7 +222,17 @@ object TvOverlay {
             setContent { VynlTheme { ShowcaseScreen(interactive = false) } }
         }
         val frame = object : FrameLayout(app) {
+            private var longOk = false
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                if (ok) {
+                    // OK short = pause/play, OK held = open Vinyla itself (settings, styles ...)
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        if (event.repeatCount == 0) longOk = false
+                        else if (!longOk) { longOk = true; openVinyla(context) }
+                    } else if (event.action == KeyEvent.ACTION_UP && !longOk) onKey(event.keyCode)
+                    return true
+                }
                 if (event.action != KeyEvent.ACTION_DOWN) return true
                 return onKey(event.keyCode) || super.dispatchKeyEvent(event)
             }
@@ -215,6 +269,18 @@ object TvOverlay {
     }
 
     @Volatile private var lastKeyAt = 0L
+    @Volatile private var noTakeoverUntil = 0L
+
+    /** OK held on top of YouTube: pause YouTube and open Vinyla's own screen (without jumping straight back to YouTube). */
+    private fun openVinyla(context: Context) {
+        noTakeoverUntil = SystemClock.elapsedRealtime() + 60_000
+        youtubeModeUntil = 0L
+        if (MediaHub.state.value.isPlaying) MediaHub.pause()
+        hide()
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
 
     private fun onKey(code: Int): Boolean {
         lastKeyAt = SystemClock.elapsedRealtime()

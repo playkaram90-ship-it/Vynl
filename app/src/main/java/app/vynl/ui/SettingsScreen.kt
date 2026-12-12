@@ -187,7 +187,7 @@ fun SettingsScreen() {
             YoutubeLinkCard()
             Item(Icons.Rounded.MusicNote, "Über YouTube legen",
                 "YouTube stoppt, wenn eine andere App vorne ist. Mit diesem Schalter holt Vinyla YouTube zurück, lässt es weiterspielen und legt sich darüber. " +
-                    "Fernbedienung dann: OK = Pause, ←/→ = Lied, ↓/↑ = Lyrics, Zurück = Vinyla weg.") {
+                    "Fernbedienung dann: OK = Pause, ←/→ = Lied (2× = spulen), ↓/↑ = Lyrics, OK lange drücken = Vinyla-Menü, Zurück = Vinyla weg.") {
                 Switch(s.tvOverlay, { v -> Prefs.update { it.copy(tvOverlay = v) } })
             }
             if (TvOverlay.youtubeInstalled(context)) Item(Icons.Rounded.MusicNote, "YouTube mit Vinyla starten",
