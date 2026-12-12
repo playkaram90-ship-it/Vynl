@@ -4,7 +4,7 @@ import * as C from './color.js';
 import { renderDisc, renderSheen, renderDust, renderSleeve, sceneLayout, drawTonearm, canvas, PRESETS, FEATURED, rng, LABEL_RATIO } from './vinyl.js';
 import { renderBackdrop, tone, meshColors, drawMesh } from './backdrops.js';
 import * as Ly from './lyrics.js';
-import { LyricsView } from './lyricsview.js';
+import { LyricsView, fontSpec } from './lyricsview.js';
 import { styleClock, timeText, dateText, autoClockStyle } from './clock.js';
 import * as St from './store.js';
 import { initStudio } from './studio.js';
@@ -424,13 +424,22 @@ function placeDom() {
   if (t && E.songInfo !== 'OFF' && g.sleeve && !g.vertical && !['SUBTITLE', 'POSTER'].includes(lyRoot.dataset.stage)) {
     const [title, artist] = Ly.clean(t.title, t.artist);
     info.style.display = '';
-    info.className = E.songInfo === 'GRADIENT' ? 'grad' : '';
+    const own = E.songInfo === 'CUSTOM';
+    info.className = E.songInfo === 'GRADIENT' || (own && E.songGrad) ? 'grad' : '';
+    // own title: own colours, the lyrics font (Arabic titles get its Arabic partner), own size
+    const f = own && E.songFont !== 'APP' ? fontSpec(E.songFont, E.arFont) : null;
+    for (const [el, txt] of [[info.querySelector('.t'), title], [info.querySelector('.a'), artist]]) {
+      const rtl = Ly.isRtl(txt);
+      el.style.fontFamily = f ? (rtl ? f.arabic : f.latin) : ''; el.style.fontWeight = f ? (rtl ? f.aw : f.lw) : '';
+      el.dir = rtl ? 'rtl' : 'ltr';
+    }
     info.querySelector('.t').textContent = title;
     info.querySelector('.a').textContent = artist;
     const w = g.sleeve.w;
     Object.assign(info.style, { left: g.sleeve.x + 'px', top: g.sleeve.y + g.sleeve.h + Math.max(10, w * 0.05) + 'px', width: w + 'px', color: C.css(th.text) });
-    info.style.setProperty('--s', clamp(w * 0.065, 13, 26) + 'px');
-    info.style.setProperty('--ia', C.css(th.a)); info.style.setProperty('--ib', C.css(th.b));
+    info.style.setProperty('--s', clamp(w * 0.065, 13, 26) * (own ? E.songScale : 1) + 'px');
+    info.style.setProperty('--ia', C.css(own ? C.fromInt(E.songCA) : th.a)); info.style.setProperty('--ib', C.css(own ? C.fromInt(E.songCB) : th.b));
+    if (own && !E.songGrad) info.style.color = C.css(C.fromInt(E.songCA));
   } else info.style.display = 'none';
 
   // clock

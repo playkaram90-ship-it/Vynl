@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +72,8 @@ fun LayoutPanel(settings: Settings, art: Bitmap?, g: GlassColors, lyricsBeside: 
             }
         }
         Text("Titel & Interpret unter dem Cover", color = g.subtle, style = MaterialTheme.typography.labelMedium)
-        Segmented(app.vynl.data.SongInfo.entries.map { it.label }, settings.songInfo.ordinal, g) { i -> set { it.copy(songInfo = app.vynl.data.SongInfo.entries[i]) } }
+        Segmented(app.vynl.data.SongInfo.entries.map { it.label }, settings.songInfo.ordinal, g, Modifier.testTag("songInfoMode")) { i -> set { it.copy(songInfo = app.vynl.data.SongInfo.entries[i]) } }
+        if (settings.songInfo == app.vynl.data.SongInfo.CUSTOM) SongTitleEditor(settings, art, g, onInteract)
         Segmented(listOf("Platte hinten", "Platte vorne"), if (settings.discOnTop) 1 else 0, g) { i -> set { it.copy(discOnTop = i == 1) } }
 
         SliderRow("Platte  ·  ${(settings.discScale * 100).roundToInt()} %", settings.discScale, 0.6f..1.45f, g) { v -> set { it.copy(discScale = v) } }
@@ -183,5 +185,51 @@ fun AutoMatchSwitch(g: GlassColors, onInteract: () -> Unit = {}) {
                 onInteract(); Prefs.update { it.copy(colorFromCover = i == 1) }
             }
         }
+    }
+}
+
+
+/** "Eigene" song title: one colour or a gradient of two, font and size - with a live sample on top. */
+@Composable
+private fun SongTitleEditor(settings: app.vynl.data.Settings, art: android.graphics.Bitmap?, g: GlassColors, onInteract: () -> Unit) {
+    fun set(f: (app.vynl.data.Settings) -> app.vynl.data.Settings) { onInteract(); app.vynl.data.Prefs.update(f) }
+    var which by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(g.content.copy(alpha = 0.06f)).padding(12.dp).testTag("songTitleEditor"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // live sample
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = if (g.dark) 0.25f else 0.08f)).padding(10.dp),
+        ) {
+            val t = app.vynl.music.MediaHub.state.value.track
+            SongTitleText(t?.title ?: "Liedname", t?.artist ?: "Künstler", settings, art, g.content, 18f)
+        }
+        Segmented(listOf("Eine Farbe", "Verlauf"), if (settings.songGradient) 1 else 0, g) { i -> set { it.copy(songGradient = i == 1) } }
+        if (settings.songGradient) Segmented(listOf("Farbe 1", "Farbe 2"), which, g) { which = it } else which = 0
+        val cur = if (which == 0) settings.songColorA else settings.songColorB
+        val suggestions = (app.vynl.render.ColorUtil.palette(art, 4) + SongSwatches).distinct()
+        ColorPickerPro(cur, { c -> set { if (which == 0) it.copy(songColorA = c) else it.copy(songColorB = c) } }, suggestions, g)
+        Text("Schrift", color = g.subtle, style = MaterialTheme.typography.labelMedium)
+        app.vynl.data.TitleFont.entries.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { f ->
+                    val sel = settings.songFont == f
+                    val spec = f.sample()
+                    val tc = if (sel) (if (g.dark) Color.Black else Color.White) else g.content
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) g.content else g.content.copy(alpha = 0.08f))
+                            .tap { set { it.copy(songFont = f) } }.testTag("songFont_${f.name}"),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text("Aa", color = tc, maxLines = 1, style = androidx.compose.ui.text.TextStyle(fontFamily = spec?.latin, fontWeight = spec?.latinWeight ?: androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 18.sp))
+                        Text(f.label, color = tc, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                repeat(4 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+            }
+        }
+        SliderRow("Größe  ·  ${(settings.songScale * 100).roundToInt()} %", settings.songScale, 0.7f..1.8f, g) { v -> set { it.copy(songScale = v) } }
     }
 }

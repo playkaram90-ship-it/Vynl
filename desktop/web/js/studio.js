@@ -35,9 +35,12 @@ export function initStudio(app) {
   const hint = (s, text) => { const p = h('p', 'hint'); p.innerHTML = text; s.append(p); return p; };
   function chips(label, map, key, after) {
     const s = sec(label), c = h('div', 'chips');
+    // '_songGrad': a yes/no setting shown as two chips
+    const bool = key.startsWith('_'), k = bool ? key.slice(1) : key;
     for (const [v, name] of Object.entries(map)) {
-      const b = h('button', 'chip' + (S[key] === v ? ' on' : ''), name);
-      b.onclick = () => { app.set(key, v); after?.(v); };
+      const val = bool ? v === 'true' : v;
+      const b = h('button', 'chip' + (S[k] === val ? ' on' : ''), name);
+      b.onclick = () => { app.set(k, val); after?.(val); };
       c.append(b);
     }
     s.append(c); return s;
@@ -224,7 +227,15 @@ export function initStudio(app) {
       toggle('Platte vor dem Cover', 'discOnTop');
       const f = chips('Rahmen ums Cover', FRAMES, 'frame');
       if (S.frame === 'COLOR' && !S.autoMatch) colorPick(f, 'frameColor');
-      chips('Songtitel unterm Cover', { OFF: 'Aus', PLAIN: 'Schlicht', GRADIENT: 'Farbverlauf' }, 'songInfo');
+      chips('Songtitel unterm Cover', { OFF: 'Aus', PLAIN: 'Schlicht', GRADIENT: 'Farbverlauf', CUSTOM: 'Eigene' }, 'songInfo');
+      if (S.songInfo === 'CUSTOM') {
+        // own title look: one colour or a gradient, font, size
+        chips('Titel-Farbe', { false: 'Eine Farbe', true: 'Verlauf' }, '_songGrad');
+        const c = sec('Farben'); const cc = h('div', 'chips'); c.append(cc);
+        colorPick(c, 'songCA'); if (S.songGrad) colorPick(c, 'songCB');
+        chips('Titel-Schrift', { APP: 'Standard', ...Object.fromEntries(Object.entries(FONTS).map(([k, v]) => [k, v.label])) }, 'songFont');
+        slider('Titel-Größe', 'songScale', 0.7, 1.8, 0.01);
+      }
       const r = sec('');
       button(r, 'Layout zurücksetzen', () => app.setMany(St.defaultsOf(['discScale', 'coverScale', 'coverTilt', 'discOnTop', 'discOut', 'sceneX', 'sceneY', 'sceneZoom', 'lyScale', 'lyWidth', 'lyHeight'])), 'btn wide');
     },

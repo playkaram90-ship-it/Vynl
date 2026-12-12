@@ -946,26 +946,12 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
                 else Triple(base.sleeve.left + ox, base.sleeve.bottom + oy + gap, sw)
             val titleSp = with(density) { (sw * 0.052f).toSp() }.value.coerceIn(12f, 24f)
             val infoAlpha = ((slide.value - 0.6f) / 0.4f).coerceIn(0f, 1f) * lyricsFade
-            val (c1, c2) = remember(leadArt, onBg) { autoLyricsColors(leadArt, onBg.red > 0.5f).let { Color(it.first) to Color(it.second) } }
-            val gradient = settings.songInfo == app.vynl.data.SongInfo.GRADIENT
-            val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2))
-            Column(
+            SongTitleText(
+                track.title, track.artist, settings, leadArt, onBg, titleSp,
                 Modifier.offset { IntOffset(x0.roundToInt(), y0.roundToInt()) }.width(with(density) { boxW.toDp() })
-                    .graphicsLayer { alpha = infoAlpha },
-                horizontalAlignment = if (base.vertical) Alignment.CenterHorizontally else Alignment.Start,
-            ) {
-                val tStyle = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(titleSp, androidx.compose.ui.unit.TextUnitType.Sp),
-                    fontWeight = FontWeight.SemiBold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.01f, androidx.compose.ui.unit.TextUnitType.Em))
-                val aStyle = androidx.compose.ui.text.TextStyle(fontSize = androidx.compose.ui.unit.TextUnit(titleSp * 0.78f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(0.04f, androidx.compose.ui.unit.TextUnitType.Em))
-                if (gradient) {
-                    Text(track.title, style = tStyle.copy(brush = brush), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = aStyle.copy(brush = brush, alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    Text(track.title, style = tStyle, color = onBg.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = aStyle, color = onBg.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+                    .graphicsLayer { alpha = infoAlpha }.testTag("songInfo"),
+                center = base.vertical,
+            )
         }
 
         if (lyricsVisible) {
@@ -1108,7 +1094,11 @@ private fun ShowcaseContent(interactive: Boolean, onOpenMenu: () -> Unit) {
         }
 
         if (settings.showTitle && !lyricsOn && !overlayStage && track != null) {
-            Column(
+            // big title at the bottom: serif like before, or the own title style ("Eigene")
+            if (settings.songInfo == app.vynl.data.SongInfo.CUSTOM) SongTitleText(
+                track.title, track.artist, settings, leadArt, onBg, 22f,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).widthIn(max = 600.dp), center = true,
+            ) else Column(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp).widthIn(max = 600.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

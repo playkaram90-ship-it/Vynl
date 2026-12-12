@@ -16,6 +16,8 @@ export const SCHEMA = {
   videoSync: ['s', 'MUSIC'], videoDim: ['f', 0.25], videoBlur: ['f', 0], vignette: ['f', 0.35],
   // lyrics: depth of field, font for Arabic / Persian, where they stand (SIDE, FULL = lyOnly, SUBTITLE, POSTER)
   lyDepth: ['b', true], arFont: ['s', 'AUTO'], lyStage: ['s', 'SIDE'],
+  // own song title (songInfo CUSTOM): colour or gradient, font, size
+  songCA: ['i', 0xffffc2d6 | 0], songCB: ['i', 0xff9d8cff | 0], songGrad: ['b', true], songFont: ['s', 'APP'], songScale: ['f', 1],
   // only on the PC
   'pc.awake': ['b', true], 'pc.idleClock': ['i', 0], 'pc.startFull': ['b', false], 'pc.topmost': ['b', false], 'pc.hint': ['b', true],
   // the control bar: AUTO = hides when the mouse rests, PILL = stays faintly, FREE = stays and can be dragged anywhere

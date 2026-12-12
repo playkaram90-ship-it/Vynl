@@ -23,6 +23,7 @@ button { font-family: inherit; color: inherit; }
 #info { position: fixed; text-align: center; pointer-events: none; line-height: 1.25; }
 #info .t { font-weight: 700; font-size: var(--s, 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #info .a { font-size: calc(var(--s, 18px) * 0.78); opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+#info.grad .a { background: linear-gradient(90deg, var(--ia), var(--ib)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #info.grad .t { background: linear-gradient(90deg, var(--ia), var(--ib)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---------- clock ---------- */

@@ -1159,6 +1159,48 @@ class ScreenshotTest {
         shootRaw("layout_panel")
     }
 
+    private fun customTitle() = Settings().withDefaultLayout().copy(
+        showLyrics = false, bgMode = app.vynl.data.BgMode.COVER_DARK, selectedDesignId = "preset_auto_floral",
+        songInfo = app.vynl.data.SongInfo.CUSTOM, songFont = app.vynl.data.TitleFont.POSTER,
+        songColorA = 0xFF7CF2C8.toInt(), songColorB = 0xFFFFD166.toInt(), songGradient = true, songScale = 1.3f,
+    )
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun songTitleCustom() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { customTitle() }
+        shoot("song_title_custom") { app.vynl.ui.ShowcaseScreen() }
+        compose.onNodeWithTag("songInfo").assertExists()
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun songTitleCustomArabic() {
+        playingWith(blueArt(), "قصاد عيني", "عمرو دياب")
+        Prefs.update { customTitle().copy(songGradient = false, songFont = app.vynl.data.TitleFont.HAND, arabicFont = app.vynl.data.ArabicFont.RUQAA) }
+        shoot("song_title_custom_arabic") { app.vynl.ui.ShowcaseScreen() }
+        Prefs.update { Settings() }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    fun songTitleEditor() {
+        playingWith(pinkArt(), "Blossom", "Lena Rose")
+        Prefs.update { customTitle().copy(songInfo = app.vynl.data.SongInfo.GRADIENT) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VynlTheme { app.vynl.ui.ShowcaseScreen() } }
+        compose.mainClock.advanceTimeBy(2500)
+        compose.onRoot().performTouchInput { click(Offset(300f, 150f)) }
+        compose.mainClock.advanceTimeBy(800)
+        openCat("Layout")
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithText("Eigene").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue(Prefs.settings.value.songInfo == app.vynl.data.SongInfo.CUSTOM)
+        compose.onNodeWithTag("songFont_MARKER").assertExists()
+        shootRaw("song_title_editor")
+        Prefs.update { Settings() }
+    }
+
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun designPicker() {
         playingWith(pinkArt(), "Blossom", "Lena Rose")

@@ -54,7 +54,13 @@ enum class ClockPos(val label: String) {
 }
 
 /** Small song title + artist under the cover. */
-enum class SongInfo(val label: String) { OFF("Aus"), PLAIN("Schlicht"), GRADIENT("Farbverlauf") }
+enum class SongInfo(val label: String) { OFF("Aus"), PLAIN("Schlicht"), GRADIENT("Farbverlauf"), CUSTOM("Eigene") }
+
+/** Font of the song title + artist ("Standard" = the app's font, the others = the lyrics fonts). */
+enum class TitleFont(val label: String, val lyrics: LyricsFont?) {
+    APP("Standard", null), CLASSIC("Klassisch", LyricsFont.CLASSIC), MODERN("Modern", LyricsFont.MODERN), POSTER("Plakat", LyricsFont.POSTER),
+    ELEGANT("Elegant", LyricsFont.ELEGANT), HAND("Hand", LyricsFont.HAND), MARKER("Marker", LyricsFont.MARKER),
+}
 
 /** Wet window glass in front of any background (also your own photo). */
 enum class GlassFx(val label: String) { OFF("Aus"), RAIN("Regen"), SNOW("Schnee") }
@@ -226,6 +232,12 @@ data class Settings(
     val arabicFont: ArabicFont = ArabicFont.AUTO,
     /** Untertitel / Poster (Neben Platte and Nur Lyrics still come from [lyricsOnly]). */
     val lyricsStage: LyricsStage = LyricsStage.SIDE,
+    /** "Eigene" song title: colour (two = gradient), font and size. */
+    val songColorA: Int = 0xFFFFC2D6.toInt(),
+    val songColorB: Int = 0xFF9D8CFF.toInt(),
+    val songGradient: Boolean = true,
+    val songFont: TitleFont = TitleFont.APP,
+    val songScale: Float = 1f,
 ) {
     /** Where the lyrics stand right now. */
     val stage: LyricsStage get() = if (lyricsOnly) LyricsStage.FULL else if (lyricsStage == LyricsStage.FULL) LyricsStage.SIDE else lyricsStage
@@ -333,6 +345,11 @@ object Prefs {
             lyricsDepth = sp.getBoolean("lyDepth", d.lyricsDepth),
             arabicFont = enumOr(sp.getString("arFont", null), d.arabicFont),
             lyricsStage = enumOr(sp.getString("lyStage", null), d.lyricsStage),
+            songColorA = sp.getInt("songCA", d.songColorA),
+            songColorB = sp.getInt("songCB", d.songColorB),
+            songGradient = sp.getBoolean("songGrad", d.songGradient),
+            songFont = enumOr(sp.getString("songFont", null), d.songFont),
+            songScale = sp.getFloat("songScale", d.songScale),
         )
     }
 
@@ -463,6 +480,11 @@ object Prefs {
             .putBoolean("lyDepth", n.lyricsDepth)
             .putString("arFont", n.arabicFont.name)
             .putString("lyStage", n.lyricsStage.name)
+            .putInt("songCA", n.songColorA)
+            .putInt("songCB", n.songColorB)
+            .putBoolean("songGrad", n.songGradient)
+            .putString("songFont", n.songFont.name)
+            .putFloat("songScale", n.songScale)
             .apply()
     }
 }
