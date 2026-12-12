@@ -48,7 +48,7 @@ object TvOverlay {
         "com.google.android.youtube.tvkids",
         "com.google.android.youtube.tvunplugged",
         "com.google.android.youtube",
-        "com.google.android.apps.youtube.music",
+        // not "com.google.android.apps.youtube.music": the phone app of YouTube Music plays on in the background (Premium)
     )
 
     val isShowing get() = root != null
@@ -84,9 +84,18 @@ object TvOverlay {
     // ---- what Vinyla did last (shown in the settings, so a photo tells what went wrong) ----
     private val _log = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     val log: kotlinx.coroutines.flow.StateFlow<List<String>> = _log
+    private var logPrefs: android.content.SharedPreferences? = null
+
+    /** Kept on disk, so it survives the TV ending Vinyla in the background (that itself is worth seeing). */
+    fun initLog(context: Context) {
+        logPrefs = context.applicationContext.getSharedPreferences("tv_log", Context.MODE_PRIVATE)
+        _log.value = logPrefs?.getString("log", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
     fun note(text: String) {
-        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
-        _log.value = (listOf("$t  $text") + _log.value).take(10)
+        val t = java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        _log.value = (listOf("$t  $text") + _log.value).take(14)
+        logPrefs?.edit()?.putString("log", _log.value.joinToString("\n"))?.apply()
     }
 
     /** Vinyla's own screen is in front (then no window on top is needed - but YouTube is frozen behind it). */

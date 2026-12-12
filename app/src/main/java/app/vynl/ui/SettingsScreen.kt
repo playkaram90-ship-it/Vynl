@@ -459,7 +459,7 @@ internal fun YoutubeLinkCard() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         apps.forEach { p ->
                             FilterChip(selected = pick == p, onClick = { TvOverlay.chooseYoutubeApp(context, p); pick = p },
-                                label = { Text(TvOverlay.appName(p)) }, modifier = Modifier.testTag("ytApp_$p"))
+                                label = { Text((if (pick == p) "✓ " else "") + TvOverlay.appName(p)) }, modifier = Modifier.focusRing().testTag("ytApp_$p"))
                         }
                     }
                 }

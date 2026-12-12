@@ -8,6 +8,8 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- TV: lie on top of YouTube (which stops when it is not in front) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- only for the light around the record that moves with the music (reads loudness, records nothing) -->
@@ -67,6 +69,15 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- TV: keeps Vinyla awake while YouTube is in front, so it notices a song and lies on top -->
+        <service
+            android:name=".music.TvKeepAlive"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows the playing song from the TV's YouTube app as a record on top of it" />
         </service>
 
         <service

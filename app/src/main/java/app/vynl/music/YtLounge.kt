@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import app.vynl.lyrics.Names
+import app.vynl.ui.TvOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -215,6 +216,7 @@ object YtLounge {
                     }
                     if (!connect()) { nap(wait); wait = (wait * 2).coerceAtMost(60_000); continue }
                     wait = 3_000L
+                    if (!_status.value.connected) TvOverlay.note("Mit YouTube verbunden")
                     _status.value = _status.value.copy(connected = true, message = null)
                     command("getNowPlaying")
                     flushPending()
@@ -224,6 +226,7 @@ object YtLounge {
                     msg("Verbindung unterbrochen – verbinde neu")
                 }
                 sid = null; gsession = null
+                if (_status.value.connected) TvOverlay.note("YouTube-Verbindung kurz weg – verbinde neu")
                 _status.value = _status.value.copy(connected = false)
                 nap(wait); wait = (wait * 2).coerceAtMost(60_000)
             }
@@ -333,7 +336,7 @@ object YtLounge {
                 "S" -> gsession = body.optString(1)
                 "nowPlaying" -> {
                     val id = arg?.optString("videoId")?.ifBlank { null }
-                    if (id != videoId) { videoId = id; if (id != null) loadMeta(id) }
+                    if (id != videoId) { videoId = id; if (id != null) { loadMeta(id); TvOverlay.note("YouTube: neues Lied ($id)") } }
                     arg?.let { playback(it) }
                     listId = arg?.optString("listId")?.ifBlank { null }
                     if (id == null) ytState = -1

@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
         // TV: if YouTube stopped because Vinyla came to the front, put YouTube back and lie on top of it
         TvOverlay.hide()
         TvOverlay.appInFront = true
+        app.vynl.music.TvKeepAlive.start(this) // allowed for sure while Vinyla is in front
         resumedAt = android.os.SystemClock.elapsedRealtime()
         if (Tv.isTv(this)) {
             window.decorView.removeCallbacks(tvCheck)

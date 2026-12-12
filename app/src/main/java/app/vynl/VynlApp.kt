@@ -17,8 +17,11 @@ class VynlApp : Application() {
         app.vynl.data.VinylAssets.init(this)
         app.vynl.data.Looks.reload(this)
         app.vynl.lyrics.LyricsRepo.init(this)
+        app.vynl.ui.TvOverlay.initLog(this)
+        if (app.vynl.ui.Tv.isTv(this)) app.vynl.ui.TvOverlay.note("Vinyla gestartet")
         MediaHub.init(this)
         app.vynl.data.CloudSync.init(this)
         app.vynl.data.TvLink.init(this)
+        app.vynl.music.TvKeepAlive.start(this)
     }
 }
